@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="launcher_background">#090b1a</color>
     <string name="app_name">WAR DESK</string>
+    <string name="retry_webview">WAR DESK opnieuw openen</string>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#070c16</item>
         <item name="android:statusBarColor">#070c16</item>

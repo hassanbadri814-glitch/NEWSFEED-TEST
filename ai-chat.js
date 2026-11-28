@@ -1295,6 +1295,23 @@
     bindDayButton();
   }
 
+  async function revealSupportedWebSearch(){
+    var control = $("aiWebSearchControl");
+    if (!control) return;
+    var controller = new AbortController();
+    var timer = setTimeout(function(){ controller.abort(); }, 5000);
+    try {
+      var response = await fetch(new URL("/health", WORKER_URL), {
+        credentials: "omit", redirect: "error", signal: controller.signal
+      });
+      if (response.ok && (await response.json()).features?.webSearch === true) control.hidden = false;
+    } catch(e) {
+      LOG("Internetzoeken kon niet worden geverifieerd");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   function init(){
     if (AI.initialized) return;
     AI.initialized = true;
@@ -1303,6 +1320,7 @@
     loadCache();
     getMilitaryCountries();
     initDayOverview();
+    revealSupportedWebSearch();
     bindUI();
     renderMessages();
     LOG("Warmup overgeslagen (v1.20 — data/batterij)");
@@ -1317,7 +1335,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.25",
+    version: "v1.26",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

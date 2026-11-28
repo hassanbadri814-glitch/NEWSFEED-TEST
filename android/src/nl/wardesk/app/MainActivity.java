@@ -11,10 +11,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.Gravity;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -23,6 +25,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Button;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
@@ -46,6 +49,7 @@ public final class MainActivity extends Activity {
 
     private FrameLayout root;
     private WebView webView;
+    private boolean rendererRecovered;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private GeolocationPermissions.Callback locationCallback;
@@ -69,6 +73,10 @@ public final class MainActivity extends Activity {
             });
         }
 
+        createWebView(savedState);
+    }
+
+    private void createWebView(Bundle savedState) {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(7, 12, 22));
         root.addView(webView, matchParent());
@@ -88,7 +96,7 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportMultipleWindows(false);
         settings.setMediaPlaybackRequiresUserGesture(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " WAR-DESK-Android/1.0.3");
+        settings.setUserAgentString(settings.getUserAgentString() + " WAR-DESK-Android/" + appVersion());
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
 
         webView.setWebViewClient(new WebViewClient() {
@@ -119,6 +127,27 @@ public final class MainActivity extends Activity {
             @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleNavigation(Uri.parse(url), true);
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != webView) return false;
+                locationCallback = null;
+                locationOrigin = null;
+                if (fullscreenView != null) root.removeView(fullscreenView);
+                fullscreenView = null;
+                fullscreenCallback = null;
+                root.removeView(view);
+                webView = null;
+                view.destroy();
+                if (!isFinishing() && !isDestroyed()) {
+                    if (rendererRecovered) showRecoveryButton();
+                    else {
+                        rendererRecovered = true;
+                        createWebView(null);
+                    }
+                }
+                return true;
             }
 
             @Override
@@ -171,6 +200,30 @@ public final class MainActivity extends Activity {
             @Override
             public void onHideCustomView() {
                 closeFullscreen();
+            }
+        });
+    }
+
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException impossible) {
+            return "unknown";
+        }
+    }
+
+    private void showRecoveryButton() {
+        Button retry = new Button(this);
+        retry.setText(R.string.retry_webview);
+        FrameLayout.LayoutParams centered = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        root.addView(retry, centered);
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                root.removeView(view);
+                rendererRecovered = false;
+                createWebView(null);
             }
         });
     }
@@ -298,34 +351,37 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (fullscreenView != null) closeFullscreen();
-        else if (webView.canGoBack()) webView.goBack();
+        else if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
     }
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
-        webView.saveState(state);
+        if (webView != null) webView.saveState(state);
         super.onSaveInstanceState(state);
     }
 
     @Override
     protected void onPause() {
-        webView.onPause();
+        if (webView != null) webView.onPause();
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        webView.onResume();
+        if (webView != null) webView.onResume();
     }
 
     @Override
     protected void onDestroy() {
         finishLocationRequest(false);
         closeFullscreen();
-        root.removeView(webView);
-        webView.destroy();
+        if (webView != null) {
+            root.removeView(webView);
+            webView.destroy();
+            webView = null;
+        }
         super.onDestroy();
     }
 }

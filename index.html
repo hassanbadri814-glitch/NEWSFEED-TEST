@@ -14,7 +14,7 @@
 <meta name="application-name" content="WAR DESK">
 <title>WAR DESK v14.36</title>
 
-<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="mask-icon" href="icon.svg" color="#e0a857">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
@@ -23,6 +23,15 @@
 
 <script>
 window.APP_VERSION = "v14.36";
+const androidAppVersion = navigator.userAgent.match(/ WAR-DESK-Android\/([0-9.]+)/)?.[1];
+if (androidAppVersion) {
+  document.addEventListener("DOMContentLoaded", function () {
+    for (const id of ["appVersion", "appVersionMenu"]) {
+      document.getElementById(id).textContent = "Android " + androidAppVersion;
+    }
+  }, { once: true });
+}
+
 
 (function(){
   try {
@@ -117,7 +126,7 @@ window.APP_VERSION = "v14.36";
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=15.9">
+<link rel="stylesheet" href="styles.css?v=16.0">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -216,13 +225,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
   <div class="header-inner">
     <div class="brand">
       <div class="brand-mark">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="2.2" fill="#070c16"/>
-          <path d="M12 6.5 C 15.5 6.5, 18.5 9.5, 18.5 12" stroke="#070c16" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-          <path d="M12 3 C 17.5 3, 21.5 7, 21.5 12" stroke="#070c16" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".7"/>
-          <path d="M12 17.5 C 8.5 17.5, 5.5 14.5, 5.5 12" stroke="#070c16" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-          <path d="M12 21 C 6.5 21, 2.5 17, 2.5 12" stroke="#070c16" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".7"/>
-        </svg>
+        <img src="icons/icon-192.png" width="44" height="44" alt="">
       </div>
       <div class="brand-text">
         <span class="name">WAR DESK</span>
@@ -388,7 +391,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     </dialog>
     <div class="ai-chat">
       <div class="ai-messages" id="aiMessages"></div>
-      <label class="ai-web-search"><input type="checkbox" id="aiWebSearch"> Zoek op internet</label>
+      <label class="ai-web-search" id="aiWebSearchControl" hidden><input type="checkbox" id="aiWebSearch"> Zoek op internet</label>
       <div class="ai-input-wrap">
         <textarea id="aiInput" placeholder="Stel een vraag..." rows="1"></textarea>
         <button class="ai-send-btn" id="aiSendBtn" aria-label="Versturen">➤</button>
@@ -1001,7 +1004,7 @@ document.addEventListener("DOMContentLoaded", function(){
 <script src="ai-stream.js?v=1.0" defer></script>
 <script src="ai-context.js?v=1.0" defer></script>
 <script src="ai-access.js?v=1.0" defer></script>
-<script src="ai-chat.js?v=1.25" defer></script>
+<script src="ai-chat.js?v=1.26" defer></script>
 
 <script src="ai-ui.js?v=2.2" defer></script>
 <script src="enhancements.js?v=1.4" defer></script>

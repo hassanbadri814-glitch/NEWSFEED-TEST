@@ -16,3 +16,16 @@ De Android-app bundelt de geaudite PWA uit NEWSFEED-TEST. Zie ook [de repository
 | Testgrenzen | De APK is statisch gecontroleerd op pakketnaam, launcher, native bytecode, verwachte assets, uitlijning en handtekening. Installatie, media, locatie en achtergrondgedrag zijn nog niet op een echt Android-toestel getest. |
 
 De verspreide build is ondertekend met een lokale testsleutel. Een productieversie kan een andere sleutel en pakketstrategie vereisen.
+
+## Versie 1.1.0
+
+| Onderdeel | Gecontroleerd en verbeterd |
+| --- | --- |
+| Android-start en herstel | De WebView wordt na uitval van het renderproces één keer opnieuw opgebouwd. Bij herhaalde uitval verschijnt een native knop om de app opnieuw te openen. Lifecycle-callbacks controleren of een WebView nog bestaat. |
+| Versie en identiteit | Het versienummer komt uit de Android-package en is zichtbaar in de kop en het menu. Het nieuwe koraal/ijsblauwe beeldmerk is actief in de app, de PWA en de Android-launcher. Android 8 en hoger krijgt een adaptief icoon. |
+| Build en integriteit | `aapt2` genereert de Android-resourceklasse; de APK wordt uitgelijnd en ondertekend. Voor elke build wordt de ZIP-integriteit en de exacte inhoud van de web-assets gecontroleerd. Backendcode, tests en ondertekeningssleutels horen buiten de app-assets te blijven. |
+| Nieuws | De regressies controleren gedeelde verversingen, timeouts tijdens het lezen, overschrijding van de feedlimiet en behoud van lokaal nieuws als de verbinding of proxy uitvalt. |
+| Kaart | De APK bevat Leaflet en 177 vereenvoudigde landgrenzen. De OpenStreetMap-tegels vereisen geen API-sleutel. Historische terreinvergelijking blijft afhankelijk van opgeslagen provincieschattingen. |
+| AI | Zonder geldige sessiecode vraagt de app om ontgrendeling. Internetzoeken verschijnt alleen als de actieve backend die functie meldt. De huidige live Worker ondersteunt deze nieuwe functie nog niet. |
+| IPTV en VOD | De bundel bevat beide modules en hun gedeelde medialogica. Geteste onderdelen omvatten VOD-paginering, validatie van provider-URL’s en verwijdering van afspeellinks met credentials uit de IPTV-kanaalcache. |
+| Open verificatiepunten | Installatie, herstel van een echt Android-renderproces, toegankelijkheid met TalkBack en afspelen met een toegestane IPTV-provider vereisen toesteltests. Live internetzoeken vereist integratie met de uitgerolde Cloudflare Worker. |

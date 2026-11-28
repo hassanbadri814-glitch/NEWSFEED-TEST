@@ -11,14 +11,11 @@
   "theme_color": "#070c16",
   "lang": "nl",
   "dir": "ltr",
-  "categories": ["news", "utilities"],
+  "categories": [
+    "news",
+    "utilities"
+  ],
   "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
     {
       "src": "icons/icon-192.png",
       "sizes": "192x192",

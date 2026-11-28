@@ -7,7 +7,7 @@ repo_dir="$(dirname -- "$android_dir")"
 sdk_dir="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 platform_jar="${ANDROID_PLATFORM_JAR:-$sdk_dir/platforms/android-35/android.jar}"
 tools_dir="${ANDROID_BUILD_TOOLS_DIR:-$sdk_dir/build-tools/35.0.0}"
-output="${1:-$android_dir/build/WAR-DESK-1.0.3-test.apk}"
+output="${1:-$android_dir/build/WAR-DESK-1.1.0-test.apk}"
 workspace="$(mktemp -d)"
 trap 'rm -rf -- "$workspace"' EXIT
 
@@ -16,16 +16,16 @@ if [[ ! -f "$platform_jar" || ! -x "$tools_dir/aapt2" ]]; then
   exit 1
 fi
 
-mkdir -p "$workspace/assets" "$workspace/res/drawable-nodpi" "$workspace/classes" "$workspace/dex"
-cp -R "$android_dir/res/values" "$workspace/res/"
+mkdir -p "$workspace/assets" "$workspace/res/drawable-nodpi" "$workspace/classes" "$workspace/dex" "$workspace/generated"
+cp -R "$android_dir/res/." "$workspace/res/"
 cp "$repo_dir/icons/icon-192.png" "$workspace/res/drawable-nodpi/wardesk_icon.png"
 python3 "$android_dir/stage_web_assets.py" "$repo_dir" "$workspace/assets/wardesk"
 
 "$tools_dir/aapt2" compile --dir "$workspace/res" -o "$workspace/resources.zip"
 "$tools_dir/aapt2" link -I "$platform_jar" --manifest "$android_dir/AndroidManifest.xml" \
-  -A "$workspace/assets" -o "$workspace/unsigned.apk" "$workspace/resources.zip"
+  -A "$workspace/assets" --java "$workspace/generated" -o "$workspace/unsigned.apk" "$workspace/resources.zip"
 
-sources=("$android_dir"/src/nl/wardesk/app/*.java)
+sources=("$android_dir"/src/nl/wardesk/app/*.java "$workspace/generated/nl/wardesk/app/R.java")
 if [[ -n "${ECJ_JAR:-}" ]]; then
   java -jar "$ECJ_JAR" -8 -proc:none -bootclasspath "$platform_jar" -d "$workspace/classes" "${sources[@]}"
 else
@@ -61,6 +61,7 @@ fi
   --out "$workspace/signed.apk" "$workspace/aligned.apk"
 "$tools_dir/apksigner" verify --verbose --print-certs "$workspace/signed.apk"
 "$tools_dir/zipalign" -c -P 16 -v 4 "$workspace/signed.apk" > "$workspace/zipalign.log"
+python3 "$android_dir/verify_apk.py" "$workspace/signed.apk" "$workspace/assets/wardesk"
 mkdir -p -- "$(dirname -- "$output")"
 cp "$workspace/signed.apk" "$output"
 echo "APK: $output"

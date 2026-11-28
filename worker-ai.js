@@ -482,6 +482,8 @@ async function handleHealth(request, env) {
     features: {
       kv: hasKv,
       aiRateLimiter: !!env?.AI_RATE_LIMITER,
+      webSearch: Boolean(env?.AI_RATE_LIMITER && env?.AUTH_TOKEN && env?.GEMINI_API_KEY &&
+        /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || "")),
       proxyHostAllowlist: !!env?.PROXY_ALLOWED_HOSTS?.trim(),
       aiBackend: hasBackend,
       originWhitelist: ALLOWED_ORIGINS.length
