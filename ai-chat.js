@@ -623,13 +623,22 @@
     return html;
   }
 
+  var streamingFrame = null;
+
   function updateStreamingDom(text){
-    if (!AI.streaming) return;
-    AI.streaming.text = text;
-    var node = document.querySelector('[data-streaming="1"] .ai-msg-text');
-    if (!node) { renderMessages(); return; }
-    node.innerHTML = renderMarkdown(text) + '<span class="ai-cursor">▋</span>';
-    scrollToBottom();
+    var stream = AI.streaming;
+    if (!stream) return;
+    stream.text = text;
+    if (streamingFrame !== null) return;
+
+    streamingFrame = requestAnimationFrame(function(){
+      streamingFrame = null;
+      if (AI.streaming !== stream) return;
+      var node = document.querySelector('[data-streaming="1"] .ai-msg-text');
+      if (!node) { renderMessages(); return; }
+      node.innerHTML = renderMarkdown(stream.text) + '<span class="ai-cursor">▋</span>';
+      scrollToBottom();
+    });
   }
 
   function updateSendButtonState(){
@@ -931,78 +940,50 @@
       try { controller.abort(); } catch(e){}
     }, STREAM_TIMEOUT_MS);
 
-    var r;
     try {
-      r = await fetch(WORKER_URL, {
+      var r = await fetch(WORKER_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Accept": "text/event-stream"
+          "Accept": "text/event-stream, application/x-ndjson"
         },
         body: JSON.stringify(payload),
         signal: controller.signal,
         credentials: "omit"
       });
-    } catch(e){ clearTimeout(timeoutId); throw e; }
 
-    if (!r.ok){
-      clearTimeout(timeoutId);
-      var errText = await r.text().catch(function(){ return ""; });
-      var friendly = "Worker HTTP " + r.status;
-      try {
-        var errData = JSON.parse(errText);
-        if (errData.error) friendly = errData.error + (errData.hint ? " — " + errData.hint : "");
-      } catch(e){}
-      var httpErr = new Error(friendly);
-      httpErr._httpStatus = r.status;
-      throw httpErr;
-    }
+      if (!r.ok){
+        var friendly = "Worker HTTP " + r.status;
+        try {
+          var errData = await r.json();
+          if (errData.error) friendly = errData.error + (errData.hint ? " — " + errData.hint : "");
+        } catch(e){
+          if (controller.signal.aborted) throw e;
+        }
+        var httpErr = new Error(friendly);
+        httpErr._httpStatus = r.status;
+        throw httpErr;
+      }
 
-    var ct = (r.headers.get("content-type") || "").toLowerCase();
+      var ct = (r.headers.get("content-type") || "").toLowerCase();
+      if (!WDAIStream.isStreaming(ct)) return { mode: "json", data: await r.json() };
 
-    if (ct.indexOf("text/event-stream") < 0 && ct.indexOf("application/x-ndjson") < 0) {
-      clearTimeout(timeoutId);
-      var data = await r.json();
-      return { mode: "json", data: data };
-    }
+      var fullText = "";
+      for await (var evt of WDAIStream.events(r.body, ct)){
+        if (evt.error) throw new Error(evt.error);
+        var meta = extractMetaFromEvent(evt);
+        if (Object.keys(meta).length && typeof onMeta === "function") onMeta(meta);
 
-    var reader = r.body.getReader();
-    var decoder = new TextDecoder();
-    var buffer = "";
-    var fullText = "";
-
-    try {
-      while (true){
-        var chunk = await reader.read();
-        if (chunk.done) break;
-        buffer += decoder.decode(chunk.value, { stream: true });
-        var lines = buffer.split("\n");
-        buffer = lines.pop();
-
-        for (var i = 0; i < lines.length; i++){
-          var line = lines[i];
-          if (!line || line.charAt(0) === ":") continue;
-          var trimmed = line.replace(/^\s+/, "");
-          if (trimmed.indexOf("data:") !== 0) continue;
-          var payloadStr = trimmed.slice(5).replace(/^\s+/, "");
-          if (payloadStr === "[DONE]") { clearTimeout(timeoutId); return { mode: "stream", text: fullText }; }
-
-          var evt;
-          try { evt = JSON.parse(payloadStr); } catch(e){ continue; }
-          if (evt.error) { clearTimeout(timeoutId); throw new Error(evt.error); }
-
-          var meta = extractMetaFromEvent(evt);
-          if (Object.keys(meta).length && typeof onMeta === "function") onMeta(meta);
-
-          var tok = extractTokenFromEvent(evt);
-          if (tok != null && tok.length){
-            fullText += tok;
-            updateStreamingDom(fullText);
-          }
+        var tok = extractTokenFromEvent(evt);
+        if (tok != null && tok.length){
+          fullText += tok;
+          updateStreamingDom(fullText);
         }
       }
-    } finally { clearTimeout(timeoutId); }
-    return { mode: "stream", text: fullText };
+      return { mode: "stream", text: fullText };
+    } finally {
+      clearTimeout(timeoutId);
+    }
   }
 
   async function streamWithRetry(payload, onMeta){
@@ -1189,6 +1170,7 @@
 
     var controller = new AbortController();
     dayState.requestAbort = controller;
+    var timeoutId = setTimeout(function(){ controller.abort(); }, STREAM_TIMEOUT_MS);
 
     try {
       var question = "Geef een beknopt dagoverzicht van het belangrijkste nieuws van vandaag. Gebruik 3-5 bulletpoints. Max 200 woorden.";
@@ -1211,7 +1193,7 @@
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Accept": "text/event-stream"
+          "Accept": "text/event-stream, application/x-ndjson"
         },
         body: JSON.stringify(payload),
         signal: controller.signal,
@@ -1224,33 +1206,16 @@
       var fullText = "";
       var provider = "";
 
-      if (ct.indexOf("text/event-stream") < 0){
+      if (!WDAIStream.isStreaming(ct)){
         var data = await r.json();
         fullText = data.response || "";
         provider = data.provider || "";
       } else {
-        var reader = r.body.getReader();
-        var decoder = new TextDecoder();
-        var buffer = "";
-        while (true){
-          var chunk = await reader.read();
-          if (chunk.done) break;
-          buffer += decoder.decode(chunk.value, { stream: true });
-          var lines = buffer.split("\n");
-          buffer = lines.pop();
-          for (var i = 0; i < lines.length; i++){
-            var line = lines[i];
-            if (!line || line.charAt(0) === ":") continue;
-            var trimmed = line.replace(/^\s+/, "");
-            if (trimmed.indexOf("data:") !== 0) continue;
-            var p = trimmed.slice(5).replace(/^\s+/, "");
-            if (p === "[DONE]") continue;
-            var evt;
-            try { evt = JSON.parse(p); } catch(e){ continue; }
-            if (evt.provider) provider = evt.provider;
-            var tok = extractTokenFromEvent(evt);
-            if (tok) fullText += tok;
-          }
+        for await (var evt of WDAIStream.events(r.body, ct)){
+          if (evt.error) throw new Error(evt.error);
+          if (evt.provider) provider = evt.provider;
+          var tok = extractTokenFromEvent(evt);
+          if (tok) fullText += tok;
         }
       }
 
@@ -1277,6 +1242,7 @@
       else LOG("Dagoverzicht fout: " + e.message);
       if (!isAbortError(e) && window.showToast) window.showToast("Kon dagoverzicht niet laden");
     } finally {
+      clearTimeout(timeoutId);
       dayState.loading = false;
       dayState.requestAbort = null;
       renderMessages();
@@ -1496,6 +1462,10 @@
       }
     } finally {
       AI.sending = false;
+      if (streamingFrame !== null) {
+        cancelAnimationFrame(streamingFrame);
+        streamingFrame = null;
+      }
       AI.streaming = null;
       AI.abortController = null;
       renderMessages();

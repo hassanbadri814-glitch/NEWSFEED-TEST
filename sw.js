@@ -1,6 +1,6 @@
 /* ============================================================
-   WAR DESK Service Worker v4.45
-   - v4.45: classifier-bridge + classifier-worker toegevoegd
+   WAR DESK Service Worker v4.46
+   - v4.46: classifier-bridge + classifier-worker toegevoegd
    - v4.43: (Fase 2) worldmap-data v3.6
    ============================================================ */
 
@@ -55,6 +55,7 @@ const PRECACHE_ASSETS = [
   './ai-dedup.js',
   './ai-summary.js',
   './ai-map.js',
+  './ai-stream.js',
   './ai-chat.js',
   './ai-ui.js',
 

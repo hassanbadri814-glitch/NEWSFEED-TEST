@@ -2,20 +2,23 @@ name = "newsfeed2"
 main = "worker-ai.js"
 compatibility_date = "2024-09-23"
 
-# KV namespace voor rate limiting
-# Na `wrangler kv:namespace create RATE_LIMIT_KV` krijg je een id.
-# Vul die hier in:
-[[kv_namespaces]]
-binding = "RATE_LIMIT_KV"
-id = "PLAK_HIER_JE_KV_ID"
+# Worker rate limiting is applied per Cloudflare location.
+[[ratelimits]]
+name = "AI_RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 12, period = 60 }
 
-# Environment variables
 [vars]
-# Zet hier de URL van je AI backend (de bestaande AI service).
-# Als je AI rechtstreeks in deze Worker zit, laat leeg.
 AI_BACKEND_URL = ""
+PROXY_ALLOWED_HOSTS = ""
 
-# Optioneel: preview omgeving
-[env.preview]
+# An existing RATE_LIMIT_KV binding can be configured in Cloudflare or in
+# environment-specific deployment config to retain the hourly limits.
 [env.preview.vars]
 AI_BACKEND_URL = ""
+PROXY_ALLOWED_HOSTS = ""
+
+[[env.preview.ratelimits]]
+name = "AI_RATE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 12, period = 60 }
