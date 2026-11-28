@@ -24,7 +24,7 @@
       document.body.classList.add("light");
     }
 
-    if("serviceWorker" in navigator){
+    if("serviceWorker" in navigator && !navigator.userAgent.includes(" WAR-DESK-Android/")){
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js")
           .then(reg => {

@@ -1,0 +1,331 @@
+package nl.wardesk.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+public final class MainActivity extends Activity {
+    private static final String HOST = "wardesk.pages.dev";
+    private static final String ORIGIN = "https://" + HOST;
+    private static final String ASSET_PREFIX = "/__android__/";
+    private static final String HOME = ORIGIN + ASSET_PREFIX + "index.html";
+    private static final Pattern ASSET_PATH = Pattern.compile("[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*");
+    private static final Pattern DOT_SEGMENT = Pattern.compile("(?:^|/)\\.{1,2}(?:/|$)");
+    private static final Pattern STREMIO_DETAIL =
+        Pattern.compile("stremio:///detail/(movie|series)/tt[0-9]{5,12}");
+    private static final int REQUEST_LOCATION = 7;
+
+    private FrameLayout root;
+    private WebView webView;
+    private View fullscreenView;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private GeolocationPermissions.Callback locationCallback;
+    private String locationOrigin;
+
+    @Override
+    public void onCreate(Bundle savedState) {
+        super.onCreate(savedState);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(7, 12, 22));
+        setContentView(root);
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                    Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                    return WindowInsets.CONSUMED;
+                }
+            });
+        }
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.rgb(7, 12, 22));
+        root.addView(webView, matchParent());
+        configureWebView();
+        if (savedState == null || webView.restoreState(savedState) == null) {
+            webView.loadUrl(HOME);
+        }
+    }
+
+    private void configureWebView() {
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setGeolocationEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSupportMultipleWindows(false);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setUserAgentString(settings.getUserAgentString() + " WAR-DESK-Android/1.0.1");
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!usesPackagedOrigin(uri)) return null;
+                String asset = assetPath(uri);
+                if (!"GET".equals(request.getMethod()) || asset == null) return missingAsset();
+                try {
+                    String mime = mimeType(asset);
+                    String encoding = mime.startsWith("text/") || mime.startsWith("application/")
+                        || "image/svg+xml".equals(mime) ? "UTF-8" : null;
+                    return new WebResourceResponse(mime, encoding, 200, "OK",
+                        Collections.singletonMap("X-Content-Type-Options", "nosniff"),
+                        getAssets().open("wardesk/" + asset));
+                } catch (IOException error) {
+                    return missingAsset();
+                }
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleNavigation(request.getUrl(), request.isForMainFrame());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleNavigation(Uri.parse(url), true);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    Toast.makeText(MainActivity.this, "WAR DESK kon niet worden geopend.", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                request.deny();
+            }
+
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (!ORIGIN.equals(origin) || locationCallback != null) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
+                if (hasLocationPermission()) {
+                    callback.invoke(origin, true, false);
+                    return;
+                }
+                locationOrigin = origin;
+                locationCallback = callback;
+                requestPermissions(new String[] {
+                    Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
+                }, REQUEST_LOCATION);
+            }
+
+            @Override
+            public void onGeolocationPermissionsHidePrompt() {
+                finishLocationRequest(false);
+            }
+
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (fullscreenView != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                fullscreenView = view;
+                fullscreenCallback = callback;
+                webView.setVisibility(View.INVISIBLE);
+                root.addView(view, matchParent());
+            }
+
+            @Override
+            public void onHideCustomView() {
+                closeFullscreen();
+            }
+        });
+    }
+
+    private boolean handleNavigation(Uri uri, boolean mainFrame) {
+        if (usesPackagedOrigin(uri) && "index.html".equals(assetPath(uri))) return false;
+        if (!mainFrame) return true;
+        if (STREMIO_DETAIL.matcher(uri.toString()).matches()) {
+            if (!openExternal(new Intent(Intent.ACTION_VIEW, uri).setPackage("com.stremio.one"))) {
+                String detail = uri.getEncodedPath();
+                Uri web = Uri.parse("https://web.stremio.com/#" + detail);
+                if (!openExternal(new Intent(Intent.ACTION_VIEW, web))) showMissingApp("Stremio");
+            }
+        } else if ("intent".equalsIgnoreCase(uri.getScheme())) {
+            openVlc(uri);
+        } else if (isWebUrl(uri) && !usesPackagedOrigin(uri)) {
+            if (!openExternal(new Intent(Intent.ACTION_VIEW, uri))) showMissingApp("Browser");
+        }
+        return true;
+    }
+
+    private void openVlc(Uri uri) {
+        try {
+            Intent requested = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
+            Uri stream = requested.getData();
+            if (!"org.videolan.vlc".equals(requested.getPackage()) || stream == null ||
+                    !isWebUrl(stream) || stream.getUserInfo() != null) return;
+
+            // Reconstruct the intent so received extras, flags and components cannot escape this route.
+            Intent playback = new Intent(Intent.ACTION_VIEW);
+            playback.setDataAndType(stream, "video/*");
+            playback.setPackage("org.videolan.vlc");
+            if (!openExternal(playback)) showMissingApp("VLC");
+        } catch (URISyntaxException error) {
+            showMissingApp("VLC");
+        }
+    }
+
+    private boolean openExternal(Intent intent) {
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException error) {
+            return false;
+        }
+    }
+
+    private void showMissingApp(String app) {
+        Toast.makeText(this, app + " kon niet worden geopend.", Toast.LENGTH_SHORT).show();
+    }
+
+    private static boolean isWebUrl(Uri uri) {
+        return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+            && uri.getHost() != null;
+    }
+
+    private static boolean usesPackagedOrigin(Uri uri) {
+        return "https".equalsIgnoreCase(uri.getScheme()) && HOST.equalsIgnoreCase(uri.getHost())
+            && (uri.getPort() == -1 || uri.getPort() == 443) && uri.getUserInfo() == null;
+    }
+
+    private static String assetPath(Uri uri) {
+        String path = uri.getEncodedPath();
+        if (path == null || !path.startsWith(ASSET_PREFIX)) return null;
+        String relative = path.substring(ASSET_PREFIX.length());
+        if (relative.isEmpty()) return "index.html";
+        if (!ASSET_PATH.matcher(relative).matches() || DOT_SEGMENT.matcher(relative).find()) return null;
+        return relative;
+    }
+
+    private static String mimeType(String asset) {
+        String path = asset.toLowerCase(Locale.ROOT);
+        if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".js")) return "text/javascript";
+        if (path.endsWith(".json") || path.endsWith(".geojson")) return "application/json";
+        if (path.endsWith(".svg")) return "image/svg+xml";
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".txt")) return "text/plain";
+        return "application/octet-stream";
+    }
+
+    private static WebResourceResponse missingAsset() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+            Collections.singletonMap("Cache-Control", "no-store"),
+            new ByteArrayInputStream("Bestand niet beschikbaar".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private boolean hasLocationPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void finishLocationRequest(boolean allowed) {
+        if (locationCallback == null) return;
+        GeolocationPermissions.Callback callback = locationCallback;
+        String origin = locationOrigin;
+        locationCallback = null;
+        locationOrigin = null;
+        callback.invoke(origin, allowed, false);
+    }
+
+    private static FrameLayout.LayoutParams matchParent() {
+        return new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+    }
+
+    private void closeFullscreen() {
+        if (fullscreenView == null) return;
+        root.removeView(fullscreenView);
+        fullscreenView = null;
+        WebChromeClient.CustomViewCallback callback = fullscreenCallback;
+        fullscreenCallback = null;
+        webView.setVisibility(View.VISIBLE);
+        callback.onCustomViewHidden();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == REQUEST_LOCATION) finishLocationRequest(hasLocationPermission());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (fullscreenView != null) closeFullscreen();
+        else if (webView.canGoBack()) webView.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        webView.saveState(state);
+        super.onSaveInstanceState(state);
+    }
+
+    @Override
+    protected void onPause() {
+        webView.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        webView.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        finishLocationRequest(false);
+        closeFullscreen();
+        root.removeView(webView);
+        webView.destroy();
+        super.onDestroy();
+    }
+}

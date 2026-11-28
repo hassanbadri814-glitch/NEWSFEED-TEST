@@ -1,8 +1,8 @@
 /* ============================================================
    WAR DESK v8.1.0 — IPTV (High Performance)
    - v8.1.0: Toggle "Onthoud gegevens op dit apparaat"
-             Standaard aan (backwards compat). Uit = creds
-             alleen in geheugen, niet in IndexedDB.
+             Aanmelden voor opslag is optioneel. Zonder toestemming
+             blijven inloggegevens alleen tijdens de sessie beschikbaar.
    - v8.0.7: veiligere logo fallback
    - v8.0.6: kwaliteitsgroep ranking, token check
    - v8.0.5: HLS CDN vs browser
@@ -26,7 +26,6 @@
     viewMode: "grid",
     groupsSort: "count",
     hlsInstance: null,
-    hlsLoaded: false,
     hlsPromise: null,
     db: null,
     vlcOpenTime: 0,
@@ -42,7 +41,7 @@
     _groupsBound: false,
     _saveCredsTimer: null,
     _renderChunkTimer: null,
-    rememberCreds: true
+    rememberCreds: false
   };
 
   function cfg(key, fallback){
@@ -53,9 +52,9 @@
   function loadRememberPref(){
     try {
       var v = localStorage.getItem(REMEMBER_KEY);
-      if (v === null) return true;
+      if (v === null) return false;
       return v === "1";
-    } catch(e){ return true; }
+    } catch(e){ return false; }
   }
 
   function saveRememberPref(val){
@@ -233,8 +232,10 @@
   }
 
   function buildUrl(action){
-    var base = IPTV.server.trim().replace(/\/$/, "");
-    if(!base || !IPTV.user || !IPTV.pass) throw new Error("Vul alle velden in");
+    var provider = WDMedia.providerUrl(IPTV.server);
+    if(!provider) throw new Error("Gebruik een geldig provideradres met http of https.");
+    var base = provider.href.replace(/\/$/, "");
+    if(!IPTV.user || !IPTV.pass) throw new Error("Vul alle velden in");
     var params = "username=" + encodeURIComponent(IPTV.user) + "&password=" + encodeURIComponent(IPTV.pass);
     if(action) params += "&action=" + action;
     return base + "/player_api.php?" + params;
@@ -245,37 +246,28 @@
     return ["https://newsfeed2.hassanbadri814.workers.dev/?url="];
   }
 
-  function fetchJson(targetUrl){
+  async function fetchJson(targetUrl){
     var proxies = getProxies();
-    var lastErr = null;
-    function tryProxy(idx){
-      if(idx >= proxies.length) return Promise.reject(lastErr || new Error("Alle proxies faalden"));
-      var proxy = proxies[idx];
-      var ctrl = new AbortController();
-      var timer = setTimeout(function(){ ctrl.abort(); }, 45000);
-      return fetch(proxy, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: targetUrl }),
-        signal: ctrl.signal
-      })
-      .then(function(r){
-        clearTimeout(timer);
-        if(!r.ok) throw new Error("HTTP " + r.status);
-        return r.text();
-      })
-      .then(function(text){
-        try{ return JSON.parse(text); }
-        catch(e){ throw new Error("Geen geldige JSON"); }
-      })
-      .catch(function(e){
-        clearTimeout(timer);
-        lastErr = e;
-        LOG("Proxy " + (idx + 1) + " faalde:", e.message);
-        return tryProxy(idx + 1);
-      });
+    for(var proxy of proxies){
+      var controller = new AbortController();
+      var timeout = setTimeout(function(){ controller.abort(); }, 15000);
+      try{
+        var response = await fetch(proxy, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: targetUrl }),
+          credentials: "omit",
+          signal: controller.signal
+        });
+        if(response.ok) return await response.json();
+        if(response.status === 401) throw new Error("De provider weigerde de inloggegevens.");
+      }catch(error){
+        if(error.message === "De provider weigerde de inloggegevens.") throw error;
+      }finally{
+        clearTimeout(timeout);
+      }
     }
-    return tryProxy(0);
+    throw new Error("De provider kon niet worden bereikt via de ingestelde servers.");
   }
 
   function setStatus(msg, type){
@@ -332,20 +324,16 @@
       var streams = await fetchJson(buildUrl("get_live_streams"));
       if(!Array.isArray(streams)) throw new Error("Geen kanalen");
 
-      var base = IPTV.server.replace(/\/$/, "");
-      var newChannels = streams.map(function(s){
-        return {
-          id: String(s.stream_id),
-          name: s.name || ("Kanaal " + s.stream_id),
-          url: base + "/live/" + encodeURIComponent(IPTV.user) + "/" + encodeURIComponent(IPTV.pass) + "/" + s.stream_id + ".m3u8",
-          logo: s.stream_icon || "",
-          group: catMap[String(s.category_id)] || "Overig"
-        };
-      }).filter(function(c){ return c.name && c.url; });
-
-      IPTV.channels = newChannels;
-      /* Kanaal-lijst altijd opslaan — bevat geen wachtwoord */
-      await dbPut("channels", IPTV.channels);
+      IPTV.channels = streams.map(function(stream){
+        return WDMedia.channelMetadata({
+          id: stream?.stream_id,
+          name: stream?.name,
+          logo: stream?.stream_icon,
+          group: catMap[String(stream?.category_id)]
+        });
+      }).filter(Boolean);
+      if (IPTV.rememberCreds) await dbPut("channels", IPTV.channels);
+      else await dbDelete("channels");
       IPTV.renderLimit = cfg("iptvChannelsDisplayMax", 500);
 
       applyDefaultGroup();
@@ -550,6 +538,7 @@
           if(!IPTV.rememberCreds){
             /* Verwijder bestaande opgeslagen creds */
             dbDelete("creds");
+            dbDelete("channels");
             if(window.showToast) window.showToast("Gegevens worden niet meer opgeslagen");
           } else {
             /* Sla nu op */
@@ -745,13 +734,19 @@
       var pipBtn = $("iptvPlayerPip");
       if(pipBtn) pipBtn.addEventListener("click", togglePiP);
 
+      var vlcBtn = $("iptvOpenVlc");
+      if(vlcBtn && navigator.userAgent.includes("Android")){
+        vlcBtn.hidden = false;
+        vlcBtn.addEventListener("click", function(){
+          var url = WDMedia.streamUrl(IPTV.server, IPTV.user, IPTV.pass, IPTV.currentChannel);
+          if(url) vlcOpen(url, IPTV.currentChannel.name);
+        });
+      }
+
       var copyBtn = $("iptvCopyUrl");
       if(copyBtn) copyBtn.addEventListener("click", function(){
-        var urlToCopy = IPTV.currentChannel && IPTV.currentChannel.url;
-        if(!urlToCopy){
-          var v = $("iptvVideo");
-          if(v && v.src && v.src.indexOf("blob:") !== 0) urlToCopy = v.src;
-        }
+        var urlToCopy = WDMedia.streamUrl(IPTV.server, IPTV.user, IPTV.pass, IPTV.currentChannel);
+        if(urlToCopy && !confirm("Deze link bevat je IPTV-inloggegevens. Wil je hem kopiëren?")) return;
         if(urlToCopy && navigator.clipboard){
           navigator.clipboard.writeText(urlToCopy).then(function(){
             if(window.showToast) window.showToast("Stream-URL gekopieerd");
@@ -1016,40 +1011,38 @@
     }
   }
 
-  function loadHls(cdnIndex){
-    if(IPTV.hlsLoaded && window.Hls) return Promise.resolve(true);
+  function loadHls(){
+    if(window.Hls) return Promise.resolve(true);
     if(IPTV.hlsPromise) return IPTV.hlsPromise;
 
-    var cdns = cfg("iptvHlsCdns", [
-      "https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js",
-      "https://unpkg.com/hls.js@1/dist/hls.min.js",
-      "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.15/hls.min.js"
-    ]);
+    async function loadFromCdn(){
+      var integrity = cfg("iptvHlsIntegrity", "");
+      if(!integrity) return false;
+      for(var url of cfg("iptvHlsCdns", [])){
+        var loaded = await new Promise(function(resolve){
+          var script = document.createElement("script");
+          var timeout = setTimeout(function(){ finish(false); }, 8000);
 
-    IPTV.hlsPromise = (function(){
-      function tryLoad(idx){
-        if(idx >= cdns.length) return Promise.resolve(false);
-        return new Promise(function(res){
-          var s = document.createElement("script");
-          s.src = cdns[idx];
-          s.onload = function(){
-            if(window.Hls){ IPTV.hlsLoaded = true; res(true); }
-            else { s.remove(); tryLoad(idx + 1).then(res); }
-          };
-          s.onerror = function(){
-            LOG("HLS CDN " + idx + " faalde, probeer volgende...");
-            s.remove();
-            tryLoad(idx + 1).then(res);
-          };
-          document.head.appendChild(s);
+          function finish(success){
+            clearTimeout(timeout);
+            script.onload = script.onerror = null;
+            if(!success) script.remove();
+            resolve(success);
+          }
+
+          script.src = url;
+          script.integrity = integrity;
+          script.crossOrigin = "anonymous";
+          script.onload = function(){ finish(Boolean(window.Hls)); };
+          script.onerror = function(){ finish(false); };
+          document.head.appendChild(script);
         });
+        if(loaded) return true;
       }
-      return tryLoad(0).then(function(result){
-        if (!result) LOG("⚠️ Alle HLS.js CDNs faalden");
-        return result;
-      });
-    })();
+      return false;
+    }
 
+    IPTV.hlsPromise = loadFromCdn().finally(function(){ IPTV.hlsPromise = null; });
     return IPTV.hlsPromise;
   }
 
@@ -1072,7 +1065,6 @@
       var rest = m[2];
       var title = encodeURIComponent(channelName || "WAR DESK");
       var intentUrl = "intent://" + rest + "#Intent;scheme=" + scheme + ";package=org.videolan.vlc;type=video/*;S.title=" + title + ";end";
-      LOG("VLC intent:", intentUrl);
       window.location.href = intentUrl;
     }catch(e){
       clearTimeout(IPTV.vlcWatchdog);
@@ -1119,7 +1111,11 @@
 
   function playChannel(ch){
     if(!ch) return;
-    var url = ch.url;
+    var url = WDMedia.streamUrl(IPTV.server, IPTV.user, IPTV.pass, ch);
+    if(!url){
+      if(window.showToast) window.showToast("Vul je IPTV-gegevens opnieuw in.");
+      return;
+    }
     var isHttp = /^http:\/\//i.test(url);
     var isHttpsPage = location.protocol === "https:";
     if(isHttp && isHttpsPage){ vlcOpen(url, ch.name); return; }
@@ -1182,7 +1178,7 @@
       });
     } else if(isHls){
       if(status) status.textContent = "HLS.js laden...";
-      loadHls(0).then(function(ok){
+      loadHls().then(function(ok){
         if(myToken !== IPTV._playToken) return;
         if(ok && window.Hls && window.Hls.isSupported()){
           IPTV.hlsInstance = new window.Hls({enableWorker:true});
@@ -1271,8 +1267,10 @@
       }
 
       var channels = await dbGet("channels");
-      if(channels && channels.length){
-        IPTV.channels = channels;
+      if(!IPTV.rememberCreds && channels) await dbDelete("channels");
+      if(IPTV.rememberCreds && Array.isArray(channels) && channels.length){
+        IPTV.channels = channels.map(WDMedia.channelMetadata).filter(Boolean);
+        await dbPut("channels", IPTV.channels);
         IPTV.renderLimit = cfg("iptvChannelsDisplayMax", 500);
 
         applyDefaultGroup();

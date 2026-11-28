@@ -117,7 +117,7 @@ window.APP_VERSION = "v14.36";
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=15.5">
+<link rel="stylesheet" href="styles.css?v=15.6">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -522,7 +522,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         <div class="toggle-switch" id="toggleTranslate"></div>
       </div>
     </div>
-    <div class="sheet-section">
+    <div class="sheet-section" id="pwaSettingsSection">
       <div class="sheet-title">App</div>
       <div class="toggle-row" id="togglePwaInstallRow">
         <svg class="toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
@@ -582,6 +582,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
       <span class="iptv-player-foot-status" id="iptvPlayerStatus">—</span>
       <div class="iptv-player-foot-actions">
         <select class="iptv-quality-select" id="iptvQualitySelect" disabled><option value="auto">Auto</option></select>
+        <button type="button" class="iptv-copy-btn" id="iptvOpenVlc" hidden>Open in VLC</button>
         <button class="iptv-copy-btn" id="iptvCopyUrl"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>URL</span></button>
       </div>
     </div>
@@ -896,7 +897,7 @@ document.addEventListener("DOMContentLoaded", function(){
      ============================================================ -->
 <script src="error-reporter.js?v=1.0" defer></script>
 <script src="storage.js?v=14.30" defer></script>
-<script src="config.js?v=14.34" defer></script>
+<script src="config.js?v=14.35" defer></script>
 <script src="utils.js?v=14.30" defer></script>
 
 <!-- ============================================================
@@ -973,17 +974,18 @@ document.addEventListener("DOMContentLoaded", function(){
 <script src="store.js?v=14.5" defer></script>
 <script src="news-network.js?v=1.0" defer></script>
 <script src="news-v27.js?v=27.23" defer></script>
-<script src="app-v12.js?v=14.6" defer></script>
+<script src="app-v12.js?v=14.7" defer></script>
 <script src="persist-v4.js?v=14.30" defer></script>
 <script src="refresh-v12.js?v=14.5" defer></script>
 
 <!-- ============================================================
      UI MODULES
      ============================================================ -->
-<script src="iptv-v8.js?v=14.31" defer></script>
+<script src="media-support.js?v=1.0" defer></script>
+<script src="iptv-v8.js?v=14.33" defer></script>
 <script src="map-v11.10.js?v=14.7" defer></script>
 <script src="territory-history.js?v=1.1" defer></script>
-<script src="vod-v24.js?v=14.30" defer></script>
+<script src="vod-v24.js?v=14.31" defer></script>
 <script src="ai-stream.js?v=1.0" defer></script>
 <script src="ai-chat.js?v=1.22" defer></script>
 
@@ -1064,6 +1066,11 @@ document.addEventListener("DOMContentLoaded", function(){
   var LOG = function(){ try{ wdLog.info.apply(null, ["[PWA]"].concat(Array.prototype.slice.call(arguments))); }catch(e){} };
   LOG("module v2 geladen");
 
+  var nativeAndroid = navigator.userAgent.includes(" WAR-DESK-Android/");
+  if (nativeAndroid) {
+    document.getElementById("pwaSettingsSection")?.setAttribute("hidden", "");
+  }
+
   var PWA = {
     deferredPrompt: null,
     isStandalone: false,
@@ -1084,6 +1091,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
   function checkStandalone(){
     PWA.isStandalone =
+      nativeAndroid ||
       window.matchMedia("(display-mode: standalone)").matches ||
       window.matchMedia("(display-mode: minimal-ui)").matches ||
       window.matchMedia("(display-mode: fullscreen)").matches ||
@@ -1279,7 +1287,7 @@ document.addEventListener("DOMContentLoaded", function(){
     }
   });
 
-  if ("serviceWorker" in navigator){
+  if (!nativeAndroid && "serviceWorker" in navigator){
     navigator.serviceWorker.ready.then(function(reg){
       PWA.updateSWReg = reg;
       if (reg.waiting && navigator.serviceWorker.controller){
