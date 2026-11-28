@@ -1,6 +1,6 @@
 /* ============================================================
-   WAR DESK Service Worker v4.46
-   - v4.46: classifier-bridge + classifier-worker toegevoegd
+   WAR DESK Service Worker v4.47
+   - v4.47: classifier-bridge + classifier-worker toegevoegd
    - v4.43: (Fase 2) worldmap-data v3.6
    ============================================================ */
 
@@ -79,6 +79,7 @@ const PRECACHE_ASSETS = [
 
   /* Map + UI */
   './map-v11.10.js',
+  './territory-history.js',
   './news-v27.js',
   './app-v12.js',
   './persist-v4.js',
