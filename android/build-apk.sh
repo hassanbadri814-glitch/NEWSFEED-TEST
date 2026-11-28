@@ -7,7 +7,7 @@ repo_dir="$(dirname -- "$android_dir")"
 sdk_dir="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 platform_jar="${ANDROID_PLATFORM_JAR:-$sdk_dir/platforms/android-35/android.jar}"
 tools_dir="${ANDROID_BUILD_TOOLS_DIR:-$sdk_dir/build-tools/35.0.0}"
-output="${1:-$android_dir/build/WAR-DESK-1.0.1-test.apk}"
+output="${1:-$android_dir/build/WAR-DESK-1.0.2-test.apk}"
 workspace="$(mktemp -d)"
 trap 'rm -rf -- "$workspace"' EXIT
 

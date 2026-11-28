@@ -1,10 +1,9 @@
 /* WAR DESK service worker */
 
-const CACHE_VERSION = 'v4.51';
+const CACHE_VERSION = 'v4.52';
 const CACHE_PREFIX = 'wardesk:' + new URL(self.registration.scope).pathname + ':';
 const STATIC_CACHE = CACHE_PREFIX + 'static-' + CACHE_VERSION;
 const MEDIA_CACHE = CACHE_PREFIX + 'media-v1';
-const TILE_CACHE = CACHE_PREFIX + 'tiles-v1';
 
 const NETWORK_TIMEOUT_MS = 3000;
 
@@ -52,6 +51,7 @@ const PRECACHE_ASSETS = [
   './ai-summary.js',
   './ai-map.js',
   './ai-stream.js',
+  './ai-context.js',
   './ai-chat.js',
   './ai-ui.js',
 
@@ -96,32 +96,12 @@ const PRECACHE_ASSETS = [
   './debug-menu.js'
 ];
 
-const KEEP_CACHES = [STATIC_CACHE, MEDIA_CACHE, TILE_CACHE];
-
-const TILE_HOSTS = [
-  'a.basemaps.cartocdn.com',
-  'b.basemaps.cartocdn.com',
-  'c.basemaps.cartocdn.com',
-  'd.basemaps.cartocdn.com',
-  'tiles.openfreemap.org',
-  'tile.openstreetmap.org',
-  'a.tile.openstreetmap.org',
-  'b.tile.openstreetmap.org',
-  'c.tile.openstreetmap.org'
-];
+const KEEP_CACHES = [STATIC_CACHE, MEDIA_CACHE];
 
 function fetchWithTimeout(request) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
   return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timer));
-}
-
-function isTileRequest(url){
-  if(!url) return false;
-  for(var i = 0; i < TILE_HOSTS.length; i++){
-    if(url.hostname === TILE_HOSTS[i]) return true;
-  }
-  return false;
 }
 
 self.addEventListener('install', event => {
@@ -151,25 +131,6 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-
-  if (isTileRequest(url)) {
-    event.respondWith(
-      caches.open(TILE_CACHE).then(cache =>
-        cache.match(req).then(cached => {
-          if (cached) return cached;
-          return fetch(req).then(res => {
-            if (res && res.status === 200) {
-              cache.put(req, res.clone()).catch(()=>{});
-            }
-            return res;
-          }).catch(() => {
-            return new Response('', { status: 503 });
-          });
-        })
-      )
-    );
-    return;
-  }
 
   if (!url.href.startsWith(self.registration.scope)) return;
 

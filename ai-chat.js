@@ -69,8 +69,7 @@
   LOG("v1.22 geladen (token-vrij, server-side beveiligd)");
 
   var WORKER_URL = "https://newsfeed2.hassanbadri814.workers.dev/ai";
-  var MAX_ARTICLES = 35;
-  var MAX_ARTICLES_MILITARY = 15;
+  var MAX_ARTICLES = 12;
   var MAX_MILITARY = 50;
   var STORAGE_KEY = "wardesk_ai_history_v1";
   var CACHE_KEY = "wardesk_ai_cache_v1";
@@ -163,6 +162,7 @@
 
   function isNonRetryableError(e){
     if (!e || !e.message) return false;
+    if ([400, 401, 403, 404, 413, 429].includes(e._httpStatus)) return true;
     var m = String(e.message);
     if (/HTTP 40[0-4]/.test(m)) return true;
     if (/HTTP 413/.test(m)) return true;
@@ -211,111 +211,11 @@
     saveCache();
   }
 
-  var STOPWORDS = (window.AIShared && window.AIShared.STOP_WORDS) || {
-    "de":1,"het":1,"een":1,"en":1,"of":1,"maar":1,"dus":1,"want":1,"omdat":1,
-    "als":1,"dan":1,"ook":1,"nog":1,"al":1,"wel":1,"niet":1,"geen":1,
-    "wat":1,"wie":1,"waar":1,"wanneer":1,"waarom":1,"hoe":1,"welke":1,
-    "is":1,"was":1,"zijn":1,"wordt":1,"worden":1,"kan":1,"kunnen":1,"zal":1,
-    "heeft":1,"hebben":1,"had":1,"hadden":1,"doet":1,"doen":1,"deed":1,
-    "er":1,"daar":1,"hier":1,"dit":1,"dat":1,"deze":1,"die":1,
-    "ik":1,"jij":1,"je":1,"hij":1,"zij":1,"ze":1,"wij":1,"we":1,"jullie":1,
-    "mij":1,"mijn":1,"jouw":1,"uw":1,"ons":1,"onze":1,
-    "in":1,"op":1,"aan":1,"bij":1,"van":1,"voor":1,"met":1,"naar":1,"uit":1,
-    "over":1,"onder":1,"tussen":1,"tegen":1,"zonder":1,"tijdens":1,"na":1
-  };
-
-  var SYNONYMS = {
-    "nl": ["nederland","nederlands","dutch","holland","amsterdam","rotterdam","den haag"],
-    "nederland": ["nederland","nederlands","dutch","holland"],
-    "marokko": ["marokko","marokkaans","marokkaanse","morocco","maroc","rabat","casablanca"],
-    "vs": ["vs","verenigde staten","amerika","amerikaans","usa","washington","trump","biden"],
-    "amerika": ["vs","verenigde staten","amerika","usa","washington"],
-    "israel": ["israel","israelisch","israeli","jeruzalem","tel aviv","netanyahu"],
-    "palestina": ["palestijn","palestijns","palestinian","westelijke jordaanoever"],
-    "iran": ["iran","iraans","tehran","khamenei"],
-    "oekraine": ["oekraine","oekraïne","ukraine","kyiv","kiev","zelensky"],
-    "rusland": ["rusland","russisch","russia","moskou","poetin","putin","kremlin"],
-    "gaza": ["gaza","rafah","hamas","palestijn"],
-    "conflict": ["conflict","oorlog","strijd","geweld","aanval"],
-    "oorlog": ["oorlog","conflict","strijd","geweld","aanval"],
-    "aanval": ["aanval","aanslag","raketaanval","bombardement","luchtaanval"],
-    "nieuws": ["nieuws","actualiteit","bericht"],
-    "belangrijk": ["belangrijk","groot","ernstig"],
-    "sport": ["sport","voetbal","eredivisie","ajax","psv","feyenoord"]
-  };
-
-  function stem(word){
-    var w = word.toLowerCase();
-    if (w.length <= 4) return w;
-    if (w.endsWith("en") && w.length > 5) w = w.slice(0, -2);
-    else if (w.endsWith("s") && w.length > 4) w = w.slice(0, -1);
-    else if (w.endsWith("e") && w.length > 4) w = w.slice(0, -1);
-    return w;
-  }
-
-  function extractKeywords(text){
-    if (!text) return [];
-    var words = String(text).toLowerCase()
-      .replace(/[^\w\sàáâãäåçèéêëìíîïñòóôõöùúûüýÿ]/gi, " ")
-      .split(/\s+/)
-      .filter(function(w){ return w.length >= 3 && !STOPWORDS[w]; });
-    var expanded = new Set();
-    words.forEach(function(w){
-      expanded.add(w);
-      var stemmed = stem(w);
-      expanded.add(stemmed);
-      if (SYNONYMS[w]) SYNONYMS[w].forEach(function(s){ expanded.add(s); });
-      if (SYNONYMS[stemmed]) SYNONYMS[stemmed].forEach(function(s){ expanded.add(s); });
+  function buildArticleContext(question, limit, history){
+    return WDAIContext.selectArticles(window.State?.items || [], question, {
+      limit: limit || MAX_ARTICLES,
+      history: history || []
     });
-    return Array.from(expanded);
-  }
-
-  function scoreArticleForQuery(article, keywords){
-    if (!keywords.length) return article._score || 0;
-    var title = (article.title || "").toLowerCase();
-    var desc = (article.desc || "").toLowerCase();
-    var cat = (article.cat || "").toLowerCase();
-    var score = 0, matches = 0;
-    keywords.forEach(function(kw){
-      if (!kw || kw.length < 3) return;
-      if (title.indexOf(kw) >= 0) { score += 25; matches++; }
-      else if (desc.indexOf(kw) >= 0) { score += 8; matches++; }
-      else if (cat.indexOf(kw) >= 0) { score += 15; matches++; }
-    });
-    if (matches >= 3) score += 20;
-    else if (matches >= 2) score += 10;
-    score += Math.min(article._score || 0, 50) * 0.3;
-    return score;
-  }
-
-  function buildArticleContext(userQuestion, maxArticles){
-    try {
-      if (!window.State || !State.items || !State.items.length) return [];
-      var limit = maxArticles || MAX_ARTICLES;
-      var keywords = extractKeywords(userQuestion);
-      var scored = State.items.map(function(it){
-        return { item: it, relevance: scoreArticleForQuery(it, keywords) };
-      });
-      scored.sort(function(a, b){ return b.relevance - a.relevance; });
-      var sourceCount = {};
-      var selected = [];
-      for (var i = 0; i < scored.length && selected.length < limit; i++){
-        var item = scored[i].item;
-        var src = item.source || "?";
-        sourceCount[src] = (sourceCount[src] || 0);
-        if (sourceCount[src] < 2){ sourceCount[src]++; selected.push(item); }
-      }
-      return selected.map(function(it){
-        return {
-          title: it.title || "",
-          desc: (it.desc || "").slice(0, 400),
-          source: it.source || "",
-          cat: it.cat || "",
-          date: it.date || "",
-          link: it.link || ""
-        };
-      });
-    } catch(e){ LOG("buildArticleContext fout:", e.message); return []; }
   }
 
   var MILITARY_INTENT_KEYWORDS = {
@@ -481,132 +381,6 @@
         };
       })
     };
-  }
-
-  var SUBTYPE_META = {
-    aanval:    { emoji: "🔴", label: "Aanval" },
-    offensief: { emoji: "🟠", label: "Offensief" },
-    defensief: { emoji: "🟢", label: "Defensief" },
-    voortgang: { emoji: "🟣", label: "Voortgang" },
-    actief:    { emoji: "🟡", label: "Actief conflict" }
-  };
-
-  function milTimeAgo(d){
-    var t = new Date(d).getTime();
-    if (isNaN(t)) return "?";
-    var diff = (Date.now() - t) / 1000;
-    if (diff < 60) return "nu";
-    if (diff < 3600) return Math.floor(diff / 60) + " min";
-    if (diff < 86400) return Math.floor(diff / 3600) + " u";
-    return Math.floor(diff / 86400) + " d";
-  }
-
-  function buildLocalMilitaryFallback(question){
-    var intent = detectMilitaryIntent(question);
-    if (!intent.isMilitary) return null;
-    var all = getMilitaryEvents();
-    if (!all.length) {
-      return {
-        text: "⚔️ **Geen militaire events**\n\nOp dit moment zijn er geen militaire activiteiten in de nieuwsfeed. Probeer het later opnieuw.",
-        sources: []
-      };
-    }
-    var dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-    var recent = all.filter(function(e){
-      var t = new Date(e.date).getTime();
-      return t >= dayAgo;
-    });
-    var pool = recent.length ? recent : all;
-    var period = recent.length ? "24u" : "totaal";
-
-    if (intent.country) {
-      var countryEvents = pool.filter(function(e){ return e.country === intent.country; });
-      if (!countryEvents.length) {
-        return {
-          text: "📍 **" + intent.country + "**\n\nGeen militaire events in de laatste " + period + " voor dit land.",
-          sources: []
-        };
-      }
-      return buildCountryAnswer(intent.country, countryEvents, period);
-    }
-    if (intent.subtype && intent.subtype !== "actief") {
-      var subtypeEvents = pool.filter(function(e){ return e.subtype === intent.subtype; });
-      if (!subtypeEvents.length) {
-        return {
-          text: SUBTYPE_META[intent.subtype].emoji + " **Geen events van type " + SUBTYPE_META[intent.subtype].label + "** in de laatste " + period + ".",
-          sources: []
-        };
-      }
-      return buildSubtypeAnswer(intent.subtype, subtypeEvents, period);
-    }
-    return buildOverviewAnswer(pool, period);
-  }
-
-  function buildCountryAnswer(country, events, period){
-    var bySubtype = {};
-    events.forEach(function(e){
-      if (!bySubtype[e.subtype]) bySubtype[e.subtype] = [];
-      bySubtype[e.subtype].push(e);
-    });
-    var lines = ["📍 **" + country + "** — " + events.length + " militaire events (" + period + ")", ""];
-    var order = ["aanval", "offensief", "defensief", "voortgang", "actief"];
-    order.forEach(function(st){
-      if (!bySubtype[st]) return;
-      var meta = SUBTYPE_META[st];
-      lines.push(meta.emoji + " **" + meta.label + "** (" + bySubtype[st].length + ")");
-      bySubtype[st].slice(0, 3).forEach(function(e){
-        var t = milTimeAgo(e.date);
-        var src = e.source ? " · " + e.source : "";
-        lines.push("• " + (e.title || "").slice(0, 100) + " (" + t + src + ")");
-      });
-      lines.push("");
-    });
-    var sources = events.slice(0, 5).map(function(e){
-      return { title: e.title, link: e.url, source: e.source };
-    });
-    return { text: lines.join("\n").trim(), sources: sources };
-  }
-
-  function buildSubtypeAnswer(subtype, events, period){
-    var meta = SUBTYPE_META[subtype];
-    var lines = [meta.emoji + " **" + meta.label + "** — " + events.length + " events (" + period + ")", ""];
-    events.slice(0, 8).forEach(function(e){
-      var t = milTimeAgo(e.date);
-      var src = e.source ? " · " + e.source : "";
-      lines.push("• **" + (e.country || "?") + "** — " + (e.title || "").slice(0, 90) + " (" + t + src + ")");
-    });
-    var sources = events.slice(0, 5).map(function(e){
-      return { title: e.title, link: e.url, source: e.source };
-    });
-    return { text: lines.join("\n").trim(), sources: sources };
-  }
-
-  function buildOverviewAnswer(events, period){
-    var byCountry = {};
-    var bySubtype = {};
-    events.forEach(function(e){
-      var c = e.country || "?";
-      byCountry[c] = (byCountry[c] || 0) + 1;
-      var st = e.subtype || "actief";
-      bySubtype[st] = (bySubtype[st] || 0) + 1;
-    });
-    var countries = Object.keys(byCountry).map(function(c){
-      return { name: c, count: byCountry[c] };
-    }).sort(function(a, b){ return b.count - a.count; });
-    var lines = ["⚔️ **Militaire overzicht** — " + events.length + " events (" + period + ")", ""];
-    lines.push("**Per type:**");
-    ["aanval", "offensief", "defensief", "voortgang", "actief"].forEach(function(st){
-      if (bySubtype[st]) lines.push(SUBTYPE_META[st].emoji + " " + SUBTYPE_META[st].label + ": " + bySubtype[st]);
-    });
-    lines.push("");
-    lines.push("**Top landen:**");
-    countries.slice(0, 5).forEach(function(c){
-      lines.push("• " + c.name + " — " + c.count + " events");
-    });
-    var sources = events.slice(0, 5).map(function(e){
-      return { title: e.title, link: e.url, source: e.source };
-    });
-    return { text: lines.join("\n").trim(), sources: sources };
   }
 
   function renderStreamingMsg(){
@@ -1175,9 +949,6 @@
     try {
       var question = "Geef een beknopt dagoverzicht van het belangrijkste nieuws van vandaag. Gebruik 3-5 bulletpoints. Max 200 woorden.";
       var articles = buildArticleContext(question, MAX_ARTICLES);
-      var militaryCtx = null;
-      try { militaryCtx = buildMilitaryContext("militaire overzicht"); } catch(e){}
-
       var payload = {
         message: question,
         articles: articles,
@@ -1185,10 +956,6 @@
         clientDate: new Date().toISOString(),
         stream: true
       };
-      if (militaryCtx && militaryCtx.events.length){
-        payload.militaryEvents = militaryCtx.events.slice(0, 10);
-      }
-
       var r = await fetch(WORKER_URL, {
         method: "POST",
         headers: {
@@ -1309,7 +1076,11 @@
     }
     lastRequestTime = now;
 
-    var message = text.trim();
+    var message = text.trim().slice(0, 4000);
+    var history = AI.history.slice(-6).map(function(turn){
+      return { role: turn.role, text: String(turn.text || "").slice(0, 4000) };
+    });
+    var articles = buildArticleContext(message, MAX_ARTICLES, history);
     AI.history.push({ role: "user", text: message });
     if (AI.history.length > 80) AI.history = AI.history.slice(-80);
     saveHistory();
@@ -1321,7 +1092,7 @@
     var input = $("aiInput");
     if (input){ input.value = ""; input.style.height = "auto"; }
 
-    var cacheKey = hashMessage(message);
+    var cacheKey = hashMessage(JSON.stringify([message, history, articles]));
     var cached = responseCache[cacheKey];
 
     try {
@@ -1341,27 +1112,15 @@
         return;
       }
 
-      var militaryCtx = null;
-      try { militaryCtx = buildMilitaryContext(message); } catch(e){}
-
-      var articleLimit = (militaryCtx && militaryCtx.events.length > 0) ? MAX_ARTICLES_MILITARY : MAX_ARTICLES;
-      var articles = buildArticleContext(message, articleLimit);
-
       LOG("Verstuur met", articles.length, "artikelen (streaming)");
 
       var payload = {
         message: message,
         articles: articles,
-        history: AI.history.slice(-6),
+        history: history,
         clientDate: new Date().toISOString(),
         stream: true
       };
-
-      if (militaryCtx && militaryCtx.events.length) {
-        payload.militaryEvents = militaryCtx.events;
-        payload.militaryFocus = militaryCtx.intent.country || null;
-        payload.militarySubtype = (militaryCtx.intent.subtype && militaryCtx.intent.subtype !== "actief") ? militaryCtx.intent.subtype : null;
-      }
 
       var onMeta = function(meta){
         if (!AI.streaming) return;
@@ -1391,11 +1150,7 @@
       }
 
       var finalText = result.text || AI.streaming.text || "(geen antwoord)";
-      var sources = (AI.streaming.sources && AI.streaming.sources.length)
-        ? AI.streaming.sources
-        : articles.slice(0, 5).map(function(a){
-            return { title: a.title, link: a.link, source: a.source };
-          });
+      var sources = WDAIContext.matchCitations(AI.streaming.sources, articles);
 
       AI.history.push({
         role: "ai",
@@ -1432,24 +1187,19 @@
         if (window.showToast) window.showToast("Gestopt");
       } else {
         LOG("Stream faalde:", e.message);
-        var fallback = null;
-        try { fallback = buildLocalMilitaryFallback(message); } catch(err){}
-        if (fallback){
-          AI.streaming.text = fallback.text;
-          updateStreamingDom(fallback.text);
-          await sleep(150);
-          AI.history.push({
-            role: "ai",
-            text: fallback.text,
-            sources: fallback.sources || [],
-            provider: "local-military"
-          });
-        } else if (AI.streaming && AI.streaming.text){
+        if (AI.streaming && AI.streaming.text){
           AI.history.push({
             role: "ai",
             text: AI.streaming.text + "\n\n_(onvolledig)_",
-            sources: [],
+            sources: WDAIContext.matchCitations(AI.streaming.sources, articles),
             provider: "local-partial"
+          });
+        } else if (articles.length){
+          AI.history.push({
+            role: "ai",
+            text: "De AI-dienst is niet beschikbaar. Hieronder staan relevante artikelen uit je nieuwsfeed.",
+            sources: articles.slice(0, 5),
+            provider: "Lokale nieuwszoeker"
           });
         } else {
           AI.history.push({
@@ -1540,11 +1290,10 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.22",
+    version: "v1.23",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,
-    _extractKeywords: extractKeywords,
     _buildArticleContext: buildArticleContext,
     _buildMilitaryContext: buildMilitaryContext,
     _hashMessage: hashMessage

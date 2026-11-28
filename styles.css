@@ -1195,3 +1195,5 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 .vod-poster-img img + .vod-poster-fallback, #vodDetailPoster img + .vod-poster-fallback { display: none; }
 
 #iptvOpenVlc[hidden] { display: none; }
+
+.wd-basemap-dark .leaflet-tile-pane { filter: brightness(.62) saturate(.8); }

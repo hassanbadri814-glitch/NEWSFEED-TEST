@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://unpkg.com data:; img-src 'self' data: blob: https://image.tmdb.org https://*.strem.io https://a.basemaps.cartocdn.com https://b.basemaps.cartocdn.com https://c.basemaps.cartocdn.com https://d.basemaps.cartocdn.com https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; connect-src 'self' https://newsfeed2.hassanbadri814.workers.dev https://nieuwsproxy.hassanbadri814.workers.dev https://api.mymemory.translated.net https://translate.googleapis.com https://v3-cinemeta.strem.io https://t.me https://cdn.jsdelivr.net https://raw.githubusercontent.com https://geodata.ucdavis.edu https://unpkg.com https://a.basemaps.cartocdn.com https://b.basemaps.cartocdn.com https://c.basemaps.cartocdn.com https://d.basemaps.cartocdn.com https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; media-src 'self' blob: https://*.strem.io; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://unpkg.com data:; img-src 'self' data: blob: https://image.tmdb.org https://*.strem.io https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; connect-src 'self' https://newsfeed2.hassanbadri814.workers.dev https://nieuwsproxy.hassanbadri814.workers.dev https://api.mymemory.translated.net https://translate.googleapis.com https://v3-cinemeta.strem.io https://t.me https://cdn.jsdelivr.net https://raw.githubusercontent.com https://geodata.ucdavis.edu https://unpkg.com https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; media-src 'self' blob: https://*.strem.io; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:;">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#070c16" id="themeColorMeta">
 <meta name="description" content="WAR DESK — Live monitor voor wereldwijde conflicten, nieuws, IPTV en VOD.">
@@ -105,7 +105,7 @@ window.APP_VERSION = "v14.36";
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://unpkg.com">
 <link rel="preconnect" href="https://newsfeed2.hassanbadri814.workers.dev" crossorigin>
-<link rel="preconnect" href="https://a.basemaps.cartocdn.com" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
 
@@ -117,7 +117,7 @@ window.APP_VERSION = "v14.36";
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=15.6">
+<link rel="stylesheet" href="styles.css?v=15.7">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -983,11 +983,12 @@ document.addEventListener("DOMContentLoaded", function(){
      ============================================================ -->
 <script src="media-support.js?v=1.0" defer></script>
 <script src="iptv-v8.js?v=14.33" defer></script>
-<script src="map-v11.10.js?v=14.7" defer></script>
+<script src="map-v11.10.js?v=14.8" defer></script>
 <script src="territory-history.js?v=1.1" defer></script>
 <script src="vod-v24.js?v=14.31" defer></script>
 <script src="ai-stream.js?v=1.0" defer></script>
-<script src="ai-chat.js?v=1.22" defer></script>
+<script src="ai-context.js?v=1.0" defer></script>
+<script src="ai-chat.js?v=1.23" defer></script>
 
 <script src="ai-ui.js?v=2.2" defer></script>
 <script src="enhancements.js?v=1.4" defer></script>

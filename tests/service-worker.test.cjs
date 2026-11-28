@@ -119,3 +119,12 @@ test('keeps the map runtime and country data available without external requests
     assert.ok(feature.properties.NAME);
   }
 });
+
+test('lets the browser request OpenStreetMap tiles directly', async () => {
+  const worker = createWorker();
+  await worker.dispatch('install');
+  const response = worker.dispatch('fetch', { request: {
+    url: 'https://tile.openstreetmap.org/4/9/6.png', method: 'GET'
+  } });
+  assert.equal(response, undefined);
+});
