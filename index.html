@@ -247,7 +247,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
 </header>
 
 <main class="main">
-  <section class="view" id="viewNews">
+  <section class="view" id="viewNews" role="tabpanel" aria-labelledby="tabNews">
     <div class="section-head">
       <h2 id="newsTitle">Laatste berichten</h2>
       <div class="section-head-actions"><span class="section-count" id="newsCount">—</span></div>
@@ -255,7 +255,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     <div class="feed-grid" id="feedGrid"></div>
   </section>
 
-  <section class="view" id="viewMap" hidden>
+  <section class="view" id="viewMap" role="tabpanel" aria-labelledby="tabMap" hidden>
     <div class="map-page">
       <div class="map-wrap">
         <div id="map"></div>
@@ -303,7 +303,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     </div>
   </section>
 
-  <section class="view" id="viewIptv" hidden>
+  <section class="view" id="viewIptv" role="tabpanel" aria-labelledby="tabIptv" hidden>
     <div class="section-head">
       <h2>IPTV</h2>
       <span class="section-count" id="iptvCount">0 kanalen</span>
@@ -345,7 +345,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     <div class="iptv-visible-count" id="iptvVisibleCount"></div>
   </section>
 
-  <section class="view" id="viewAi" hidden>
+  <section class="view" id="viewAi" role="tabpanel" aria-labelledby="tabAi" hidden>
     <div class="section-head">
       <h2>AI Assistent</h2>
     </div>
@@ -359,7 +359,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     </div>
   </section>
 
-  <section class="view" id="viewVod" hidden>
+  <section class="view" id="viewVod" role="tabpanel" aria-labelledby="tabVod" hidden>
     <div class="section-head"><h2>VOD</h2><span class="section-count" id="vodCount">Films &amp; Series</span></div>
     <div class="vod-search-wrap">
       <svg class="vod-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -378,36 +378,36 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
   </section>
 </main>
 
-<nav class="bottom-tabs" role="tablist">
-  <button class="tab active" data-view="news" role="tab" aria-selected="true">
+<nav class="bottom-tabs" role="tablist" aria-label="Hoofdnavigatie">
+  <button class="tab active" id="tabNews" data-view="news" role="tab" aria-controls="viewNews" aria-selected="true">
     <span class="tab-icon">
       <i class="ph ph-newspaper icon-regular"></i>
       <i class="ph-fill ph-newspaper icon-fill"></i>
     </span>
     <span class="tab-label">Nieuws</span>
   </button>
-  <button class="tab" data-view="map" role="tab" aria-selected="false">
+  <button class="tab" id="tabMap" data-view="map" role="tab" aria-controls="viewMap" tabindex="-1" aria-selected="false">
     <span class="tab-icon">
       <i class="ph ph-map-trifold icon-regular"></i>
       <i class="ph-fill ph-map-trifold icon-fill"></i>
     </span>
     <span class="tab-label">Kaart</span>
   </button>
-  <button class="tab" data-view="iptv" role="tab" aria-selected="false">
+  <button class="tab" id="tabIptv" data-view="iptv" role="tab" aria-controls="viewIptv" tabindex="-1" aria-selected="false">
     <span class="tab-icon">
       <i class="ph ph-television icon-regular"></i>
       <i class="ph-fill ph-television icon-fill"></i>
     </span>
     <span class="tab-label">IPTV</span>
   </button>
-  <button class="tab" data-view="vod" role="tab" aria-selected="false">
+  <button class="tab" id="tabVod" data-view="vod" role="tab" aria-controls="viewVod" tabindex="-1" aria-selected="false">
     <span class="tab-icon">
       <i class="ph ph-film-slate icon-regular"></i>
       <i class="ph-fill ph-film-slate icon-fill"></i>
     </span>
     <span class="tab-label">VOD</span>
   </button>
-  <button class="tab" data-view="ai" role="tab" aria-selected="false">
+  <button class="tab" id="tabAi" data-view="ai" role="tab" aria-controls="viewAi" tabindex="-1" aria-selected="false">
     <span class="tab-icon">
       <i class="ph ph-chat-circle icon-regular"></i>
       <i class="ph-fill ph-chat-circle icon-fill"></i>
@@ -884,7 +884,7 @@ document.addEventListener("DOMContentLoaded", function(){
      AI CLASSIFICATIE + WORKER BRIDGE
      ============================================================ -->
 <script src="classifier.js?v=6.0" defer></script>
-<script src="classifier-bridge.js?v=1.0" defer></script>
+<script src="classifier-bridge.js?v=1.1" defer></script>
 <script src="city-actors.js?v=2.0" defer></script>
 <script src="event-detector.js?v=2.2" defer></script>
 <script src="event-dedup.js?v=1.1" defer></script>
@@ -946,7 +946,7 @@ document.addEventListener("DOMContentLoaded", function(){
      ============================================================ -->
 <script src="store.js?v=14.5" defer></script>
 <script src="news-v27.js?v=27.22" defer></script>
-<script src="app-v12.js?v=14.5" defer></script>
+<script src="app-v12.js?v=14.6" defer></script>
 <script src="persist-v4.js?v=14.30" defer></script>
 <script src="refresh-v12.js?v=14.4" defer></script>
 
@@ -967,7 +967,7 @@ document.addEventListener("DOMContentLoaded", function(){
 <!-- ============================================================
      CACHE MANAGER + BOOT CHECK
      ============================================================ -->
-<script src="cache-manager.js?v=1.0" defer></script>
+<script src="cache-manager.js?v=1.1" defer></script>
 <script src="boot-check.js?v=1.0" defer></script>
 
 <!-- ============================================================
@@ -1100,11 +1100,32 @@ document.addEventListener("DOMContentLoaded", function(){
     document.body.appendChild(updateEl);
     updateEl.querySelector(".apply").addEventListener("click", function(){
       LOG("Gebruiker accepteert update");
-      PWA.updateReady = false;
-      if (PWA.updateSWReg && PWA.updateSWReg.waiting){
-        try{ PWA.updateSWReg.waiting.postMessage({ type: "SKIP_WAITING" }); }catch(e){}
+      var worker = PWA.updateSWReg && PWA.updateSWReg.waiting;
+      if (!worker) {
+        location.reload();
+        return;
       }
-      setTimeout(function(){ location.reload(); }, 250);
+      var button = updateEl.querySelector(".apply");
+      var serviceWorker = navigator.serviceWorker;
+      var timeout;
+      function cleanup(){
+        clearTimeout(timeout);
+        serviceWorker.removeEventListener("controllerchange", reloadWhenControlled);
+        button.disabled = false;
+      }
+      function reloadWhenControlled(){
+        if (serviceWorker.controller !== worker) return;
+        cleanup();
+        location.reload();
+      }
+      button.disabled = true;
+      serviceWorker.addEventListener("controllerchange", reloadWhenControlled);
+      timeout = setTimeout(cleanup, 15000);
+      try{
+        worker.postMessage({ type: "SKIP_WAITING" });
+      }catch(e){
+        cleanup();
+      }
     });
     updateEl.querySelector(".dismiss").addEventListener("click", function(){
       LOG("Gebruiker stelt update uit");

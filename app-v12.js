@@ -86,6 +86,7 @@
       ai: $("viewAi")
     };
 
+    const tabs = Array.from(document.querySelectorAll(".bottom-tabs .tab"));
     let currentView = "news";
 
     const saveScroll = (viewName) => {
@@ -105,17 +106,33 @@
       Object.keys(views).forEach(k => {
         if(views[k]) views[k].hidden = (k !== name);
       });
-      Array.from(document.querySelectorAll(".bottom-tabs .tab")).forEach(t => {
-        t.classList.toggle("active", t.dataset.view === name);
+      tabs.forEach(tab => {
+        const active = tab.dataset.view === name;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
       });
       restoreScroll(name);
     };
 
-    Array.from(document.querySelectorAll(".bottom-tabs .tab")).forEach(tab => {
+    tabs.forEach((tab, index) => {
       tab.addEventListener("click", () => {
         const view = tab.dataset.view;
         if (currentView !== view) haptic(10);
         showView(view);
+      });
+      tab.addEventListener("keydown", event => {
+        let nextIndex;
+        switch (event.key) {
+          case "ArrowLeft": nextIndex = (index - 1 + tabs.length) % tabs.length; break;
+          case "ArrowRight": nextIndex = (index + 1) % tabs.length; break;
+          case "Home": nextIndex = 0; break;
+          case "End": nextIndex = tabs.length - 1; break;
+          default: return;
+        }
+        event.preventDefault();
+        tabs[nextIndex].focus();
+        tabs[nextIndex].click();
       });
     });
 

@@ -1,13 +1,14 @@
 /* ============================================================
-   WAR DESK Service Worker v4.44
-   - v4.44: classifier-bridge + classifier-worker toegevoegd
+   WAR DESK Service Worker v4.45
+   - v4.45: classifier-bridge + classifier-worker toegevoegd
    - v4.43: (Fase 2) worldmap-data v3.6
    ============================================================ */
 
 const CACHE_VERSION = 'v4.44';
-const STATIC_CACHE  = 'wardesk-static-' + CACHE_VERSION;
-const MEDIA_CACHE   = 'wardesk-media-v1';
-const TILE_CACHE    = 'wardesk-tiles-v1';
+const CACHE_PREFIX = 'wardesk:' + new URL(self.registration.scope).pathname + ':';
+const STATIC_CACHE = CACHE_PREFIX + 'static-' + CACHE_VERSION;
+const MEDIA_CACHE = CACHE_PREFIX + 'media-v1';
+const TILE_CACHE = CACHE_PREFIX + 'tiles-v1';
 
 const NETWORK_TIMEOUT_MS = 3000;
 
@@ -103,6 +104,12 @@ const TILE_HOSTS = [
   'c.tile.openstreetmap.org'
 ];
 
+function fetchWithTimeout(request) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
+  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
 function isTileRequest(url){
   if(!url) return false;
   for(var i = 0; i < TILE_HOSTS.length; i++){
@@ -113,40 +120,23 @@ function isTileRequest(url){
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then(cache => {
-      console.log('[SW] Precache openen:', STATIC_CACHE);
-      return Promise.all(
-        PRECACHE_ASSETS.map(url =>
-          cache.add(url).catch(err => {
-            console.warn('[SW] Precache faalde voor', url, err.message);
-          })
-        )
-      );
-    }).then(() => self.skipWaiting())
+    caches.open(STATIC_CACHE).then(cache => cache.addAll(PRECACHE_ASSETS))
   );
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(names =>
-      Promise.all(
-        names
-          .filter(n => !KEEP_CACHES.includes(n))
-          .map(n => {
-            console.log('[SW] Oude cache verwijderen:', n);
-            return caches.delete(n);
-          })
-      )
-    ).then(() => {
-      console.log('[SW] Actief:', STATIC_CACHE, '+', MEDIA_CACHE, '+', TILE_CACHE);
-      return self.clients.claim();
-    })
+    caches.keys().then(names => Promise.all(
+      names
+        .filter(name => name.startsWith(CACHE_PREFIX) && !KEEP_CACHES.includes(name))
+        .map(name => caches.delete(name))
+    )).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
   }
 });
 
@@ -175,7 +165,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (url.origin !== location.origin) return;
+  if (!url.href.startsWith(self.registration.scope)) return;
 
   const isImage = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i.test(url.pathname);
   const isFont  = /\.(woff2?|ttf|otf|eot)$/i.test(url.pathname);
@@ -206,21 +196,20 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(STATIC_CACHE);
-        const cached = await cache.match(req);
+        const cached = await cache.match(req) || (url.searchParams.size === 1 && url.searchParams.has('v')
+          ? await cache.match(url.origin + url.pathname)
+          : undefined);
 
         try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
-          const res = await fetch(req, { signal: controller.signal });
-          clearTimeout(timeoutId);
-
-          if (res && res.status === 200) {
-            cache.put(req, res.clone()).catch(()=>{});
+          const res = await fetchWithTimeout(req);
+          if (res.ok) {
+            await cache.put(req, res.clone()).catch(() => {});
+          } else if (res.status >= 500 && cached) {
+            return cached;
           }
           return res;
-        } catch (err) {
-          if (cached) return cached;
-          return new Response('', { status: 503, statusText: 'Offline' });
+        } catch {
+          return cached || new Response('', { status: 503, statusText: 'Offline' });
         }
       })()
     );
@@ -229,22 +218,32 @@ self.addEventListener('fetch', event => {
 
   if (isHtml || isJson) {
     event.respondWith(
-      fetch(req)
-        .then(res => {
-          if (res && res.status === 200) {
-            const clone = res.clone();
-            caches.open(STATIC_CACHE).then(c => c.put(req, clone)).catch(()=>{});
+      (async () => {
+        const cache = await caches.open(STATIC_CACHE);
+        let response;
+        try {
+          response = await fetchWithTimeout(req);
+          if (response.ok) {
+            await cache.put(req, response.clone()).catch(() => {});
           }
-          return res;
-        })
-        .catch(() => caches.match(req).then(cached => {
-          if (cached) return cached;
-          if (isHtml) return caches.match('./offline.html');
-          return new Response(JSON.stringify({ error: 'offline' }), {
-            status: 503,
-            headers: { 'Content-Type': 'application/json' }
-          });
-        }))
+          if (response.status < 500) return response;
+        } catch {
+          // The precached app can still open while the network is unavailable.
+        }
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        if (isHtml) {
+          if (url.pathname === new URL(self.registration.scope).pathname) {
+            const shell = await cache.match('./');
+            if (shell) return shell;
+          }
+          return response || await cache.match('./offline.html') || new Response('', { status: 503 });
+        }
+        return response || new Response(JSON.stringify({ error: 'offline' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      })()
     );
     return;
   }
