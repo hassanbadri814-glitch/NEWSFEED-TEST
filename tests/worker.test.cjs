@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const source = readFileSync(join(__dirname, '../worker-ai.js'), 'utf8');
 function worker(fetch) {
-  return vm.runInNewContext(source.replace('export default {', '({').replace(/};\s*$/, '})'), {
+  return vm.runInNewContext(source.replace(/^import .*?;\n/, '').replace('export default {', '({').replace(/};\s*$/, '})'), {
     fetch, URL, Response, TextDecoder, AbortSignal
   });
 }

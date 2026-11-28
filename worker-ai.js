@@ -1,3 +1,5 @@
+import { searchWeb } from "./worker-web-search.mjs";
+
 /* ============================================================
    WAR DESK — Cloudflare Worker v2.1
    - v2.1: Origin whitelist + KV rate limiting + CORS
@@ -33,7 +35,7 @@ const RATE_LIMIT = {
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, X-Auth-Token",
   "Access-Control-Max-Age": "86400"
 };
 
@@ -202,9 +204,9 @@ async function handleAi(request, env) {
     }, 403, corsHeaders);
   }
 
-  const backendUrl = env?.AI_BACKEND_URL;
-  if (!backendUrl) {
-    return jsonResponse({ error: "AI backend niet geconfigureerd" }, 503, corsHeaders);
+  if (!env) return jsonResponse({ error: "AI tijdelijk niet beschikbaar" }, 503, corsHeaders);
+  if (env.AUTH_TOKEN && request.headers.get("X-Auth-Token") !== env.AUTH_TOKEN) {
+    return jsonResponse({ error: "Er is een geldige AI-toegangscode nodig." }, 401, corsHeaders);
   }
 
   if (env.AI_RATE_LIMITER) {
@@ -263,6 +265,22 @@ async function handleAi(request, env) {
 
   if (payload.message.length > 4000) {
     payload.message = payload.message.slice(0, 4000);
+  }
+
+  if (payload.webSearch === true) {
+    if (!env.AUTH_TOKEN || !env.GEMINI_API_KEY || !env.GEMINI_WEB_MODEL) {
+      return jsonResponse({ error: "Internetzoeken is nog niet ingesteld." }, 503, corsHeaders);
+    }
+    try {
+      const result = await searchWeb(payload.message, env, resourceSignal(request, 25000));
+      if (result) return jsonResponse(result, 200, corsHeaders);
+    } catch {}
+    return jsonResponse({ error: "Internetzoeken gaf geen antwoord met verifieerbare bronlinks." }, 502, corsHeaders);
+  }
+
+  const backendUrl = env.AI_BACKEND_URL;
+  if (!backendUrl) {
+    return jsonResponse({ error: "AI backend niet geconfigureerd" }, 503, corsHeaders);
   }
 
   try {

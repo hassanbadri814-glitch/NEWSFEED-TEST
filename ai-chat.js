@@ -1091,6 +1091,7 @@
     lastRequestTime = now;
 
     var message = text.trim().slice(0, 4000);
+    var webSearch = $("aiWebSearch")?.checked === true;
     var history = AI.history.slice(-6).map(function(turn){
       return { role: turn.role, text: String(turn.text || "").slice(0, 4000) };
     });
@@ -1106,7 +1107,7 @@
     var input = $("aiInput");
     if (input){ input.value = ""; input.style.height = "auto"; }
 
-    var cacheKey = hashMessage(JSON.stringify([message, history, articles]));
+    var cacheKey = hashMessage(JSON.stringify([message, history, articles, webSearch]));
     var cached = responseCache[cacheKey];
 
     try {
@@ -1128,7 +1129,7 @@
 
       LOG("Verstuur met", articles.length, "artikelen (streaming)");
 
-      var payload = {
+      var payload = webSearch ? { message: message, webSearch: true, stream: false } : {
         message: message,
         articles: articles,
         history: history,
@@ -1147,6 +1148,10 @@
 
       var result = await streamWithRetry(payload, onMeta);
 
+      if (webSearch && (result.mode !== "json" || result.data.webGrounded !== true)){
+        throw new Error("De live AI-dienst heeft internetzoeken nog niet bevestigd.");
+      }
+
       if (result.mode === "json"){
         LOG("Worker streamt niet — JSON fallback");
         var data = result.data;
@@ -1164,7 +1169,12 @@
       }
 
       var finalText = result.text || AI.streaming.text || "(geen antwoord)";
-      var sources = WDAIContext.matchCitations(AI.streaming.sources, articles);
+      var sources = webSearch ? AI.streaming.sources.filter(function(source){
+        try {
+          var url = new URL(source.link);
+          return url.protocol === "https:" && !url.username && !url.password;
+        } catch(e){ return false; }
+      }).slice(0, 8) : WDAIContext.matchCitations(AI.streaming.sources, articles);
 
       AI.history.push({
         role: "ai",
@@ -1208,6 +1218,8 @@
             sources: WDAIContext.matchCitations(AI.streaming.sources, articles),
             provider: "local-partial"
           });
+        } else if (webSearch){
+          AI.history.push({ role: "ai", text: e.message || "Internetzoeken is niet beschikbaar.", error: true });
         } else if (articles.length){
           AI.history.push({
             role: "ai",
@@ -1305,7 +1317,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.24",
+    version: "v1.25",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,
