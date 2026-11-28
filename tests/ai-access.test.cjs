@@ -30,3 +30,32 @@ test('clears a rejected code and does not retry if the dialog was dismissed', as
   await send({}, signal);
   assert.deepEqual(headers, [undefined, 'incorrect', undefined]);
 });
+
+test('restores an accepted code and erases it after rotation', async () => {
+  let saved = 'expired';
+  const storage = {
+    read: async () => saved,
+    save: code => { saved = code; },
+    clear: () => { saved = ''; }
+  };
+  const transport = async (_, options) => new Response(null, {
+    status: options.headers['X-Auth-Token'] === 'replacement' ? 200 : 401
+  });
+  const first = createAiRequest(endpoint, async () => {
+    assert.equal(saved, '');
+    return 'replacement';
+  }, transport, storage);
+  assert.equal((await first({}, signal)).status, 200);
+  assert.equal(saved, 'replacement');
+
+  const restarted = createAiRequest(endpoint, async () => assert.fail('Valid stored code should be reused'),
+    transport, storage);
+  assert.equal((await restarted({}, signal)).status, 200);
+});
+
+test('does not persist a code when the Worker fails', async () => {
+  const storage = { read: async () => '', clear() {}, save: () => assert.fail('Unexpected persistence') };
+  const send = createAiRequest(endpoint, async () => 'candidate', async (_, options) =>
+    new Response(null, { status: options.headers['X-Auth-Token'] ? 503 : 401 }), storage);
+  assert.equal((await send({}, signal)).status, 503);
+});

@@ -735,7 +735,7 @@
     });
   }
 
-  var requestAi = WDAIAccess.createAiRequest(WORKER_URL, askForAccessCode);
+  var requestAi = WDAIAccess.createAiRequest(WORKER_URL, askForAccessCode, fetch, WDAIAccess.storage);
 
   async function tryStreamingFetch(payload, onMeta){
     var controller = new AbortController();

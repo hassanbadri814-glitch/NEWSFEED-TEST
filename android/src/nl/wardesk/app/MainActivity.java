@@ -23,6 +23,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Button;
@@ -49,6 +51,8 @@ public final class MainActivity extends Activity {
 
     private FrameLayout root;
     private WebView webView;
+    private WebMessagePort aiPort;
+    private AiCodeStore aiCodeStore;
     private boolean rendererRecovered;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
@@ -73,6 +77,7 @@ public final class MainActivity extends Activity {
             });
         }
 
+        aiCodeStore = new AiCodeStore(this);
         createWebView(savedState);
     }
 
@@ -130,8 +135,22 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                closeAiPort();
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                Uri page = Uri.parse(url);
+                if (view == webView && usesPackagedOrigin(page) && "index.html".equals(assetPath(page))) {
+                    connectAiStorage(view);
+                }
+            }
+
+            @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view != webView) return false;
+                closeAiPort();
                 locationCallback = null;
                 locationOrigin = null;
                 if (fullscreenView != null) root.removeView(fullscreenView);
@@ -202,6 +221,34 @@ public final class MainActivity extends Activity {
                 closeFullscreen();
             }
         });
+    }
+
+    private void connectAiStorage(WebView view) {
+        if (aiPort != null) return;
+        WebMessagePort[] channel = view.createWebMessageChannel();
+        aiPort = channel[0];
+        aiPort.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+            @Override
+            public void onMessage(WebMessagePort port, WebMessage message) {
+                if (port != aiPort) return;
+                String command = message.getData();
+                if ("read".equals(command)) {
+                    port.postMessage(new WebMessage(aiCodeStore.read()));
+                } else if ("clear".equals(command)) {
+                    aiCodeStore.clear();
+                } else if (command != null && command.startsWith("save:")) {
+                    aiCodeStore.save(command.substring(5));
+                }
+            }
+        });
+        view.postWebMessage(new WebMessage("wardesk-ai-storage", new WebMessagePort[] { channel[1] }),
+            Uri.parse(ORIGIN));
+    }
+
+    private void closeAiPort() {
+        if (aiPort == null) return;
+        aiPort.close();
+        aiPort = null;
     }
 
     private String appVersion() {
@@ -375,6 +422,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        closeAiPort();
         finishLocationRequest(false);
         closeFullscreen();
         if (webView != null) {

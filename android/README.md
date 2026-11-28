@@ -1,6 +1,6 @@
 # WAR DESK voor Android
 
-Android 6.0 (API 23) of nieuwer. Pakketnaam `nl.wardesk.app`, versie `1.1.0`, target SDK 35. De Activity draait de lokale WAR DESK-webapp in Android System WebView. De gebruikersinterface, nieuwslogica, kaartmotor, landgrenzen en classificatiebestanden zitten in de APK.
+Android 6.0 (API 23) of nieuwer. Pakketnaam `nl.wardesk.app`, versie `1.1.1`, target SDK 35. De Activity draait de lokale WAR DESK-webapp in Android System WebView. De gebruikersinterface, nieuwslogica, kaartmotor, landgrenzen en classificatiebestanden zitten in de APK.
 
 ## Bouwen
 
@@ -10,7 +10,7 @@ Vereist Bash, Python 3, zip, Java met JDK, Android SDK Platform 35 en Android SD
 ./android/build-apk.sh
 ```
 
-De build controleert of de ondertekende APK ieder verwacht webbestand exact bevat. De uitvoer staat standaard in `android/build/WAR-DESK-1.1.0-test.apk`. Geef een uitvoerpad als eerste argument voor een andere locatie. Zonder eigen ondertekening maakt de build een lokale testsleutel in `android/.local`. Bewaar dezelfde sleutel voor updates op een eerder geïnstalleerde testversie. De sleutel en de APK-uitvoer staan buiten versiebeheer.
+De build controleert of de ondertekende APK ieder verwacht webbestand exact bevat. De uitvoer staat standaard in `android/build/WAR-DESK-1.1.1-test.apk`. Geef een uitvoerpad als eerste argument voor een andere locatie. Zonder eigen ondertekening maakt de build een lokale testsleutel in `android/.local`. Bewaar dezelfde sleutel voor updates op een eerder geïnstalleerde testversie. De sleutel en de APK-uitvoer staan buiten versiebeheer.
 
 Gebruik voor een eigen ondertekening de omgevingsvariabelen `APK_KEYSTORE`, `APK_KEY_ALIAS`, `APK_KEYSTORE_PASS` en optioneel `APK_KEY_PASS`. Een Java-runtime zonder JDK kan Eclipse ECJ gebruiken via `ECJ_JAR`. Voor een niet-standaard SDK-installatie ondersteunen `ANDROID_PLATFORM_JAR` en `ANDROID_BUILD_TOOLS_DIR` expliciete paden.
 
@@ -24,4 +24,4 @@ Gebruik voor een eigen ondertekening de omgevingsvariabelen `APK_KEYSTORE`, `APK
 
 ## AI ontgrendelen
 
-Als de live Worker om een toegangscode vraagt, verschijnt het veld **AI ontgrendelen**. De code is de waarde van `AUTH_TOKEN` bij `newsfeed2` in Cloudflare. De app bewaart die alleen in het geheugen van deze sessie en stuurt dezelfde vraag na invoer één keer opnieuw. De code hoort buiten de APK en GitHub te blijven.
+Als de live Worker om een toegangscode vraagt, verschijnt het veld **AI ontgrendelen**. De code is de waarde van `AUTH_TOKEN` bij `newsfeed2` in Cloudflare. De app probeert dezelfde vraag na invoer één keer opnieuw. Na een succesvol antwoord bewaart Android de code versleuteld met Android Keystore. Een afgewezen code wordt gewist. In de browserversie geldt de code alleen voor de huidige sessie. De code hoort buiten de APK en GitHub te blijven.
