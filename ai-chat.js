@@ -706,6 +706,37 @@
     return meta;
   }
 
+  function askForAccessCode(signal){
+    var dialog = $("aiAccessDialog");
+    var form = $("aiAccessForm");
+    var input = $("aiAccessCode");
+    var cancel = $("aiAccessCancel");
+    if (!dialog?.showModal || dialog.open || signal.aborted) return Promise.resolve("");
+    return new Promise(function(resolve){
+      function submit(event){
+        event.preventDefault();
+        finish(input.value.trim());
+      }
+      function dismiss(){ finish(""); }
+      function finish(code){
+        form.removeEventListener("submit", submit);
+        cancel.removeEventListener("click", dismiss);
+        dialog.removeEventListener("close", dismiss);
+        signal.removeEventListener("abort", dismiss);
+        input.value = "";
+        if (dialog.open) dialog.close();
+        resolve(code);
+      }
+      form.addEventListener("submit", submit);
+      cancel.addEventListener("click", dismiss);
+      dialog.addEventListener("close", dismiss);
+      signal.addEventListener("abort", dismiss, { once: true });
+      dialog.showModal();
+    });
+  }
+
+  var requestAi = WDAIAccess.createAiRequest(WORKER_URL, askForAccessCode);
+
   async function tryStreamingFetch(payload, onMeta){
     var controller = new AbortController();
     AI.abortController = controller;
@@ -715,16 +746,7 @@
     }, STREAM_TIMEOUT_MS);
 
     try {
-      var r = await fetch(WORKER_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "text/event-stream, application/x-ndjson"
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-        credentials: "omit"
-      });
+      var r = await requestAi(payload, controller.signal);
 
       if (!r.ok){
         var friendly = "Worker HTTP " + r.status;
@@ -734,6 +756,7 @@
         } catch(e){
           if (controller.signal.aborted) throw e;
         }
+        if (r.status === 401) friendly = "Er is een geldige AI-toegangscode nodig.";
         var httpErr = new Error(friendly);
         httpErr._httpStatus = r.status;
         throw httpErr;
@@ -956,16 +979,7 @@
         clientDate: new Date().toISOString(),
         stream: true
       };
-      var r = await fetch(WORKER_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "text/event-stream, application/x-ndjson"
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-        credentials: "omit"
-      });
+      var r = await requestAi(payload, controller.signal);
 
       if (!r.ok) throw new Error("HTTP " + r.status);
 
@@ -1197,7 +1211,8 @@
         } else if (articles.length){
           AI.history.push({
             role: "ai",
-            text: "De AI-dienst is niet beschikbaar. Hieronder staan relevante artikelen uit je nieuwsfeed.",
+            text: (e._httpStatus === 401 ? "Er is een geldige AI-toegangscode nodig." : "De AI-dienst is niet beschikbaar.") +
+              " Hieronder staan relevante artikelen uit je nieuwsfeed.",
             sources: articles.slice(0, 5),
             provider: "Lokale nieuwszoeker"
           });
@@ -1290,7 +1305,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.23",
+    version: "v1.24",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

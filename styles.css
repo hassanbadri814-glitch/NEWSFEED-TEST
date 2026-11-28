@@ -1197,3 +1197,10 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 #iptvOpenVlc[hidden] { display: none; }
 
 .wd-basemap-dark .leaflet-tile-pane { filter: brightness(.62) saturate(.8); }
+
+.ai-access { width: min(26rem, 92vw); color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.ai-access::backdrop { background: rgba(0, 0, 0, .65); }
+.ai-access form { display: grid; gap: .65rem; }
+.ai-access h2 { font-size: 1rem; margin: 0; }
+.ai-access input, .ai-access button { padding: .55rem .7rem; min-height: 44px; color: var(--ink); background: var(--bg-2); border: 1px solid var(--line-2); border-radius: .5rem; font: inherit; }
+.ai-access-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
