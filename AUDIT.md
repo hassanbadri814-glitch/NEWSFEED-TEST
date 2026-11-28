@@ -18,6 +18,10 @@ WAR DESK is een Nederlandstalige Progressive Web App met JavaScript-modules voor
 | Hoog | De algemene proxy volgde redirects zonder een nieuwe bestemmingscontrole. | Elke stap wordt gecontroleerd en optioneel beperkt tot geconfigureerde hostnamen. POST-inhoud blijft op dezelfde origin. |
 | Middel | Chat en dagoverzicht hadden verschillende streamlezers. NDJSON en het laatste record konden verloren gaan. | Beide gebruiken één decoder voor SSE en NDJSON. De chat bundelt schermupdates per animatieframe. |
 
+## Kaartbeschikbaarheid
+
+Leaflet, MarkerCluster en de gegeneraliseerde Natural Earth-landgrenzen worden met de app geleverd en door de serviceworker opgeslagen. Rastertegels en gedetailleerde provinciegrenzen laden onafhankelijk. De kaart toont een eigen melding bij uitval van rastertegels. Provinciegrenzen worden gevalideerd en via directe bronnen opgehaald, met de bestaande WAR DESK-proxy's als alternatief. Beschikbare lokale provinciedata blijft bruikbaar zonder netwerk.
+
 ## Cloudflare-configuratie
 
 `wrangler.toml` declareert `AI_RATE_LIMITER` voor productie en preview. Controleer vóór uitrol dat de omgeving deze binding en de bestaande `AI_BACKEND_URL` heeft. De AI-route antwoordt met HTTP 503 als de limiter of backend ontbreekt. De native limiter geldt per Cloudflare-locatie. Een bestaande `RATE_LIMIT_KV`-binding kan aanvullend de oorspronkelijke uurlimieten toepassen.

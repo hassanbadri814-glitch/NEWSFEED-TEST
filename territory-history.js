@@ -199,5 +199,7 @@
   });
 
   for (const select of [from, to, actor]) select.addEventListener("change", render);
-  window.WarDesk?.events?.on("conflictareas:ready", () => { if (!panel.hidden) render(); });
+  for (const event of ["map:ready", "conflictareas:ready"]) {
+    window.WarDesk?.events?.on(event, () => { if (!panel.hidden) render(); });
+  }
 })();

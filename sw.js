@@ -1,6 +1,6 @@
 /* ============================================================
-   WAR DESK Service Worker v4.47
-   - v4.47: classifier-bridge + classifier-worker toegevoegd
+   WAR DESK Service Worker v4.48
+   - v4.48: classifier-bridge + classifier-worker toegevoegd
    - v4.43: (Fase 2) worldmap-data v3.6
    ============================================================ */
 
@@ -78,6 +78,12 @@ const PRECACHE_ASSETS = [
   './diagnostic.js',
 
   /* Map + UI */
+  './vendor/leaflet/leaflet.js',
+  './vendor/leaflet/leaflet.css',
+  './vendor/leaflet/leaflet.markercluster.js',
+  './vendor/leaflet/MarkerCluster.css',
+  './vendor/leaflet/MarkerCluster.Default.css',
+  './map-data/countries.geojson',
   './map-v11.10.js',
   './territory-history.js',
   './news-v27.js',
@@ -175,7 +181,7 @@ self.addEventListener('fetch', event => {
   const isHtml  = /\.html$/i.test(url.pathname)
                || url.pathname === '/'
                || url.pathname.endsWith('/');
-  const isJson  = /\.json$/i.test(url.pathname);
+  const isJson  = /\.(?:geo)?json$/i.test(url.pathname);
 
   if (isImage || isFont) {
     event.respondWith(
@@ -215,6 +221,13 @@ self.addEventListener('fetch', event => {
         }
       })()
     );
+    return;
+  }
+
+  if (url.href === new URL('./map-data/countries.geojson', self.registration.scope).href) {
+    event.respondWith(caches.open(STATIC_CACHE).then(async cache =>
+      await cache.match(req) || fetchWithTimeout(req)
+    ));
     return;
   }
 

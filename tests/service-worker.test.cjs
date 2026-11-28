@@ -92,3 +92,30 @@ test('serves versioned scripts and shortcut URLs from the offline app shell', as
   assert.equal(await (await get('missing.html')).text(), './offline.html');
   assert.equal(await get('/different-app/index.html'), undefined);
 });
+
+test('keeps the map runtime and country data available without external requests', async () => {
+  const worker = createWorker();
+  await worker.dispatch('install');
+  for (const path of [
+    'vendor/leaflet/leaflet.js',
+    'vendor/leaflet/leaflet.css',
+    'vendor/leaflet/leaflet.markercluster.js',
+    'vendor/leaflet/MarkerCluster.css',
+    'vendor/leaflet/MarkerCluster.Default.css',
+    'map-data/countries.geojson'
+  ]) {
+    const response = await worker.dispatch('fetch', {
+      request: { url: new URL(path, scope).href, method: 'GET' }
+    });
+    assert.equal(await response.text(), './' + path);
+  }
+
+  const geometry = JSON.parse(readFileSync(resolve(root, 'map-data/countries.geojson'), 'utf8'));
+  assert.equal(geometry.type, 'FeatureCollection');
+  assert.equal(geometry.features.length, 177);
+  for (const feature of geometry.features) {
+    assert.ok(['Polygon', 'MultiPolygon'].includes(feature.geometry.type));
+    assert.ok(feature.geometry.coordinates.length > 0);
+    assert.ok(feature.properties.NAME);
+  }
+});

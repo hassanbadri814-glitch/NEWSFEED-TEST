@@ -461,10 +461,13 @@
       logFeatureNames(conflictIso, oblastsJson);
       CA.geojsons[conflictIso] = oblastsJson;
 
+      calculateAttackIntensity(conflictIso);
+      renderLayer(conflictIso);
       return F.loadCountry(conflictIso, conflict).then(function(countryJson){
-        CA.countryGeojsons[conflictIso] = countryJson;
-        calculateAttackIntensity(conflictIso);
-        renderLayer(conflictIso);
+        if (countryJson){
+          CA.countryGeojsons[conflictIso] = countryJson;
+          renderLayer(conflictIso);
+        }
         return { ok: true, iso: conflictIso };
       });
     }).catch(function(e){
@@ -473,14 +476,14 @@
     });
   }
 
-  function _doInit(){
-    setStatus("loading", "Kaart laden…");
+  function _doInit(areas){
+    setStatus("loading", "Provinciegrenzen laden…");
 
     return F.openDB().then(function(){
       var results = [];
       var batches = [];
-      for (var i = 0; i < ACTIVE_CONFLICTS.length; i += 4){
-        batches.push(ACTIVE_CONFLICTS.slice(i, i + 4));
+      for (var i = 0; i < areas.length; i += 4){
+        batches.push(areas.slice(i, i + 4));
       }
       return batches.reduce(function(chain, batch){
         return chain.then(function(){
@@ -495,24 +498,24 @@
       CA.isInitialized = true;
       CA.isLoaded = true;
 
-      var okCount = results.filter(function(r){ return r.ok; }).length;
-      var failCount = results.length - okCount;
+      var okCount = ACTIVE_CONFLICTS.filter(function(iso){ return CA.layers[iso]; }).length;
+      var failCount = ACTIVE_CONFLICTS.length - okCount;
 
       if (failCount === 0){
-        setStatus("ready", "Kaart klaar · " + okCount + " landen");
+        setStatus("ready", "Provinciegrenzen klaar · " + okCount + " landen");
       } else if (okCount > 0){
-        setStatus("partial", "Kaart deels geladen · " + okCount + "/" + results.length + " landen");
+        setStatus("partial", "Provinciegrenzen deels geladen · " + okCount + "/" + ACTIVE_CONFLICTS.length + " landen");
       } else {
-        setStatus("error", "Kaart kon niet laden — check verbinding");
+        setStatus("error", "Provinciegrenzen niet beschikbaar");
       }
 
-      LOG("Init klaar — " + okCount + "/" + results.length + " conflicten (v15.1)");
+      LOG("Init klaar — " + okCount + "/" + ACTIVE_CONFLICTS.length + " conflicten (v15.1)");
 
       try {
         if (window.WarDesk && WarDesk.events){
           WarDesk.events.emit("conflictareas:ready", {
             count: okCount,
-            total: results.length,
+            total: ACTIVE_CONFLICTS.length,
             failed: results.filter(function(r){ return !r.ok; })
           });
         }
@@ -520,23 +523,25 @@
 
       return true;
     }).catch(function(e){
-      setStatus("error", "Kaart fout: " + (e.message || "?"));
+      setStatus("error", "Provinciegrenzen niet beschikbaar");
       try { wdLog.error("[AREA] Init flow faalde:", e.message); } catch(err){}
       return false;
     });
   }
 
-  function init(mapInstance){
-    if (CA.isInitialized) return Promise.resolve();
+  function init(mapInstance, retryMissing){
     if (_initPromise) return _initPromise;
+    if (CA.isInitialized && !retryMissing) return Promise.resolve();
     if (!mapInstance) return Promise.reject(new Error("Geen map instance"));
+    var areas = ACTIVE_CONFLICTS.filter(function(iso){ return !CA.layers[iso]; });
+    if (!areas.length) return Promise.resolve();
 
     CA.map = mapInstance;
 
     injectStatusStyles();
     ensureStatusEl();
 
-    _initPromise = _doInit();
+    _initPromise = _doInit(areas).finally(function(){ _initPromise = null; });
     return _initPromise;
   }
 
@@ -572,30 +577,6 @@
   /* ════════════════════════════════════════════════════════════
      Auto-init probe
      ════════════════════════════════════════════════════════════ */
-  var tries = 0, MAX = 240;
-  function tryInit(){
-    if (CA.isInitialized) return;
-    tries++;
-    var m = window.MAPAPI && window.MAPAPI.state && window.MAPAPI.state.instance;
-    if (m){
-      init(m).catch(function(e){ LOG("Init FAALDE: " + (e.message || "?")); });
-      return;
-    }
-    if (tries >= MAX) return;
-    setTimeout(tryInit, 500);
-  }
-
-  if (document.readyState === "loading"){
-    document.addEventListener("DOMContentLoaded", function(){ setTimeout(tryInit, 1500); });
-  } else {
-    setTimeout(tryInit, 1500);
-  }
-
-  document.addEventListener("click", function(e){
-    var tab = e.target.closest && e.target.closest('.bottom-tabs .tab[data-view="map"]');
-    if (tab) setTimeout(tryInit, 1200);
-  });
-
   /* ════════════════════════════════════════════════════════════
      Attack intensity herberekenen bij nieuwe events
      ════════════════════════════════════════════════════════════ */

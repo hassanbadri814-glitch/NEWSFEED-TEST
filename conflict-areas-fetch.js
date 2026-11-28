@@ -26,6 +26,7 @@
           }
         };
         req.onsuccess = function(e){ db = e.target.result; resolve(db); };
+        req.onblocked = function(){ resolve(null); };
         req.onerror = function(){
           try { wdLog.warn("[CA-Fetch] DB open faalde"); } catch(e){}
           resolve(null);
@@ -66,31 +67,37 @@
   }
 
   function isValidGeoJSON(json){
-    return json && json.features && Array.isArray(json.features) && json.features.length > 0;
+    return json?.type === "FeatureCollection" && Array.isArray(json.features) && json.features.length > 0 &&
+      json.features.every(function(feature){
+        return feature?.type === "Feature" && feature.properties && Array.isArray(feature.geometry?.coordinates) &&
+          ["Polygon", "MultiPolygon"].includes(feature.geometry.type);
+      });
   }
 
-  function fetchJSON(url){
-    if (window.WDProxy && WDProxy.fetchJSON){
-      return WDProxy.fetchJSON(url);
-    }
-    /* Fallback als WDProxy niet geladen */
-    var proxies = [
-      "https://newsfeed2.hassanbadri814.workers.dev/?url=",
-      "https://nieuwsproxy.hassanbadri814.workers.dev/?url=",
-      "https://api.allorigins.win/raw?url="
-    ];
-    var idx = 0;
-    function tryNext(){
-      if (idx >= proxies.length){
-        return Promise.reject(new Error("Alle proxies faalden voor " + url));
+  async function fetchJSON(url){
+    if (navigator.onLine === false) throw new Error("Offline");
+    var proxies = window.WDProxy?.getProxies() || [];
+    var endpoints = [url].concat(proxies.map(function(proxy){
+      return proxy.url + encodeURIComponent(url);
+    }));
+
+    var lastError;
+    for (var endpoint of endpoints){
+      var controller = new AbortController();
+      var timer = setTimeout(function(){ controller.abort(); }, 8000);
+      try {
+        var response = await fetch(endpoint, { signal: controller.signal, credentials: "omit" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        var json = await response.json();
+        if (!isValidGeoJSON(json)) throw new Error("Ongeldige GeoJSON");
+        return json;
+      } catch(error){
+        lastError = error;
+      } finally {
+        clearTimeout(timer);
       }
-      var fullUrl = proxies[idx++] + encodeURIComponent(url);
-      return fetch(fullUrl).then(function(r){
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      }).catch(function(){ return tryNext(); });
     }
-    return tryNext();
+    throw lastError;
   }
 
   function normalizeArea(json, level){
@@ -170,7 +177,7 @@
   function loadOblasts(conflictIso, conflict){
     var cacheKey = "ca_oblasts_" + conflictIso;
     return dbGet(cacheKey).then(function(cached){
-      if (cached && cached.v && isValidGeoJSON(cached.v)){
+      if (cached && isValidGeoJSON(cached.v)){
         return cached.v;
       }
       return fetchOblasts(conflictIso, conflict).then(function(json){
@@ -183,7 +190,7 @@
     if (!conflict || !conflict.countrySources) return Promise.resolve(null);
     var cacheKey = "ca_country_" + conflictIso;
     return dbGet(cacheKey).then(function(cached){
-      if (cached && cached.v && isValidGeoJSON(cached.v)){
+      if (cached && isValidGeoJSON(cached.v)){
         return cached.v;
       }
       return fetchCountry(conflictIso, conflict)
