@@ -1,10 +1,6 @@
-/* ============================================================
-   WAR DESK Service Worker v4.48
-   - v4.48: classifier-bridge + classifier-worker toegevoegd
-   - v4.43: (Fase 2) worldmap-data v3.6
-   ============================================================ */
+/* WAR DESK service worker */
 
-const CACHE_VERSION = 'v4.44';
+const CACHE_VERSION = 'v4.49';
 const CACHE_PREFIX = 'wardesk:' + new URL(self.registration.scope).pathname + ':';
 const STATIC_CACHE = CACHE_PREFIX + 'static-' + CACHE_VERSION;
 const MEDIA_CACHE = CACHE_PREFIX + 'media-v1';
@@ -86,6 +82,7 @@ const PRECACHE_ASSETS = [
   './map-data/countries.geojson',
   './map-v11.10.js',
   './territory-history.js',
+  './news-network.js',
   './news-v27.js',
   './app-v12.js',
   './persist-v4.js',

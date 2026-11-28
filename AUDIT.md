@@ -18,6 +18,10 @@ WAR DESK is een Nederlandstalige Progressive Web App met JavaScript-modules voor
 | Hoog | De algemene proxy volgde redirects zonder een nieuwe bestemmingscontrole. | Elke stap wordt gecontroleerd en optioneel beperkt tot geconfigureerde hostnamen. POST-inhoud blijft op dezelfde origin. |
 | Middel | Chat en dagoverzicht hadden verschillende streamlezers. NDJSON en het laatste record konden verloren gaan. | Beide gebruiken één decoder voor SSE en NDJSON. De chat bundelt schermupdates per animatieframe. |
 
+## Nieuwsverversing
+
+Automatisch en handmatig verversen delen één actieve laadronde. Het opvragen en lezen van een feed vallen onder dezelfde timeout en de feedinhoud is begrensd tot 2 MiB. Een lege of onbruikbare feed schakelt alleen die bron tijdelijk uit na herhaalde fouten. Netwerk- en proxyfouten krijgen een aparte behandeling. Offline blijft eerder geladen nieuws zichtbaar en bij terugkeer van de verbinding probeert de app opnieuw. De teller voor de laatste update verspringt alleen wanneer ten minste één bron is geladen.
+
 ## Kaartbeschikbaarheid
 
 Leaflet, MarkerCluster en de gegeneraliseerde Natural Earth-landgrenzen worden met de app geleverd en door de serviceworker opgeslagen. Rastertegels en gedetailleerde provinciegrenzen laden onafhankelijk. De kaart toont een eigen melding bij uitval van rastertegels. Provinciegrenzen worden gevalideerd en via directe bronnen opgehaald, met de bestaande WAR DESK-proxy's als alternatief. Beschikbare lokale provinciedata blijft bruikbaar zonder netwerk.

@@ -12,7 +12,7 @@
 (function(){
   "use strict";
 
-  window.__newsVersion = "v27.22";
+  window.__newsVersion = "v27.23";
   const MYMEMORY_EMAIL = "";
   const $ = (id) => document.getElementById(id);
 
@@ -194,13 +194,12 @@
             if(!wantedLinks.has(key)) store.delete(key);
           }
           for(const it of topItems){
-            if(!existingSet.has(it.link)){
-              store.put({
-                link: it.link, title: it.title, desc: it.desc, img: it.img,
-                date: it.date, source: it.source, cat: it.cat, lang: it.lang,
-                sources: it.sources, tags: it.tags || []
-              });
-            }
+            if(existingSet.has(it.link) && !(it.sources?.length > 1)) continue;
+            store.put({
+              link: it.link, title: it.title, desc: it.desc, img: it.img,
+              date: it.date, source: it.source, cat: it.cat, lang: it.lang,
+              sources: it.sources, tags: it.tags || []
+            });
           }
           tx.oncomplete = () => res();
           tx.onerror = () => res();
@@ -354,23 +353,23 @@
     wdLog.info("[NEWS] Scores herberekend voor " + state.items.length + " items");
   }
 
-  const titleKey = (title) => (title || "").toLowerCase().replace(/[^\w\s]/g, "")
+  const titleKey = (title) => (title || "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, "")
     .split(/\s+/).filter(w => w.length > 3)
     .slice(0, 8).sort().join(" ");
 
   const dedupe = (items) => {
     const map = new Map();
     items.forEach(it => {
-      const key = titleKey(it.title);
-      if(!key){ map.set("__" + Math.random(), it); return; }
+      const key = titleKey(it.title) || it.link;
+      const sources = [it.source, ...(Array.isArray(it.sources) ? it.sources : [])].filter(Boolean);
       if(!map.has(key)){
         const copy = {...it};
-        copy.sources = [it.source];
+        copy.sources = [...new Set(sources)];
         copy.tags = it.tags ? [...it.tags] : [];
         map.set(key, copy);
       } else {
         const e = map.get(key);
-        if(!e.sources.includes(it.source)) e.sources.push(it.source);
+        sources.forEach(source => { if(!e.sources.includes(source)) e.sources.push(source); });
         if(it.tags){
           it.tags.forEach(t => { if(!e.tags.includes(t)) e.tags.push(t); });
         }
@@ -471,32 +470,33 @@
   };
 
   async function fetchFeedWithFallback(feedUrl){
-    const isGoogleNews = /news\.google\.com/.test(feedUrl);
+    const isGoogleNews = new URL(feedUrl).hostname === "news.google.com";
     if(isGoogleNews) await googleNewsAcquire();
     try {
       const proxies = isGoogleNews ? (CONFIG.googleNewsProxies?.length ? CONFIG.googleNewsProxies : CONFIG.proxies) : CONFIG.proxies;
       let lastErr = null;
+      let sourceFailed = false;
       for(let i = 0; i < proxies.length; i++){
         const p = proxies[i];
         const health = window.__proxyHealth[p];
         if(health?.disabledUntil && Date.now() < health.disabledUntil) continue;
         try{
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), CONFIG.fetchTimeoutMs);
-          const r = await fetch(p + encodeURIComponent(feedUrl), {signal: ctrl.signal});
-          clearTimeout(timer);
-          if(!r.ok) throw new Error("HTTP " + r.status);
-          const txt = await r.text();
+          const txt = await WDNewsNetwork.fetchFeedText(p + encodeURIComponent(feedUrl), CONFIG.fetchTimeoutMs);
+          markProxyOk(p);
           const parsed = parseResponse(txt);
           if(!parsed.items.length) throw new Error("0 items");
-          markProxyOk(p);
           return { items: parsed.items, shape: parsed.shape, proxyIdx: i, viaGoogleNews: isGoogleNews };
         }catch(e){
           lastErr = e;
-          markProxyFail(p);
+          if(e.httpStatus === 429 || (e.name === "TypeError" && navigator.onLine !== false)){
+            markProxyFail(p);
+          }
+          if(e.message === "0 items" || e.message === "Nieuwsfeed is te groot" || [404, 410].includes(e.httpStatus)){
+            sourceFailed = true;
+          }
         }
       }
-      throw lastErr || new Error("alle proxies faalden");
+      throw Object.assign(lastErr || new Error("alle proxies faalden"), { sourceFailed });
     } finally {
       if(isGoogleNews) googleNewsRelease();
     }
@@ -812,7 +812,26 @@
     });
   };
 
-  async function loadAllFeeds(){
+  const loadAllFeeds = WDNewsNetwork.singleFlight(refreshFeeds);
+
+  async function refreshFeeds({ retryAll = false } = {}){
+    if(navigator.onLine === false){
+      emitProgress(100, true);
+      renderNews();
+      return { status: "offline" };
+    }
+
+    if(retryAll){
+      state.disabled = {};
+      state.health = {};
+    }
+
+    const now = Date.now();
+    for(const source of Object.keys(state.disabled)){
+      const health = state.health[source];
+      if(!health?.last || now - health.last >= CONFIG.retryAfterMs) delete state.disabled[source];
+    }
+
     const session = ++state.loadSession;
     try{
       if(window.WarDesk && WarDesk.events){
@@ -845,7 +864,7 @@
     state.failedSources = [];
     state.loadedSources = 0;
     const collected = [];
-    const collectedLinks = {};
+    const collectedLinks = new Map();
     let tried = 0;
 
     emitProgress(3);
@@ -872,7 +891,6 @@
 
     async function processOne(f){
       if(session !== state.loadSession) return;
-      tried++;
       try{
         const result = await fetchFeedWithFallback(f.url);
         const { items, shape, proxyIdx } = result;
@@ -881,21 +899,27 @@
           const it = normalizeItem(rawIt);
           const titleClean = strip(it.title || "");
           const descClean = strip(it.description || "").slice(0, 300);
-          const key = String(it.link || titleClean).toLowerCase().trim();
-          if(key && !collectedLinks[key]){
-            collectedLinks[key] = 1;
+          const link = WDNewsNetwork.articleUrl(it.link, f.url);
+          if(!titleClean || !link) return;
+          const existing = collectedLinks.get(link);
+          if(existing){
+            if(!existing.sources.includes(f.n)) existing.sources.push(f.n);
+          } else {
             const detectedTags = extractTags(titleClean, descClean, f.cat);
-            collected.push({
+            const article = {
               title: titleClean,
-              link: it.link || "#",
+              link,
               desc: descClean,
               img: it.thumbnail || "",
               date: it.pubDate || "",
               source: f.n,
+              sources: [f.n],
               cat: f.cat,
               tags: detectedTags,
               lang: f.lang
-            });
+            };
+            collectedLinks.set(link, article);
+            collected.push(article);
             added++;
           }
         });
@@ -909,14 +933,18 @@
         const srcEl = $("statSources");
         if(srcEl && session === state.loadSession) srcEl.textContent = `${state.loadedSources}/${state.totalSources}`;
       }catch(e){
+        if(navigator.onLine === false) return;
         state.failedSources.push(f.n);
-        if(!state.health[f.n]) state.health[f.n] = {fails:0, last:0};
-        state.health[f.n].fails++;
-        state.health[f.n].last = Date.now();
-        if(state.health[f.n].fails >= CONFIG.failThreshold) state.disabled[f.n] = true;
+        if(e.sourceFailed){
+          if(!state.health[f.n]) state.health[f.n] = {fails:0, last:0};
+          state.health[f.n].fails++;
+          state.health[f.n].last = Date.now();
+          if(state.health[f.n].fails >= CONFIG.failThreshold) state.disabled[f.n] = true;
+        }
       }
 
       if(session === state.loadSession){
+        tried++;
         const pct = 3 + Math.round((tried / Math.max(1, active.length)) * 92);
         emitProgress(pct);
       }
@@ -927,7 +955,7 @@
       const workers = [];
       for(let i = 0; i < CONFIG.parallelWorkers; i++){
         workers.push((async () => {
-          while(queue.length && session === state.loadSession){
+          while(queue.length && session === state.loadSession && navigator.onLine !== false){
             const f = queue.shift();
             if(f) await processOne(f);
           }
@@ -947,8 +975,7 @@
     const itemsEl = $("statItems");
     if(itemsEl) itemsEl.textContent = state.items.length;
 
-    NewsDB.saveItems(state.items);
-    NewsDB.saveHealth(state.health);
+    const saved = Promise.all([NewsDB.saveItems(state.items), NewsDB.saveHealth(state.health)]);
 
     emitProgress(100, true);
 
@@ -984,10 +1011,13 @@
         });
         WarDesk.events.emit("news:reload:done", {
           session: session,
-          count: state.items.length
+          count: state.items.length,
+          loadedSources: state.loadedSources
         });
       }
     }catch(e){}
+    await saved;
+    return { status: state.loadedSources ? "updated" : navigator.onLine === false ? "offline" : "unavailable" };
   }
 
   const detectBreaking = () => {
@@ -1265,15 +1295,7 @@
       if(idle < CONFIG.pauseOnScrollMs && !atTop) return;
       if(state.isScrolling) return;
 
-      const now = Date.now();
-      Object.keys(state.disabled).forEach(function(src){
-        var h = state.health[src];
-        if(!h || !h.last || (now - h.last > CONFIG.retryAfterMs)){
-          delete state.disabled[src];
-        }
-      });
-
-      loadAllFeeds();
+      loadAllFeeds().catch(error => wdLog.warn("[NEWS] Verversen mislukt", error));
     }, CONFIG.autoRefreshMs);
   };
 
@@ -1316,7 +1338,7 @@
 
     const cached = await NewsDB.loadItems();
     if(cached.length){
-      state.items = ensureTags(cached);
+      state.items = ensureTags(cached.filter(item => WDNewsNetwork.articleUrl(item.link)));
 
       if (typeof requestIdleCallback === "function") {
         requestIdleCallback(function() { refreshAllScores(); }, { timeout: 2000 });
@@ -1328,8 +1350,10 @@
       if(itemsEl) itemsEl.textContent = state.items.length;
       renderNews();
     }
-    await loadAllFeeds();
     startAutoRefresh();
+    window.addEventListener("online", () => {
+      if(!document.hidden) loadAllFeeds().catch(error => wdLog.warn("[NEWS] Verversen mislukt", error));
+    });
     window.addEventListener("scroll", () => {
       state.lastActivity = Date.now();
       state.isScrolling = true;
@@ -1339,6 +1363,7 @@
     ["touchstart", "mousedown", "keydown", "click"].forEach(ev => {
       window.addEventListener(ev, () => { state.lastActivity = Date.now(); }, {passive:true});
     });
+    await loadAllFeeds();
   }
 
   window.__hardRefresh = async () => {
@@ -1346,14 +1371,8 @@
     if(!confirm('Verversen?\n\nAlle bronnen worden opnieuw geladen. Dit kan 30-60 seconden duren.')) return;
     try{
       if(window.showToast) window.showToast("Verversen gestart...");
-      await NewsDB.saveItems([]);
-      state.disabled = {};
-      state.health = {};
-      state.loadedSources = 0;
-      state.totalSources = 0;
-      state.failedSources = [];
-      await window.NewsAPI.reload();
-      if(window.showToast) window.showToast("Verversen klaar");
+      const result = await window.NewsAPI.reload({ retryAll: true });
+      if(window.showToast) window.showToast(result?.status === "updated" ? "Verversen klaar" : "Geen bronnen vernieuwd");
     }catch(e){
       wdLog.error("[WAR DESK] hard refresh fout:", e);
       if(window.showToast) window.showToast("Verversen mislukt");
