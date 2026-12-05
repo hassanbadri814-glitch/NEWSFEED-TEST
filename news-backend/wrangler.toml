@@ -1,0 +1,24 @@
+name = "wardesk-news-backend"
+main = "worker.mjs"
+compatibility_date = "2026-12-05"
+workers_dev = false
+
+[[d1_databases]]
+binding = "NEWS_DB"
+database_name = "wardesk-news-backend-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[triggers]
+crons = ["*/3 * * * *"]
+
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
