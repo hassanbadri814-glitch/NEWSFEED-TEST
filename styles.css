@@ -1210,3 +1210,8 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 .ai-web-search[hidden] { display: none; }
 
 .brand-mark img { display: block; width: 100%; height: 100%; object-fit: cover; position: relative; z-index: 1; }
+
+.card-evidence, .territory-results details { font-size: .8rem; }
+.card-evidence summary, .territory-results summary { cursor: pointer; }
+.card-evidence a, .territory-results details a { display: block; color: var(--ink); margin-block: .3rem; }
+.territory-results details strong { display: block; margin-top: .5rem; }

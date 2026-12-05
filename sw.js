@@ -1,6 +1,6 @@
 /* WAR DESK service worker */
 
-const CACHE_VERSION = 'v4.56';
+const CACHE_VERSION = 'v4.57';
 const CACHE_PREFIX = 'wardesk:' + new URL(self.registration.scope).pathname + ':';
 const STATIC_CACHE = CACHE_PREFIX + 'static-' + CACHE_VERSION;
 const MEDIA_CACHE = CACHE_PREFIX + 'media-v1';
@@ -88,6 +88,7 @@ const PRECACHE_ASSETS = [
   './map-v11.10.js',
   './territory-history.js',
   './news-network.js',
+  './news-provenance.js',
   './news-v27.js',
   './app-v12.js',
   './persist-v4.js',

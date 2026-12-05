@@ -134,6 +134,7 @@
       minimal[gid] = {
         dominantActor: c.dominantActor,
         confidence: c.confidence,
+        evidence: window.WDNewsProvenance.mergeReferences(c.evidence || []),
         contested: c.contested,
         contestedActors: c.contestedActors || null
       };

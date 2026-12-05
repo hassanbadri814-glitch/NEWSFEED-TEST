@@ -6,6 +6,20 @@ function snapshot(date, byGid = { region: {} }, time = '12:00:00') {
   return { date, byGid, timestamp: Date.parse(date + 'T' + time + 'Z') };
 }
 
+function estimate(actor, marker, date, details = {}) {
+  return {
+    dominantActor: actor,
+    confidence: 0.85,
+    evidence: [
+      { publisher: 'Publicatie A', link: 'https://one.example/' + marker, date },
+      { publisher: 'Publicatie B', link: 'https://two.example/' + marker, date }
+    ],
+    ...details
+  };
+}
+
+const provinces = new Map([['region', { properties: { name: 'Voorbeeld' } }]]);
+
 test('lists only complete historical snapshots in date order', () => {
   const now = Date.parse('2026-10-20T10:00:00Z');
   const first = snapshot('2026-10-10');
@@ -14,25 +28,41 @@ test('lists only complete historical snapshots in date order', () => {
     snapshot('2026-10-09', {}), first], now), [first, second]);
 });
 
-test('counts a credible switch as a gain or loss from the selected party', () => {
-  const provinces = new Map([['region', { properties: { name: 'Voorbeeld' } }]]);
-  const a = { dominantActor: 'A', confidence: 0.85 };
-  const b = { dominantActor: 'B', confidence: 0.70 };
+test('counts a documented estimate as gain or loss for the selected party', () => {
+  const a = estimate('A', 'before', '2026-10-01');
+  const b = estimate('B', 'after', '2026-10-05');
   const before = snapshot('2026-10-01', { region: a });
-  const [change] = compare(before, snapshot('2026-10-05', { region: b }), provinces);
-  assert.equal(change.confidence, 0.70);
+  const result = compare(before, snapshot('2026-10-05', { region: b }), provinces);
+  assert.equal(result.documented, 1);
+  const [change] = result.changes;
+  assert.equal(change.fromEvidence.length, 2);
+  assert.equal(change.toEvidence.length, 2);
   assert.equal(changeType(change, 'A'), 'loss');
   assert.equal(changeType(change, 'B'), 'gain');
   assert.equal(changeType(change, ''), 'switch');
-  assert.deepEqual(compare(before, snapshot('2026-10-05', {}), provinces), []);
-  assert.deepEqual(compare(before, snapshot('2026-10-05', { region: { ...b, confidence: 0.60 } }), provinces), []);
+  assert.equal(compare(before, snapshot('2026-10-05', {}), provinces).documented, 0);
 });
 
 test('does not classify a contested estimate as a territorial gain', () => {
-  const provinces = new Map([['region', { properties: { name: 'Voorbeeld' } }]]);
-  const before = snapshot('2026-10-01', { region: { dominantActor: 'A', confidence: 0.85 } });
-  const after = snapshot('2026-10-05', { region: { dominantActor: 'B', confidence: 0.85, contested: true } });
-  const [change] = compare(before, after, provinces);
+  const before = snapshot('2026-10-01', { region: estimate('A', 'before', '2026-10-01') });
+  const after = snapshot('2026-10-05', { region: estimate('B', 'after', '2026-10-05', { contested: true }) });
+  const [change] = compare(before, after, provinces).changes;
   assert.equal(change.isDisputed, true);
   assert.equal(changeType(change, 'B'), 'disputed');
+});
+
+test('ignores legacy snapshots, future publications, repeat coverage and low confidence', () => {
+  const a = estimate('A', 'before', '2026-10-01');
+  const before = snapshot('2026-10-01', { region: a });
+  const newEstimate = estimate('B', 'after', '2026-10-05');
+  for (const unsupported of [
+    { ...newEstimate, evidence: undefined },
+    { ...newEstimate, confidence: 0.60 },
+    estimate('B', 'future', '2026-10-06'),
+    { ...newEstimate, evidence: [newEstimate.evidence[0], { ...newEstimate.evidence[0], publisher: 'Spiegel' }] },
+    { ...newEstimate, evidence: a.evidence },
+    { ...newEstimate, evidence: [a.evidence[0], newEstimate.evidence[1]] }
+  ]) {
+    assert.deepEqual(compare(before, snapshot('2026-10-05', { region: unsupported }), provinces).changes, []);
+  }
 });

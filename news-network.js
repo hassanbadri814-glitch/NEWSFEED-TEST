@@ -24,6 +24,41 @@
     }
   }
 
+  async function runFeedQueue(feeds, run, { limit = 5, perHost = 2, shouldContinue = () => true } = {}) {
+    const queue = feeds.map(feed => {
+      let host;
+      try { host = new URL(feed.url).hostname; } catch { host = ""; }
+      return { feed, host };
+    });
+    const running = new Set();
+    const counts = new Map();
+    const max = Math.max(1, Math.floor(limit) || 1);
+    const maxHost = Math.max(1, Math.floor(perHost) || 1);
+
+    function start(item) {
+      counts.set(item.host, (counts.get(item.host) || 0) + 1);
+      const task = Promise.resolve().then(() => run(item.feed));
+      running.add(task);
+      function cleanup() {
+        running.delete(task);
+        counts.set(item.host, counts.get(item.host) - 1);
+      }
+      task.then(cleanup, cleanup);
+    }
+
+    try {
+      while (queue.length && shouldContinue()) {
+        const index = running.size < max
+          ? queue.findIndex(({ host }) => (counts.get(host) || 0) < maxHost)
+          : -1;
+        if (index >= 0) start(queue.splice(index, 1)[0]);
+        else await Promise.race(running);
+      }
+    } finally {
+      await Promise.all(running);
+    }
+  }
+
   async function fetchFeedText(url, timeoutMs) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -61,7 +96,7 @@
     }
   }
 
-  const api = { singleFlight, articleUrl, fetchFeedText };
+  const api = { singleFlight, articleUrl, runFeedQueue, fetchFeedText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.WDNewsNetwork = api;
 })();

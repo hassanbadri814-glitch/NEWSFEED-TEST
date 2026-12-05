@@ -4,7 +4,7 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-const { singleFlight, articleUrl } = require('../news-network.js');
+const { singleFlight, articleUrl, runFeedQueue } = require('../news-network.js');
 const source = readFileSync(join(__dirname, '../news-network.js'), 'utf8');
 
 function stubNetwork(fetch) {
@@ -72,10 +72,11 @@ function createNews({ online = true, feeds = [], fetchFeedText }) {
   const emitted = [];
   const WarDesk = { events: { emit(type, detail) { emitted.push({ type, detail }); } } };
   const window = { State: state, WarDesk };
+  window.WDNewsProvenance = require("../news-provenance.js");
   vm.runInNewContext(readFileSync(join(__dirname, '../news-v27.js'), 'utf8'), {
     window, WarDesk, URL, navigator: { onLine: online }, document: { getElementById: () => null },
     IntersectionObserver: class {}, setInterval: (...args) => setInterval(...args).unref(), clearInterval,
-    WDNewsNetwork: { singleFlight, articleUrl, fetchFeedText },
+    WDNewsNetwork: { singleFlight, articleUrl, runFeedQueue, fetchFeedText },
     FEEDS: feeds,
     CONFIG: { proxies: ['https://proxy.example.org/?url='], parallelWorkers: 1, perFeed: 10, failThreshold: 5 },
     wdLog: { info() {}, warn() {} }
@@ -120,4 +121,24 @@ test('a shared transport failure does not put individual feeds into cooldown', a
   assert.equal((await reload()).status, 'unavailable');
   assert.equal(state.health.Bron, undefined);
   assert.equal(state.items[0].title, 'Opgeslagen artikel');
+});
+
+test('busy domains leave room for other feeds and all configured feeds are processed', async () => {
+  const feeds = [
+    { url: 'https://busy.example/1' }, { url: 'https://busy.example/2' },
+    { url: 'https://busy.example/3' }, { url: 'https://other.example/1' }
+  ];
+  const started = [];
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const result = runFeedQueue(feeds, async feed => {
+    started.push(feed.url);
+    if (feed.url.startsWith('https://busy.example')) await gate;
+  }, { limit: 3, perHost: 2 });
+  await Promise.resolve();
+  assert.deepEqual(started, [feeds[0].url, feeds[1].url, feeds[3].url]);
+  release();
+  await result;
+  assert.equal(started[3], feeds[2].url);
+  assert.equal(started.length, feeds.length);
 });

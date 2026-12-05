@@ -1072,27 +1072,6 @@
       }, 300);
     });
 
-    WarDesk.events.on("territory:confirmed", function(data){
-      if (!data) return;
-      if (data.fromCache) return;
-      var confirmed = data.confirmed || [];
-      var expired = data.expired || [];
-
-      if (confirmed.length > 0 && window.showToast){
-        var lines = confirmed.slice(0, 2).map(function(c){
-          var label = c.admin1 || c.iso3;
-          return label + " → " + c.actor;
-        });
-        var extra = confirmed.length > 2 ? " +" + (confirmed.length - 2) + " meer" : "";
-        window.showToast("✅ AI-bevestigd: " + lines.join(", ") + extra);
-        LOG("Territory toast: " + confirmed.length + " confirmations");
-      }
-
-      if (expired.length > 0 && window.showToast && confirmed.length === 0){
-        window.showToast("⏳ " + expired.length + " override(s) verlopen");
-        LOG("Territory toast: " + expired.length + " expired");
-      }
-    });
 
     LOG("EventBus listeners actief");
   }

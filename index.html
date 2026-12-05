@@ -126,7 +126,7 @@ if (androidAppVersion) {
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=16.0">
+<link rel="stylesheet" href="styles.css?v=16.1">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -271,7 +271,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
             <label>Tot <select id="territoryTo" disabled></select></label>
             <label>Partij <select id="territoryActor" disabled></select></label>
           </div>
-          <p class="territory-note">Historische provincieschattingen op basis van lokale nieuwsmomentopnamen, minimaal zeven dagen oud. De kleuren geven veranderingen per provincie aan.</p>
+          <p class="territory-note">Historische provincieschattingen op basis van lokale nieuwsmomentopnamen, minimaal zeven dagen oud. Kaartkleuren tonen geschatte veranderingen. Open bij een provincie de publicaties waarop de schatting steunt.</p>
           <p id="territoryStatus" class="territory-note" role="status"></p>
           <ul id="territoryLegend" class="territory-legend" hidden>
             <li data-change="gain">Winst</li>
@@ -944,7 +944,7 @@ document.addEventListener("DOMContentLoaded", function(){
      WORLDMAP DATA + BASELINE
      ============================================================ -->
 <script src="worldmap-data.js?v=3.6" defer></script>
-<script src="baseline.js?v=3.2" defer></script>
+<script src="baseline.js?v=3.3" defer></script>
 
 <!-- ============================================================
      MAP AI + CITY STATUS
@@ -961,13 +961,15 @@ document.addEventListener("DOMContentLoaded", function(){
 <!-- ============================================================
      CONSENSUS (province-mapper moet geladen zijn)
      ============================================================ -->
-<script src="province-consensus.js?v=2.1" defer></script>
-<script src="consensus-history.js?v=2.4" defer></script>
+<script src="news-network.js?v=1.1" defer></script>
+<script src="news-provenance.js?v=1.0" defer></script>
+<script src="province-consensus.js?v=2.2" defer></script>
+<script src="consensus-history.js?v=2.5" defer></script>
 
 <!-- ============================================================
      CAPTURE TRACKER (moet na city-status)
      ============================================================ -->
-<script src="capture-tracker.js?v=2.0" defer></script>
+<script src="capture-tracker.js?v=2.1" defer></script>
 
 <!-- ============================================================
      OSINT + AREAS
@@ -987,8 +989,7 @@ document.addEventListener("DOMContentLoaded", function(){
      STATE + NEWS + PERSISTENCE
      ============================================================ -->
 <script src="store.js?v=14.5" defer></script>
-<script src="news-network.js?v=1.0" defer></script>
-<script src="news-v27.js?v=27.23" defer></script>
+<script src="news-v27.js?v=27.24" defer></script>
 <script src="app-v12.js?v=14.7" defer></script>
 <script src="persist-v4.js?v=14.30" defer></script>
 <script src="refresh-v12.js?v=14.5" defer></script>
@@ -998,8 +999,8 @@ document.addEventListener("DOMContentLoaded", function(){
      ============================================================ -->
 <script src="media-support.js?v=1.0" defer></script>
 <script src="iptv-v8.js?v=14.33" defer></script>
-<script src="map-v11.10.js?v=14.8" defer></script>
-<script src="territory-history.js?v=1.1" defer></script>
+<script src="map-v11.10.js?v=14.9" defer></script>
+<script src="territory-history.js?v=1.2" defer></script>
 <script src="vod-v24.js?v=14.31" defer></script>
 <script src="ai-stream.js?v=1.0" defer></script>
 <script src="ai-context.js?v=1.0" defer></script>

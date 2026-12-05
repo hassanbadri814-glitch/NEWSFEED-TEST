@@ -52,3 +52,13 @@ Leaflet, MarkerCluster en de gegeneraliseerde Natural Earth-landgrenzen worden m
 - Mocktests voor AI-streamformaten, requestlimieten, doorgegeven streamtype, proxy-hostcontrole en toegestane redirects met `node --test tests/*.test.cjs`.
 - Werkelijke PNG-afmetingen voor de vier launcher-iconen.
 - Chromium kon in de uitvoeringssandbox niet starten. Live backendconfiguratie, providerfeeds, Android-installatie en afspelen op een telefoon zijn daardoor nog niet geverifieerd.
+
+
+## Fundering voor bronverzameling en historische kaart
+
+- De bestaande feedconfiguratie blijft integraal behouden. De laadwachtrij geeft elk domein maximaal twee gelijktijdige verzoeken, zodat drukke aggregators plaatsen vrijlaten voor andere feeds.
+- De nieuwssectie bewaart artikel-URL, bron, publicerende redactie en publicatietijd bij gegroepeerde berichten. Duplicaten worden gegroepeerd via de URL of een exact genormaliseerde, voldoende specifieke kop binnen 36 uur. Deze groepering is een conservatieve eerste stap. Verschillende publicerende media kunnen nog hetzelfde persbericht gebruiken.
+- Automatisch herkende veroveringsmeldingen worden als meldingen opgeslagen en passen de basiskaart niet aan. Opgeslagen automatische overschrijvingen uit eerdere versies worden bij het laden overgeslagen. Waar een handmatige voorganger bekend is, blijft die beschikbaar.
+- De terreinvergelijking werkt op provinciegrenzen en lokale momentopnamen van minimaal zeven dagen oud. Ze vereist gedateerde links van twee verschillende genoemde publicaties op verschillende hosts per momentopname en twee nieuwe links voor een geschatte wissel. Betwiste schattingen blijven apart. Deze criteria tonen traceerbare berichtgeving, geen onafhankelijke verificatie van feitelijke controle.
+- Oudere momentopnamen zonder bronlinks blijven beschikbaar als archief. De kaart toont bij die gegevens dat de onderbouwing onvoldoende is voor een ingekleurde vergelijking.
+- Gedeelde bronverwerking, een beoordeeld historisch kaartenarchief voor nieuwe installaties en backend-synchronisatie vereisen nog een aparte implementatie. De regressies gebruiken fictieve bronnen en geometrie. Er is geen nieuwe set feitelijke terreinposities aan deze wijziging toegevoegd.

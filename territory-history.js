@@ -20,27 +20,57 @@
       .toLowerCase().trim();
   }
 
+  function documentedEvidence(estimate, timestamp) {
+    if (!estimate?.dominantActor || !Number.isFinite(estimate.confidence) ||
+        estimate.confidence < MIN_CONFIDENCE || estimate.confidence > 1) return [];
+    const publishers = new Set();
+    const hosts = new Set();
+    const evidence = [];
+    for (const reference of Array.isArray(estimate.evidence) ? estimate.evidence : []) {
+      const publisher = typeof reference?.publisher === "string" ? reference.publisher.trim() : "";
+      const date = Date.parse(reference?.date);
+      if (!publisher || !Number.isFinite(date) || date > timestamp || date < timestamp - 30 * DAY_MS) continue;
+      let url;
+      try { url = new URL(reference.link); } catch { continue; }
+      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) continue;
+      const name = normalize(publisher);
+      const host = url.hostname.replace(/^(www|m)\./, "");
+      if (publishers.has(name) || hosts.has(host)) continue;
+      publishers.add(name);
+      hosts.add(host);
+      evidence.push({ publisher, link: url.href, date });
+    }
+    return evidence.length >= 2 ? evidence : [];
+  }
+
   function compare(before, after, provinces) {
     const changes = [];
+    let documented = 0;
     for (const [gid, feature] of provinces) {
       const prior = before.byGid[gid];
       const current = after.byGid[gid];
-      if (!prior?.dominantActor || !current?.dominantActor ||
-          !(prior.confidence >= MIN_CONFIDENCE && current.confidence >= MIN_CONFIDENCE)) continue;
-
+      const fromEvidence = documentedEvidence(prior, before.timestamp);
+      const toEvidence = documentedEvidence(current, after.timestamp);
+      if (!fromEvidence.length || !toEvidence.length) continue;
+      documented++;
       const from = prior.dominantActor;
       const to = current.dominantActor;
       if (from === to && Boolean(prior.contested) === Boolean(current.contested)) continue;
 
+      // A repeated news item in both snapshots cannot support a newly reported switch.
+      const priorLinks = new Set(fromEvidence.map(ref => ref.link));
+      if (toEvidence.filter(ref => !priorLinks.has(ref.link)).length < 2) continue;
       changes.push({
-        gid, feature, from, to,
+        gid, feature, from, to, fromEvidence, toEvidence,
         disputed: Boolean(prior.contested || current.contested),
         wasDisputed: Boolean(prior.contested),
-        isDisputed: Boolean(current.contested),
-        confidence: Math.min(prior.confidence, current.confidence)
+        isDisputed: Boolean(current.contested)
       });
     }
-    return changes.sort((a, b) => a.feature.properties.name.localeCompare(b.feature.properties.name, "nl"));
+    return {
+      documented,
+      changes: changes.sort((a, b) => a.feature.properties.name.localeCompare(b.feature.properties.name, "nl"))
+    };
   }
 
   function changeType(change, actor) {
@@ -91,14 +121,14 @@
       }
     }
 
-    const provinces = new Map();
+    const matches = new Map();
     for (const gid of Object.keys(before.byGid)) {
       if (!Object.hasOwn(after.byGid, gid)) continue;
       const [iso, name] = gid.split("|");
       const feature = boundaries.get(iso + "|" + normalize(name));
-      if (feature) provinces.set(gid, feature);
+      if (feature) matches.set(feature, matches.has(feature) ? null : gid);
     }
-    return provinces;
+    return new Map([...matches].filter(([, gid]) => gid).map(([feature, gid]) => [gid, feature]));
   }
 
   function render() {
@@ -117,7 +147,7 @@
     }
 
     const provinces = collectProvinces(before, after);
-    const changes = compare(before, after, provinces);
+    const { changes, documented } = compare(before, after, provinces);
     const actors = [...new Set(changes.flatMap(change => [change.from, change.to]))].sort((a, b) => a.localeCompare(b, "nl"));
     fill(actor, actors.length ? [["", "Alle partijen"], ...actors.map(name => [name, name])] : []);
 
@@ -144,10 +174,11 @@
     const gains = visible.filter(change => changeType(change, party) === "gain").length;
     const losses = visible.filter(change => changeType(change, party) === "loss").length;
     const disputed = visible.filter(change => change.disputed).length;
-    const coverage = provinces.size + " provincies met gegevens op beide dagen";
+    const coverage = documented + " van " + provinces.size + " provincies met bronlinks op beide dagen";
     status.textContent = !provinces.size ? "Voor dit tijdvak zijn geen gedeelde provinciegrenzen en gegevens beschikbaar."
-      : party ? gains + " winst · " + losses + " verlies · " + disputed + " met betwisting · " + coverage
-      : (visible.length - disputed) + " wissels · " + disputed + " met betwisting · " + coverage;
+      : !documented ? "Er zijn momentopnamen, maar te weinig bronlinks om deze provincies te vergelijken."
+      : party ? gains + " geschatte winst · " + losses + " geschat verlies · " + disputed + " met betwisting · " + coverage
+      : (visible.length - disputed) + " geschatte wissels · " + disputed + " met betwisting · " + coverage;
 
     legend.hidden = visible.length === 0;
     for (const item of legend.children) {
@@ -163,9 +194,25 @@
       name.textContent = change.feature.properties.name + " (" + change.gid.split("|")[0] + ")";
       details.textContent = change.from + " → " + change.to + " · " +
         (change.disputed ? (change.isDisputed ? "betwist op einddatum" : "betwist op begindatum")
-          : { gain: "winst", loss: "verlies", switch: "wissel" }[type]) +
-        " · bronscore " + Math.round(change.confidence * 100) + "%";
-      row.append(name, details);
+          : { gain: "geschatte winst", loss: "geschat verlies", switch: "geschatte wissel" }[type]);
+      const evidence = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Bekijk publicaties bij deze schattingen";
+      evidence.append(summary);
+      for (const [label, refs] of [["Begindatum", change.fromEvidence], ["Einddatum", change.toEvidence]]) {
+        const heading = document.createElement("strong");
+        heading.textContent = label;
+        evidence.append(heading);
+        for (const ref of refs) {
+          const link = document.createElement("a");
+          link.href = ref.link;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = ref.publisher + " · " + dateFormat.format(new Date(ref.date));
+          evidence.append(link);
+        }
+      }
+      row.append(name, details, evidence);
       list.append(row);
     }
   }
@@ -189,7 +236,7 @@
       fill(from, dates);
       fill(to, dates);
       if (firstLoad && snapshots.length > 1) {
-        from.value = snapshots[0].date;
+        from.value = snapshots[snapshots.length - 2].date;
         to.value = snapshots[snapshots.length - 1].date;
       }
       render();
