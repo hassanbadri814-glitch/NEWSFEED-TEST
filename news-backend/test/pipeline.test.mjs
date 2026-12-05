@@ -8,13 +8,14 @@ import { fetchSource, parseFeed } from '../feed.mjs';
 import worker, { syncNews } from '../worker.mjs';
 import { claimSources, registerSources, saveResult, nextFetchAt } from '../store.mjs';
 
-const schema = await readFile(new URL('../migrations/0001_news.sql', import.meta.url), 'utf8');
+const schema = await Promise.all(['0001_news.sql', '0002_feed.sql'].map(path =>
+  readFile(new URL('../migrations/' + path, import.meta.url), 'utf8')));
 const now = Date.parse('2026-12-05T12:00:00Z');
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys = ON;');
-  sqlite.exec(schema);
+  for (const migration of schema) sqlite.exec(migration);
   return {
     prepare(sql) {
       function statement(values = []) {
@@ -132,6 +133,37 @@ test('runs a full catalogue round without excluding any sources', async () => {
     const snapshot = await (await request('/v1/articles?limit=5', db)).json();
     assert.equal(snapshot.articles.length, 5);
     assert.equal(snapshot.cursor, catalog.length);
+  } finally { db.close(); }
+});
+
+test('exposes a balanced recent feed and keeps pending sources visible', async () => {
+  const db = database();
+  try {
+    const active = catalog.slice(0, 2);
+    await registerSources(db, active);
+    const recent = Date.now() - 60000;
+    const older = recent - 4 * 86400000;
+    for (const feed of await claimSources(db, recent, 'feed')) {
+      const entries = Array.from({ length: 10 }, (_, index) => ({
+        title: 'Artikel ' + index, url: 'https://publication.example/' + index,
+        date_published: index === 0 ? new Date(older).toISOString() : new Date(recent - index).toISOString()
+      }));
+      const articles = parseFeed(JSON.stringify({ items: entries }), feed, recent);
+      await saveResult(db, feed, 'feed', { status: 'ok', articles }, recent);
+    }
+
+    const response = await request('/v1/feed', db);
+    assert.equal(response.status, 200);
+    const { sources } = await response.json();
+    assert.equal(sources.length, catalog.length);
+    for (const source of sources.slice(0, 2)) {
+      assert.equal(source.last_result, 'ok');
+      assert.equal(source.last_success_at, recent);
+      assert.deepEqual(source.articles.map(article => article.title),
+        ['Artikel 1', 'Artikel 2', 'Artikel 3', 'Artikel 4', 'Artikel 5', 'Artikel 6']);
+    }
+    assert.equal(sources[2].last_result, 'pending');
+    assert.deepEqual(sources[2].articles, []);
   } finally { db.close(); }
 });
 

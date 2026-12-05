@@ -482,6 +482,7 @@ async function handleHealth(request, env) {
     features: {
       kv: hasKv,
       aiRateLimiter: !!env?.AI_RATE_LIMITER,
+      newsBackend: !!env?.NEWS_BACKEND,
       webSearch: Boolean(env?.AI_RATE_LIMITER && env?.AUTH_TOKEN && env?.GEMINI_API_KEY &&
         /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || "")),
       proxyHostAllowlist: !!env?.PROXY_ALLOWED_HOSTS?.trim(),
@@ -489,6 +490,39 @@ async function handleHealth(request, env) {
       originWhitelist: ALLOWED_ORIGINS.length
     }
   }, 200, buildCorsHeaders(request.headers.get("Origin")));
+}
+
+async function handleNews(request, env) {
+  const origin = request.headers.get("Origin");
+  const corsHeaders = buildCorsHeaders(origin);
+  if (!isOriginAllowed(origin, request.headers.get("Referer"))) {
+    return jsonResponse({ error: "Origin niet toegestaan" }, 403, corsHeaders);
+  }
+  if (request.method !== "GET") {
+    return jsonResponse({ error: "Method not allowed" }, 405, { ...corsHeaders, Allow: "GET, OPTIONS" });
+  }
+  if (env?.NEWS_BACKEND) {
+    try {
+      const response = await env.NEWS_BACKEND.fetch("https://wardesk-news.internal/v1/feed", {
+        signal: resourceSignal(request, 3000), redirect: "error"
+      });
+      if (response.ok && response.headers.get("Content-Type")?.includes("application/json")) {
+        return new Response(response.body, {
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=30",
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
+      }
+      await response.body?.cancel();
+      console.warn(JSON.stringify({ event: "news_backend_response_error", status: response.status }));
+    } catch (error) {
+      console.warn(JSON.stringify({ event: "news_backend_request_error", type: error.name }));
+    }
+  }
+  return jsonResponse({ error: "Nieuwsbackend tijdelijk niet beschikbaar" }, 503, corsHeaders);
 }
 
 /* ============================================================
@@ -519,6 +553,10 @@ export default {
       return handleHealth(request, env);
     }
 
+    if (path === "/news") {
+      return handleNews(request, env);
+    }
+
     if (path === "/" || path === "") {
       if (url.searchParams.has("url")) {
         return handleProxy(request, env);
@@ -526,7 +564,7 @@ export default {
       return jsonResponse({
         name: "WAR DESK Worker",
         version: "v2.1",
-        routes: ["/ai", "/x", "/health", "/?url=..."]
+        routes: ["/ai", "/x", "/health", "/news", "/?url=..."]
       }, 200, buildCorsHeaders(request.headers.get("Origin")));
     }
 

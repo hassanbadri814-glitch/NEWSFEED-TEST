@@ -118,3 +118,21 @@ export async function sourceHealth(db) {
   `).all();
   return results;
 }
+
+export async function feedSnapshot(db, now) {
+  const { results } = await db.prepare(`
+    SELECT s.id, s.last_checked_at, s.last_success_at, s.last_result, s.failures,
+      (SELECT json_group_array(json_object(
+        'url', url, 'title', title, 'summary', substr(summary, 1, 300),
+        'image_url', image_url, 'publisher', publisher, 'published_at', published_at
+      )) FROM (
+        SELECT url, title, summary, image_url, publisher, published_at
+        FROM news_articles
+        WHERE source_id = s.id AND COALESCE(published_at, first_seen_at) >= ?1
+        ORDER BY COALESCE(published_at, first_seen_at) DESC, canonical_url
+        LIMIT 6
+      )) AS articles
+    FROM news_sources s WHERE s.enabled = 1
+  `).bind(now - 3 * 24 * 60 * MINUTE).all();
+  return results;
+}

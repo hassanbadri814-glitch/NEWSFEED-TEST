@@ -22,3 +22,15 @@ invocation_logs = true
 [observability.traces]
 enabled = true
 head_sampling_rate = 0.1
+
+[env.preview]
+name = "wardesk-news-backend-preview"
+workers_dev = false
+
+[[env.preview.d1_databases]]
+binding = "NEWS_DB"
+database_name = "wardesk-news-backend-preview-local"
+database_id = "00000000-0000-0000-0000-000000000001"
+
+[env.preview.triggers]
+crons = []

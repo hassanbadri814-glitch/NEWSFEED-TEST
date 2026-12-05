@@ -69,3 +69,31 @@ test('proxy blocks an unconfigured hostname before fetching', async () => {
     { PROXY_ALLOWED_HOSTS: 'other.example.org' });
   assert.equal(response.status, 403);
 });
+
+test('forwards news over its fixed service binding and reports unavailable backends', async () => {
+  const app = worker(() => assert.fail('No upstream fetch expected'));
+  let hits = 0;
+  const env = {
+    NEWS_BACKEND: {
+      async fetch(url, { signal, redirect }) {
+        assert.equal(url, 'https://wardesk-news.internal/v1/feed');
+        assert.equal(redirect, 'error');
+        assert.equal(signal.aborted, false);
+        hits++;
+        return Response.json({ sources: [] });
+      }
+    }
+  };
+  assert.equal((await app.fetch(request('/news'), {})).status, 503);
+  assert.equal((await app.fetch(request('/news', { method: 'POST' }), env)).status, 405);
+  assert.equal((await app.fetch(request('/news', { headers: { Origin: 'https://other.example' } }), env)).status, 403);
+  assert.equal(hits, 0);
+  const response = await app.fetch(request('/news?url=https://other.example'), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { sources: [] });
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://wardesk.pages.dev');
+  assert.equal(hits, 1);
+  const unavailable = await app.fetch(request('/news'), { NEWS_BACKEND: { fetch: () => new Response(null, { status: 503 }) } });
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get('Cache-Control'), 'no-store');
+});

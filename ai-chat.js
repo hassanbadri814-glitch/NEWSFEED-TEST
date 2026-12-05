@@ -211,8 +211,10 @@
     saveCache();
   }
 
-  function buildArticleContext(question, limit, history){
-    return WDAIContext.selectArticles(window.State?.items || [], question, {
+  async function buildArticleContext(question, limit, history){
+    var items = window.State?.items || [];
+    try { items = await window.NewsAPI?.contextItems?.() || items; } catch(e){}
+    return WDAIContext.selectArticles(items, question, {
       limit: limit || MAX_ARTICLES,
       history: history || []
     });
@@ -517,6 +519,7 @@
     html += '<span class="ai-day-card-date">' + esc(dateStr) + '</span>';
     html += '</div>';
     html += '<div class="ai-day-card-body">' + renderMarkdown(data.text) + '</div>';
+    if (data.sources?.length) html += renderSources(data.sources);
     html += '<div class="ai-day-card-actions">';
     html += '<button data-day-action="refresh">Vernieuwen</button>';
     html += '<button data-day-action="copy">Kopieer</button>';
@@ -558,7 +561,7 @@
       var link = safeUrl(s.link);
       if (!link || seen[link]) return;
       seen[link] = 1;
-      unique.push({ title: s.title, source: s.source, link: link });
+      unique.push({ title: s.title, source: s.publisher || s.source, link: link, date: s.date });
     });
     if (!unique.length) return "";
     var html = '<details class="ai-sources">';
@@ -566,7 +569,14 @@
     html += '<div class="ai-sources-list">';
     unique.forEach(function(s){
       html += '<a class="ai-source-item" href="' + s.link + '" target="_blank" rel="noopener">';
-      html += '<span class="ai-source-name">' + esc(s.source || "") + '</span>';
+      var sourceLabel = s.source || "";
+      var published = Date.parse(s.date);
+      if (Number.isFinite(published)) {
+        sourceLabel += (sourceLabel ? " · " : "") + new Date(published).toLocaleString("nl-NL", {
+          dateStyle: "medium", timeStyle: "short"
+        });
+      }
+      html += '<span class="ai-source-name">' + esc(sourceLabel) + '</span>';
       html += '<span class="ai-source-title">' + esc(s.title || "?") + '</span>';
       html += '</a>';
     });
@@ -938,7 +948,8 @@
       dayState.cached = {
         text: entry.text,
         date: entry.t || Date.now(),
-        provider: entry.provider || ""
+        provider: entry.provider || "",
+        sources: entry.sources || []
       };
       return true;
     }
@@ -971,7 +982,12 @@
 
     try {
       var question = "Geef een beknopt dagoverzicht van het belangrijkste nieuws van vandaag. Gebruik 3-5 bulletpoints. Max 200 woorden.";
-      var articles = buildArticleContext(question, MAX_ARTICLES);
+      var articles = await buildArticleContext(question, MAX_ARTICLES);
+      if (controller.signal.aborted) return;
+      if (!articles.length) {
+        if (window.showToast) window.showToast("Geen nieuws met een publicatiedatum van vandaag beschikbaar.");
+        return;
+      }
       var payload = {
         message: question,
         articles: articles,
@@ -986,15 +1002,18 @@
       var ct = (r.headers.get("content-type") || "").toLowerCase();
       var fullText = "";
       var provider = "";
+      var reported = [];
 
       if (!WDAIStream.isStreaming(ct)){
         var data = await r.json();
         fullText = data.response || "";
         provider = data.provider || "";
+        reported = data.sources;
       } else {
         for await (var evt of WDAIStream.events(r.body, ct)){
           if (evt.error) throw new Error(evt.error);
           if (evt.provider) provider = evt.provider;
+          if (Array.isArray(evt.sources)) reported = evt.sources;
           var tok = extractTokenFromEvent(evt);
           if (tok) fullText += tok;
         }
@@ -1003,10 +1022,12 @@
       if (!fullText.trim()) throw new Error("Leeg antwoord");
 
       var result = fullText.trim().slice(0, DAYOVERVIEW_MAX_CHARS);
+      var sources = WDAIContext.matchCitations(reported, articles);
 
       responseCache[getDayKey()] = {
         text: result,
         provider: provider,
+        sources: sources,
         t: Date.now()
       };
       saveCache();
@@ -1014,7 +1035,8 @@
       dayState.cached = {
         text: result,
         date: Date.now(),
-        provider: provider
+        provider: provider,
+        sources: sources
       };
       LOG("Dagoverzicht gegenereerd via " + (provider || "?") + " (" + result.length + " chars)");
 
@@ -1095,7 +1117,7 @@
     var history = AI.history.slice(-6).map(function(turn){
       return { role: turn.role, text: String(turn.text || "").slice(0, 4000) };
     });
-    var articles = buildArticleContext(message, MAX_ARTICLES, history);
+    var articles = [];
     AI.history.push({ role: "user", text: message });
     if (AI.history.length > 80) AI.history = AI.history.slice(-80);
     saveHistory();
@@ -1107,10 +1129,10 @@
     var input = $("aiInput");
     if (input){ input.value = ""; input.style.height = "auto"; }
 
-    var cacheKey = hashMessage(JSON.stringify([message, history, articles, webSearch]));
-    var cached = responseCache[cacheKey];
-
     try {
+      if (!webSearch) articles = await buildArticleContext(message, MAX_ARTICLES, history);
+      var cacheKey = hashMessage(JSON.stringify([message, history, articles, webSearch]));
+      var cached = responseCache[cacheKey];
       if (cached && (Date.now() - cached.t) < CACHE_MAX_AGE && cacheKey.indexOf(DAYOVERVIEW_CACHE_PREFIX) !== 0){
         LOG("Cache hit voor query: " + message.slice(0, 40));
         AI.streaming.text = cached.text;

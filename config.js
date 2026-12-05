@@ -61,6 +61,7 @@ window.CONFIG = {
   failThreshold: 5,
   retryAfterMs: 3600000,
   maxCacheItems: 3000,
+  newsBackendUrl: "https://newsfeed2.hassanbadri814.workers.dev/news",
 
   themeAutoSwitch: true,
   themeLightStart: 6,

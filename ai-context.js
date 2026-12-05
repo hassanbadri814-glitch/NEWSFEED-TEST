@@ -30,8 +30,11 @@
     }
     const isOverview = overview.test(question);
     const isToday = /\bvandaag\b/i.test(question);
+    const isYesterday = /\bgisteren\b/i.test(question);
     const beginning = new Date(now);
     beginning.setHours(0, 0, 0, 0);
+    const previousBeginning = new Date(beginning);
+    previousBeginning.setDate(previousBeginning.getDate() - 1);
     if (!isOverview && !terms.size) return [];
 
     const ranked = [];
@@ -41,7 +44,8 @@
       if (!link) continue;
       const published = Date.parse(article.date);
       if (isToday && (!Number.isFinite(published) || published < beginning.getTime() || published > now)) continue;
-      if (isOverview && !isToday && (!Number.isFinite(published) || published < now - day || published > now)) continue;
+      if (isYesterday && !isToday && (!Number.isFinite(published) || published < previousBeginning.getTime() || published >= beginning.getTime())) continue;
+      if (isOverview && !isToday && !isYesterday && (!Number.isFinite(published) || published < now - day || published > now)) continue;
 
       const title = new Set(words(article.title));
       const description = new Set(words(article.desc));
@@ -63,15 +67,18 @@
     for (const { article, link, titleKey } of ranked) {
       if (selected.length >= limit) break;
       const source = String(article.source || "").slice(0, 100);
-      const count = counts.get(source) || 0;
+      const publisher = String(article.publisher || source).slice(0, 100);
+      const publisherKey = publisher.trim().toLowerCase();
+      const count = counts.get(publisherKey) || 0;
       if (count >= 2 || seenLinks.has(link) || (titleKey && seenTitles.has(titleKey))) continue;
-      counts.set(source, count + 1);
+      counts.set(publisherKey, count + 1);
       seenLinks.add(link);
       seenTitles.add(titleKey);
       selected.push({
         title: article.title.slice(0, 240),
         desc: String(article.desc || "").slice(0, 400),
         source,
+        publisher,
         cat: String(article.cat || "").slice(0, 60),
         date: String(article.date || "").slice(0, 40),
         link
@@ -88,7 +95,7 @@
       const article = candidates.get(key);
       if (!article) continue;
       candidates.delete(key);
-      citations.push({ title: article.title, link: article.link, source: article.source });
+      citations.push({ title: article.title, link: article.link, source: article.publisher || article.source, date: article.date });
     }
     return citations;
   }

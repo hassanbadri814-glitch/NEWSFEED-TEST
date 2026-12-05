@@ -12,7 +12,7 @@
 (function(){
   "use strict";
 
-  window.__newsVersion = "v27.23";
+  window.__newsVersion = "v27.25";
   const MYMEMORY_EMAIL = "";
   const $ = (id) => document.getElementById(id);
 
@@ -354,6 +354,14 @@
   }
 
   const dedupe = window.WDNewsProvenance.mergeArticles;
+  const loadCentralNews = window.WDNewsCentral?.createSource(CONFIG.newsBackendUrl, WDNewsNetwork.fetchFeedText);
+
+  async function centralFeed() {
+    if (!loadCentralNews || navigator.onLine === false) {
+      return { articles: [], previousArticles: [], covered: new Set(), fallback: FEEDS };
+    }
+    return WDNewsCentral.planFeeds(await loadCentralNews(), FEEDS, WDNewsNetwork);
+  }
 
   const parseRssXml = (xmlText) => {
     try{
@@ -372,7 +380,7 @@
         const linkEl = node.getElementsByTagName("link")[0];
         const link = linkEl ? ((linkEl.textContent || "") || linkEl.getAttribute("href") || "").trim() : "";
         const desc = gtxt("description") || gtxt("content") || gtxt("summary") || gtxt("encoded");
-        const date = gtxt("pubDate") || gtxt("published") || gtxt("updated") || gtxt("date");
+        const date = gtxt("pubDate") || gtxt("published") || gtxt("date");
         const encEl = node.getElementsByTagName("enclosure")[0];
         const encLink = encEl ? (encEl.getAttribute("url") || encEl.getAttribute("href") || "") : "";
         const mediaEl = node.getElementsByTagName("media:content")[0] || node.getElementsByTagName("media:thumbnail")[0];
@@ -401,7 +409,7 @@
       title: String(it.title || it.name || it.headline || ""),
       link: String(link),
       description: String(raw),
-      pubDate: it.pubDate || it.published || it.updated || it.date || it.created || it.pubdate || "",
+      pubDate: it.pubDate || it.published || it.date_published || it.date || it.created || it.pubdate || "",
       publisher: typeof it.publisher === "string" ? it.publisher : "",
       thumbnail: String(thumb)
     };
@@ -808,8 +816,11 @@
       "Times of Israel", "Jerusalem Post"
     ];
 
+    emitProgress(3);
+    const central = await centralFeed();
+    if (session !== state.loadSession) return;
     const itemsAtStart = [...state.items];
-    const active = FEEDS.filter(f => !state.disabled[f.n]);
+    const active = central.fallback.filter(f => !state.disabled[f.n]);
 
     const priorityList = [];
     const normalList = [];
@@ -822,17 +833,21 @@
     });
     const orderedFeeds = priorityList.concat(normalList);
 
-    state.totalSources = active.length;
+    state.totalSources = central.covered.size + active.length;
     state.failedSources = [];
-    state.loadedSources = 0;
+    state.loadedSources = central.covered.size;
+    const tagCentral = article => ({
+      ...article, tags: extractTags(article.title, article.desc, article.cat)
+    });
+    const currentArticles = central.articles.map(tagCentral);
+    const previousArticles = central.previousArticles.map(tagCentral);
     const collected = [];
+    const combinedItems = () => dedupe([...currentArticles, ...collected, ...itemsAtStart, ...previousArticles]);
     const collectedLinks = new Map();
     let tried = 0;
 
-    emitProgress(3);
-
     window.__wdDiagCount = 0;
-    let lastProgressiveCount = 0;
+    let lastProgressiveCount = -1;
 
     const progressiveTimer = setInterval(() => {
       if(session !== state.loadSession || state._loadFeedsDone){
@@ -841,7 +856,7 @@
       }
       if(collected.length <= lastProgressiveCount) return;
       lastProgressiveCount = collected.length;
-      state.items = dedupe([...collected, ...itemsAtStart]);
+      state.items = combinedItems();
       const itemsEl = $("statItems");
       if(itemsEl) itemsEl.textContent = state.items.length;
       if (window.scrollY < 300) renderNews();
@@ -927,7 +942,7 @@
     }
 
     if(session !== state.loadSession) return;
-    state.items = dedupe([...collected, ...itemsAtStart]);
+    state.items = combinedItems();
     const srcEl = $("statSources");
     if(srcEl) srcEl.textContent = `${state.loadedSources}/${state.totalSources}`;
     const itemsEl = $("statItems");
@@ -1364,6 +1379,12 @@
   window.NewsAPI = {
     init: initNews,
     reload: loadAllFeeds,
+    contextItems: async () => {
+      const central = await centralFeed();
+      return central.articles.length || central.previousArticles.length
+        ? dedupe([...central.articles, ...state.items, ...central.previousArticles])
+        : state.items;
+    },
     setCat: (cat) => { state.currentCat = cat; renderNews(); },
     setSort: (s) => {
       if (s === "importance") {

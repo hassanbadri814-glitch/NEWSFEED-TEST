@@ -35,5 +35,19 @@ test('matches backend citations against selected articles only', () => {
     { link: chip.link + '#fragment', title: 'Onjuiste kop' },
     { link: chip.link }
   ], [chip]);
-  assert.deepEqual(sources, [{ title: chip.title, link: chip.link, source: chip.source }]);
+  assert.deepEqual(sources, [{ title: chip.title, link: chip.link, source: chip.source, date: recent }]);
+});
+
+test('gisteren uses published dates and attribution survives aggregation', () => {
+  const yesterday = new Date(now - 86400000).toISOString();
+  const first = { ...article('a', 'Museum opent nieuwe zaal', yesterday), publisher: 'Redactie', source: 'Feed A' };
+  const second = { ...article('b', 'Museum toont nieuw werk', yesterday), publisher: 'Redactie' };
+  const third = { ...article('c', 'Museum kondigt expositie aan', yesterday), publisher: 'redactie' };
+  const selected = selectArticles([art, first, second, third, article('nodate', art.title, '')],
+    'Wat is er gisteren gebeurd bij het museum?', { now });
+  assert.equal(selected.length, 2);
+  assert.equal(selected[0].publisher, 'Redactie');
+  assert.equal(selected[0].source, 'Feed A');
+  assert.deepEqual(matchCitations([{ link: first.link }], selected),
+    [{ title: first.title, link: first.link, source: 'Redactie', date: yesterday }]);
 });

@@ -1,6 +1,7 @@
 name = "newsfeed2"
 main = "worker-ai.js"
 compatibility_date = "2024-09-23"
+compatibility_flags = ["fetch_redirect_error"]
 
 # Worker rate limiting is applied per Cloudflare location.
 [[ratelimits]]
@@ -22,3 +23,7 @@ PROXY_ALLOWED_HOSTS = ""
 name = "AI_RATE_LIMITER"
 namespace_id = "1002"
 simple = { limit = 12, period = 60 }
+
+[[env.preview.services]]
+binding = "NEWS_BACKEND"
+service = "wardesk-news-backend-preview"

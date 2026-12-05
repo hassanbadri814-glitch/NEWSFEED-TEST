@@ -1,7 +1,7 @@
 import catalog from './source-catalog.json' with { type: 'json' };
 import network from '../news-network.js';
 import { fetchSource } from './feed.mjs';
-import { articleChanges, claimSources, latestArticles, registerSources, saveResult, sourceHealth } from './store.mjs';
+import { articleChanges, claimSources, feedSnapshot, latestArticles, registerSources, saveResult, sourceHealth } from './store.mjs';
 
 export async function syncNews(db, fetcher = fetch, clock = Date.now) {
   const started = clock();
@@ -32,6 +32,21 @@ function json(data, status, request, env) {
   return Response.json(data, { status, headers });
 }
 
+function withCatalogue(saved, includeArticles) {
+  const states = new Map(saved.map(source => [source.id, source]));
+  return catalog.map(({ id, name, language, category }) => {
+    const state = states.get(id);
+    return {
+      id, name, language, category,
+      last_checked_at: state?.last_checked_at ?? null,
+      last_success_at: state?.last_success_at ?? null,
+      last_result: state?.last_result ?? 'pending',
+      failures: state?.failures ?? 0,
+      ...(includeArticles && { articles: state ? JSON.parse(state.articles) : [] })
+    };
+  });
+}
+
 export default {
   async scheduled(_event, env) {
     const result = await syncNews(env.NEWS_DB);
@@ -53,18 +68,11 @@ export default {
         return json(await articleChanges(env.NEWS_DB, after, limit), 200, request, env);
       }
       if (pathname === '/v1/sources') {
-        const saved = new Map((await sourceHealth(env.NEWS_DB)).map(source => [source.id, source]));
-        const sources = catalog.map(({ id, name, ...metadata }) => {
-          const state = saved.get(id);
-          return {
-            id, name, language: metadata.language, category: metadata.category,
-            last_checked_at: state?.last_checked_at ?? null,
-            last_success_at: state?.last_success_at ?? null,
-            last_result: state?.last_result ?? 'pending',
-            failures: state?.failures ?? 0
-          };
-        });
-        return json({ sources }, 200, request, env);
+        return json({ sources: withCatalogue(await sourceHealth(env.NEWS_DB), false) }, 200, request, env);
+      }
+      if (pathname === '/v1/feed') {
+        const now = Date.now();
+        return json({ sources: withCatalogue(await feedSnapshot(env.NEWS_DB, now), true) }, 200, request, env);
       }
       return json({ error: 'not_found' }, 404, request, env);
     } catch (error) {
