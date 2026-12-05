@@ -31,7 +31,7 @@
 
   /* v2.1: alleen deze action-types gelden als "territoriale claim" */
   var CONTROL_ACTION_TYPES = [
-    "capture", "control", "invasion", "offensive", "raid"
+    "capture", "control"
   ];
 
   /* v2.1: deze types zijn puur "aanval", geen claim */
@@ -284,8 +284,8 @@
       var title = String(ev.title || "").toLowerCase();
 
       /* Bekende capture-woorden in titel/subtype */
-      if (/captur|seiz|overran|verover|ingenomen|heroverd|bevrijd|invasi|bezet/.test(title)) return true;
-      if (/captur|control|invasi|bezet/.test(subtype)) return true;
+      if (/captur|seiz|overran|verover|ingenomen|heroverd/.test(title)) return true;
+      if (/captur|control/.test(subtype)) return true;
 
       /* Bekende pure-attack-woorden → geen claim */
       if (/strike|aanval|raketaanval|bomb|shell|beschieting/.test(title)) return false;
@@ -340,7 +340,7 @@
     var ts = new Date(ev.date).getTime();
     if (isNaN(ts)) return;
     var ageDays = (Date.now() - ts) / 86400000;
-    if (ageDays > MAX_AGE_DAYS) return;
+    if (ageDays < 0 || ageDays > MAX_AGE_DAYS) return;
 
     var tier = getTier(ev.source || "");
     var decay = Math.pow(0.5, ageDays / DECAY_HALF_LIFE_DAYS);
@@ -398,6 +398,7 @@
           score: 0,
           sources: {},
           origins: {},
+          evidence: [],
           count: 0,
           lastClaim: 0
         };
@@ -406,6 +407,9 @@
       ab.score += weight;
       ab.count++;
       ab.lastClaim = Math.max(ab.lastClaim, ts);
+      ab.evidence = window.WDNewsProvenance.mergeReferences(ab.evidence, [{
+        publisher: ev.source, link: ev.url, date: ev.date
+      }]);
 
       getAllSources(ev).forEach(function(src){
         if (!src) return;
@@ -471,6 +475,7 @@
         confidence: confidence,
         sourceCount: bestSourceCount,
         originCount: bestOriginCount,
+        evidence: best.evidence,
         contested: contested,
         contestedActors: contested ? contestedActors : null,
         actors: bucket.actors,

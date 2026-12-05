@@ -1,0 +1,71 @@
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { test } = require('node:test');
+const vm = require('node:vm');
+
+const source = readFileSync(join(__dirname, '../worker-ai.js'), 'utf8');
+function worker(fetch) {
+  return vm.runInNewContext(source.replace(/^import .*?;\n/, '').replace('export default {', '({').replace(/};\s*$/, '})'), {
+    fetch, URL, Response, TextDecoder, AbortSignal
+  });
+}
+
+function request(path, options = {}) {
+  return new Request('https://worker.example.org' + path, {
+    ...options,
+    headers: { Origin: 'https://wardesk.pages.dev', ...options.headers }
+  });
+}
+
+const backend = 'https://ai.example.org';
+const limiter = { async limit() { return { success: true }; } };
+
+test('AI requires a working limiter and enforces the byte limit', async () => {
+  const app = worker(() => assert.fail('No upstream fetch expected'));
+  const post = body => request('/ai', { method: 'POST', body });
+  assert.equal((await app.fetch(post('{}'), { AI_BACKEND_URL: backend })).status, 503);
+  const denied = { async limit() { return { success: false }; } };
+  const rejected = await app.fetch(post('{}'), { AI_BACKEND_URL: backend, AI_RATE_LIMITER: denied });
+  assert.equal(rejected.status, 429);
+  assert.equal(rejected.headers.get('Retry-After'), '60');
+  const big = JSON.stringify({ message: 'é'.repeat(101_000) });
+  const response = await app.fetch(post(big), { AI_BACKEND_URL: backend, AI_RATE_LIMITER: limiter });
+  assert.equal(response.status, 413);
+});
+
+test('AI preserves streaming content and forwards the requested format', async () => {
+  const app = worker((url, options) => {
+    assert.equal(url, backend);
+    assert.equal(options.headers.Accept, 'application/x-ndjson');
+    assert.equal(JSON.parse(options.body).message, 'Hallo');
+    return new Response('{"token":"Hoi"}\n', { headers: { 'Content-Type': 'application/x-ndjson' } });
+  });
+  const response = await app.fetch(request('/ai', { method: 'POST',
+    headers: { Accept: 'application/x-ndjson' }, body: '{"message":"Hallo"}'
+  }), { AI_BACKEND_URL: backend, AI_RATE_LIMITER: limiter });
+  assert.equal(response.headers.get('Content-Type'), 'application/x-ndjson');
+  assert.equal(await response.text(), '{"token":"Hoi"}\n');
+});
+
+test('proxy permits a configured host and validates a normal same-host redirect', async () => {
+  const calls = [];
+  const app = worker((url, options) => {
+    calls.push(url.href);
+    assert.equal(options.redirect, 'manual');
+    if (url.pathname === '/feed') return new Response(null, { status: 302, headers: { Location: '/rss' } });
+    return new Response('feed', { headers: { 'Content-Type': 'application/rss+xml' } });
+  });
+  const response = await app.fetch(request('/?url=https://feed.example.org/feed'),
+    { PROXY_ALLOWED_HOSTS: 'feed.example.org' });
+  assert.equal(await response.text(), 'feed');
+  assert.deepEqual(calls, ['https://feed.example.org/feed', 'https://feed.example.org/rss']);
+  assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
+});
+
+test('proxy blocks an unconfigured hostname before fetching', async () => {
+  const app = worker(() => assert.fail('No upstream fetch expected'));
+  const response = await app.fetch(request('/?url=https://feed.example.org/feed'),
+    { PROXY_ALLOWED_HOSTS: 'other.example.org' });
+  assert.equal(response.status, 403);
+});

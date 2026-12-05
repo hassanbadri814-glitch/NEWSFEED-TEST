@@ -44,6 +44,7 @@
         };
         req.onsuccess = function(e){ db = e.target.result; resolve(db); };
         req.onerror = function(){ resolve(null); };
+        req.onblocked = function(){ resolve(null); };
       } catch(e){ resolve(null); }
     });
   }
@@ -133,6 +134,7 @@
       minimal[gid] = {
         dominantActor: c.dominantActor,
         confidence: c.confidence,
+        evidence: window.WDNewsProvenance.mergeReferences(c.evidence || []),
         contested: c.contested,
         contestedActors: c.contestedActors || null
       };
@@ -495,6 +497,12 @@
   window.ConsensusHistory = {
     init: init,
     snapshot: snapshotConsensus,
+    listSnapshots: function(){
+      return (db ? Promise.resolve(db) : openDB()).then(function(connection){
+        if (!connection) throw new Error("Momentopnamen niet beschikbaar");
+        return getAll(STORE_DAILY);
+      });
+    },
     compare: compareWithPrevious,
     process: processConsensus,
     getChanges: getChanges,

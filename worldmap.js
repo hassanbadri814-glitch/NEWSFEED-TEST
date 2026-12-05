@@ -12,13 +12,7 @@
     try{ wdLog.info.apply(null, ["[WM]"].concat(Array.prototype.slice.call(arguments))); }catch(e){}
   };
 
-  var GEOJSON_URLS = [
-    "https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_admin_0_countries.geojson",
-    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson"
-  ];
-  var CACHE_KEY = "wardesk_countries_geojson";
-  var CACHE_VERSION = "v8";
-  var CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+  var GEOJSON_URL = "./map-data/countries.geojson";
 
   var STALE_WARN_DAYS = 7;
   var STALE_OLD_DAYS  = 14;
@@ -52,61 +46,27 @@
   /* ════════════════════════════════════════════════════════════
      GEOJSON LADEN
      ════════════════════════════════════════════════════════════ */
-  function loadGeoJSON(){
-    return new Promise(function(resolve){
-      try {
-        var cached = localStorage.getItem(CACHE_KEY);
-        var cachedTime = parseInt(localStorage.getItem(CACHE_KEY + "_t") || "0", 10);
-        var cachedVer = localStorage.getItem(CACHE_KEY + "_ver");
-        if (cached && cachedVer === CACHE_VERSION &&
-            (Date.now() - cachedTime) < CACHE_MAX_AGE_MS){
-          var parsed = JSON.parse(cached);
-          if (parsed && parsed.features && parsed.features.length > 100){
-            resolve(parsed); return;
-          }
-        }
-      } catch(e){}
-
-      var idx = 0;
-      function tryNext(){
-        if (idx >= GEOJSON_URLS.length){ resolve(null); return; }
-        var url = GEOJSON_URLS[idx++];
-        var ctrl = new AbortController();
-        var timer = setTimeout(function(){ ctrl.abort(); }, 20000);
-        fetch(url, { signal: ctrl.signal })
-          .then(function(res){
-            clearTimeout(timer);
-            if (!res.ok) throw new Error("HTTP " + res.status);
-            return res.json();
-          })
-          .then(function(json){
-            if (!json.features || json.features.length < 50){
-              throw new Error("Te weinig features");
-            }
-            try {
-              localStorage.setItem(CACHE_KEY, JSON.stringify(json));
-              localStorage.setItem(CACHE_KEY + "_t", String(Date.now()));
-              localStorage.setItem(CACHE_KEY + "_ver", CACHE_VERSION);
-            } catch(e){}
-            resolve(json);
-          })
-          .catch(function(e){
-            clearTimeout(timer);
-            LOG("CDN " + idx + " faalde: " + e.message);
-            tryNext();
-          });
+  async function loadGeoJSON(){
+    var controller = new AbortController();
+    var timer = setTimeout(function(){ controller.abort(); }, 8000);
+    try {
+      var response = await fetch(GEOJSON_URL, { signal: controller.signal });
+      if (!response.ok) throw new Error("Wereldgrenzen: HTTP " + response.status);
+      var geo = await response.json();
+      if (geo.type !== "FeatureCollection" || !Array.isArray(geo.features) || geo.features.length < 100){
+        throw new Error("Ongeldige wereldgrenzen");
       }
-      tryNext();
-    });
+      return geo;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function getISO3(feature){
     if (!feature || !feature.properties) return null;
     var p = feature.properties;
-    var iso = p.ISO_A3 || p.iso_a3 || p.ADM0_A3 || p.adm0_a3 ||
-              p.ISO_A3_EH || p.SOV_A3 || p.iso_a3_eh || null;
-    if (iso === "-99") return null;
-    return iso;
+    return [p.ISO_A3, p.iso_a3, p.ISO_A3_EH, p.iso_a3_eh, p.ADM0_A3, p.adm0_a3, p.SOV_A3]
+      .find(function(code){ return typeof code === "string" && /^[A-Z]{3}$/.test(code); }) || null;
   }
 
   function getCountryName(feature){
@@ -118,8 +78,7 @@
   function isRenderedByConflictAreas(iso3){
     if (!iso3) return false;
     if (!window.ConflictAreas) return false;
-    var active = window.ConflictAreas._activeConflicts || [];
-    return active.indexOf(iso3) !== -1;
+    return Boolean(window.ConflictAreas.state?.layers?.[iso3]);
   }
 
   function getPeriodScale(periodDays){
@@ -1015,7 +974,6 @@
     injectStyles();
 
     return loadGeoJSON().then(function(geo){
-      if (!geo){ LOG("Kon GeoJSON niet laden"); return; }
       WM.layer = L.geoJSON(geo, {
         style: styleCountry,
         onEachFeature: onEachCountry,
@@ -1195,8 +1153,8 @@
 
   /* Auto-cleanup bij pagehide */
   if (typeof window !== "undefined"){
-    window.addEventListener("pagehide", function(){
-      try { destroy(); } catch(e){}
+    window.addEventListener("pagehide", function(event){
+      if (!event.persisted) destroy();
     });
   }
 

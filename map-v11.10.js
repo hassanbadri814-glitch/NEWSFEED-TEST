@@ -1,7 +1,7 @@
 /* ============================================================
    WAR DESK v14.6.0 — Conflictkaart + Wereldkaart-integratie
    - v14.6.0: MapLibre GL verwijderd (~230KB bespaard)
-              Raster tiles via CARTO (dark_all / light_all)
+              Rastertegels via OpenStreetMap
    - v14.5.4: renderLiveList 200 → 100 items (DOM-perf)
    - v14.5.3: translation:added debounce 3s + renderMarkers
    - v14.5.2: Live-list + detail halen vertaling bij render-tijd
@@ -17,7 +17,7 @@
     try{ wdLog.info.apply(null, ["[MAP]"].concat(Array.prototype.slice.call(arguments))); }catch(e){}
   };
 
-  LOG("v14.6.0 geladen — wereldkaart + live-filters + vertaling (CARTO tiles)");
+  LOG("v14.6.0 geladen — wereldkaart + live-filters + vertaling (OpenStreetMap)");
 
   var CATEGORIES = {
     all:      { label: "Alles",    color: "#e0a857", icon: "ph-globe-hemisphere-west" },
@@ -66,7 +66,7 @@
   }
 
   var MAP = {
-    instance: null, cluster: null, tileLayers: {}, events: [],
+    instance: null, cluster: null, events: [],
     militaryEvents: [], hotspots: [],
     currentFilter: "militair",
     refreshTimer: null, isFullscreen: false,
@@ -81,25 +81,8 @@
     _translationCache: {}
   };
 
-  /* ════════════════════════════════════════════════════════════
-     v14.6.0: CARTO raster tiles (geen MapLibre meer)
-     ════════════════════════════════════════════════════════════ */
-  var TILES = {
-    dark: {
-      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-      subdomains: "abcd",
-      attribution: "© OpenStreetMap contributors © CARTO",
-      maxZoom: 20,
-      bgColor: "#05080f"
-    },
-    light: {
-      url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-      subdomains: "abcd",
-      attribution: "© OpenStreetMap contributors © CARTO",
-      maxZoom: 20,
-      bgColor: "#f5f5f5"
-    }
-  };
+  var TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  var TILE_ATTRIBUTION = '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>';
 
   function detectTheme(){ return document.body.classList.contains("light") ? "light" : "dark"; }
 
@@ -112,32 +95,89 @@
   }
 
   function applyMapBgColor(theme){
-    var cfg = TILES[theme] || TILES.dark;
     var container = document.querySelector(".leaflet-container");
     if (container){
       var oled = document.documentElement.getAttribute("data-oled") === "true";
       if (oled) container.style.background = "#000000";
-      else container.style.background = cfg.bgColor;
+      else container.style.background = theme === "light" ? "#f5f5f5" : "#05080f";
+      container.classList.toggle("wd-basemap-dark", theme !== "light");
     }
   }
 
-  function switchTile(theme){
-    if(!MAP.instance) return;
-    var cfg = TILES[theme] || TILES.dark;
-    if(MAP.tileLayers.dark && MAP.instance.hasLayer(MAP.tileLayers.dark)) MAP.instance.removeLayer(MAP.tileLayers.dark);
-    if(MAP.tileLayers.light && MAP.instance.hasLayer(MAP.tileLayers.light)) MAP.instance.removeLayer(MAP.tileLayers.light);
+  var tileTimer;
+  var tileHealth = "loading";
+  var baseHealth = "idle";
+  var mapStartFailed = false;
+  var activeTile;
 
-    if(!MAP.tileLayers[theme]){
-      MAP.tileLayers[theme] = L.tileLayer(cfg.url, {
-        subdomains: cfg.subdomains,
-        maxZoom: cfg.maxZoom,
-        attribution: cfg.attribution,
-        detectRetina: true,
-        crossOrigin: true
-      });
+  function renderAvailability(){
+    var status = $("mapAvailability");
+    var text = $("mapAvailabilityText");
+    var retry = $("mapRetry");
+    if (!status || !text || !retry) return;
+
+    var message = "";
+    var canRetry = false;
+    if (mapStartFailed){
+      message = "De kaartmotor kon niet starten.";
+      canRetry = true;
+    } else if (tileHealth === "unavailable"){
+      message = baseHealth === "ready" ? "Kaarttegels niet beschikbaar. De lokale landsgrenzen blijven zichtbaar."
+        : "Kaarttegels niet beschikbaar.";
+      canRetry = true;
+    } else if (baseHealth === "error"){
+      message = "De lokale landsgrenzen konden niet worden geladen.";
+      canRetry = true;
+    } else if (tileHealth === "loading" && baseHealth !== "ready"){
+      message = "Kaart laden…";
     }
-    MAP.tileLayers[theme].addTo(MAP.instance);
+
+    status.hidden = !message;
+    text.textContent = message;
+    retry.hidden = !canRetry;
+  }
+
+  function switchTile(theme, retry){
+    if (!MAP.instance) return;
     applyMapBgColor(theme);
+    if (!retry && activeTile) return;
+
+    clearTimeout(tileTimer);
+    if (activeTile) MAP.instance.removeLayer(activeTile);
+    var layer = L.tileLayer(TILE_URL, {
+      maxNativeZoom: 19,
+      maxZoom: 19,
+      attribution: TILE_ATTRIBUTION
+    });
+    var successes = 0;
+    layer.on("loading", function(){ successes = 0; });
+    layer.on("tileload", function(){
+      if (activeTile !== layer) return;
+      successes++;
+      clearTimeout(tileTimer);
+      if (tileHealth !== "ready"){
+        tileHealth = "ready";
+        renderAvailability();
+      }
+    });
+    layer.on("load", function(){
+      if (activeTile !== layer) return;
+      clearTimeout(tileTimer);
+      tileHealth = successes ? "ready" : "unavailable";
+      renderAvailability();
+    });
+    activeTile = layer;
+    tileHealth = "loading";
+    activeTile.addTo(MAP.instance);
+    if (tileHealth === "loading"){
+      tileTimer = setTimeout(function(){
+        if (tileHealth !== "loading") return;
+        tileHealth = "unavailable";
+        renderAvailability();
+      }, 8000);
+    }
+    applyMapBgColor(theme);
+    renderAvailability();
   }
 
   function observeThemeChanges(){
@@ -669,7 +709,8 @@
       });
       markers.push(marker);
     });
-    MAP.cluster.addLayers(markers);
+    if (typeof MAP.cluster.addLayers === "function") MAP.cluster.addLayers(markers);
+    else markers.forEach(function(marker){ MAP.cluster.addLayer(marker); });
     LOG("Markers gerenderd: " + markers.length + " (filter: " + MAP.currentFilter + ")");
   }
 
@@ -901,49 +942,66 @@
     else wrap.classList.remove("has-value");
   }
 
+  function loadWorldLayer(){
+    if (baseHealth === "loading" || baseHealth === "ready") return;
+    baseHealth = "loading";
+    renderAvailability();
+    Promise.resolve().then(function(){
+      if (!window.WorldMap?.init) throw new Error("WorldMap ontbreekt");
+      return window.WorldMap.init(MAP.instance);
+    }).then(function(){
+      if (MAP._worldMapEnabled === false && window.WorldMap.setEnabled){
+        window.WorldMap.setEnabled(false);
+      }
+      baseHealth = "ready";
+    }).catch(function(error){
+      baseHealth = "error";
+      LOG("Wereldgrenzen laden faalde: " + error.message);
+    }).finally(renderAvailability);
+  }
+
   function initMap(){
-    if(MAP.instance || typeof L === "undefined") return;
+    if (MAP.instance) return true;
     var mapEl = $("map");
-    if(!mapEl) return;
-    MAP.instance = L.map("map", {
-      center: [29.5, 42.0], zoom: 4, minZoom: 2, maxZoom: 18,
-      worldCopyJump: true, zoomControl: false, attributionControl: false,
-      preferCanvas: true
-    });
+    if (!mapEl) return false;
+    try {
+      if (typeof L === "undefined") throw new Error("Leaflet ontbreekt");
+      MAP.instance = L.map(mapEl, {
+        center: [29.5, 42.0], zoom: 4, minZoom: 2, maxZoom: 18,
+        worldCopyJump: true, zoomControl: false,
+        preferCanvas: true
+      });
+      MAP.instance.attributionControl.setPrefix(false);
+      MAP.cluster = typeof L.markerClusterGroup === "function" ? L.markerClusterGroup({
+        maxClusterRadius: 28,
+        spiderfyOnMaxZoom: true,
+        showCoverageOnHover: false,
+        zoomToBoundsOnClick: true,
+        disableClusteringAtZoom: 7
+      }) : L.featureGroup();
+      MAP.instance.addLayer(MAP.cluster);
+      if (typeof ResizeObserver === "function"){
+        new ResizeObserver(function(){
+          if (mapEl.clientWidth && mapEl.clientHeight) MAP.instance?.invalidateSize({ pan: false });
+        }).observe(mapEl);
+      }
+    } catch(error){
+      MAP.instance?.remove();
+      MAP.instance = null;
+      MAP.cluster = null;
+      mapStartFailed = true;
+      renderAvailability();
+      LOG("Kaartmotor starten faalde: " + error.message);
+      return false;
+    }
+
+    mapStartFailed = false;
     MAP.currentTheme = detectTheme();
     switchTile(MAP.currentTheme);
-    MAP.cluster = L.markerClusterGroup({
-      maxClusterRadius: 28,
-      spiderfyOnMaxZoom: true,
-      showCoverageOnHover: false,
-      zoomToBoundsOnClick: true,
-      disableClusteringAtZoom: 7,
-      chunkedLoading: true,
-      chunkInterval: 80,
-      chunkDelay: 40
-    });
-    MAP.instance.addLayer(MAP.cluster);
-    observeThemeChanges();
-    LOG("Map klaar (CARTO raster tiles)");
-
-    try {
-      if (window.WorldMap && window.WorldMap.init){
-        var initResult = window.WorldMap.init(MAP.instance);
-        if (initResult && typeof initResult.then === "function"){
-          initResult.then(function(){
-            if (MAP._worldMapEnabled === false && window.WorldMap.setEnabled){
-              window.WorldMap.setEnabled(false);
-            }
-          }).catch(function(e){
-            LOG("WorldMap.init promise faalde: " + (e.message || "?"));
-          });
-        }
-      } else {
-        LOG("WorldMap niet beschikbaar — wereldkaart overgeslagen");
-      }
-    } catch(e){
-      LOG("WorldMap.init faalde: " + (e.message || "?"));
-    }
+    loadWorldLayer();
+    if (window.ConflictAreas?.init) window.ConflictAreas.init(MAP.instance);
+    if (window.WarDesk?.events) WarDesk.events.emit("map:ready", { map: MAP.instance });
+    return true;
   }
 
   function bindControls(){
@@ -1014,27 +1072,6 @@
       }, 300);
     });
 
-    WarDesk.events.on("territory:confirmed", function(data){
-      if (!data) return;
-      if (data.fromCache) return;
-      var confirmed = data.confirmed || [];
-      var expired = data.expired || [];
-
-      if (confirmed.length > 0 && window.showToast){
-        var lines = confirmed.slice(0, 2).map(function(c){
-          var label = c.admin1 || c.iso3;
-          return label + " → " + c.actor;
-        });
-        var extra = confirmed.length > 2 ? " +" + (confirmed.length - 2) + " meer" : "";
-        window.showToast("✅ AI-bevestigd: " + lines.join(", ") + extra);
-        LOG("Territory toast: " + confirmed.length + " confirmations");
-      }
-
-      if (expired.length > 0 && window.showToast && confirmed.length === 0){
-        window.showToast("⏳ " + expired.length + " override(s) verlopen");
-        LOG("Territory toast: " + expired.length + " expired");
-      }
-    });
 
     LOG("EventBus listeners actief");
   }
@@ -1056,21 +1093,12 @@
   window.__mapResetView = function(){ if(MAP.instance) MAP.instance.setView([29.5, 42.0], 4); };
 
   function activateMapView(){
-    initMap();
+    if (!isMapActive() || !initMap()) return;
     ensureFullscreenClose();
     ensureWorldMapToggle();
     ensureLiveSearch();
-    if(MAP.instance) setTimeout(function(){ if(MAP.instance) MAP.instance.invalidateSize(); }, 350);
-    if(window.State && State.items && State.items.length) refreshFromNews();
-  }
-
-  function hookViewSwitch(){
-    document.querySelectorAll(".bottom-tabs .tab").forEach(function(tab){
-      tab.addEventListener("click", function(){
-        if(tab.dataset.view === "map") setTimeout(activateMapView, 200);
-        else if(MAP.isFullscreen) exitFullscreen();
-      });
-    });
+    MAP.instance.invalidateSize({ pan: false });
+    if (window.State && State.items && State.items.length) refreshFromNews();
   }
 
   function initMapModule(){
@@ -1078,11 +1106,38 @@
     ensureDetailModal();
     ensureFullscreenClose();
     bindControls();
-    hookViewSwitch();
     restoreFilter();
     restoreWorldMapToggle();
     renderLiveFilters();
     bindEventBus();
+
+    document.querySelectorAll(".bottom-tabs .tab").forEach(function(tab){
+      tab.addEventListener("click", function(){
+        if (tab.dataset.view === "map") requestAnimationFrame(activateMapView);
+        else if (MAP.isFullscreen) exitFullscreen();
+      });
+    });
+    $("mapRetry")?.addEventListener("click", function(){
+      if (mapStartFailed && typeof L === "undefined"){
+        location.reload();
+        return;
+      }
+      if (!MAP.instance){
+        activateMapView();
+        return;
+      }
+      if (tileHealth === "unavailable") switchTile(MAP.currentTheme, true);
+      if (baseHealth === "error") loadWorldLayer();
+    });
+    window.addEventListener("online", function(){
+      if (!MAP.instance || !isMapActive()) return;
+      if (tileHealth === "unavailable") switchTile(MAP.currentTheme, true);
+      if (baseHealth === "error") loadWorldLayer();
+      window.ConflictAreas?.init(MAP.instance, true);
+    });
+    window.addEventListener("pageshow", function(event){
+      if (event.persisted && isMapActive()) requestAnimationFrame(activateMapView);
+    });
 
     var themeBtn = $("btnTheme");
     if(themeBtn) themeBtn.addEventListener("click", function(){ markManualTheme(); setTimeout(updateMetaTheme, 50); });
@@ -1094,21 +1149,11 @@
       MAP._timeModeInterval = setInterval(function(){ if(!document.hidden) checkTimeMode(); }, 60000);
     }
 
-    var mapTab = document.querySelector('.tab[data-view="map"]');
-    var viewMap = document.getElementById("viewMap");
-    var isMapTabActive = (mapTab && mapTab.classList.contains("active")) || (viewMap && !viewMap.hidden);
-    if(isMapTabActive) setTimeout(activateMapView, 400);
+    if (isMapActive()) requestAnimationFrame(activateMapView);
   }
 
-  if(document.readyState !== "loading") setTimeout(initMapModule, 600);
-  else document.addEventListener("DOMContentLoaded", function(){ setTimeout(initMapModule, 600); });
-
-  window.addEventListener("load", function(){
-    setTimeout(function(){
-      var mapTab = document.querySelector('.tab[data-view="map"]');
-      if(mapTab && mapTab.classList.contains("active") && !MAP.instance) activateMapView();
-    }, 1500);
-  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initMapModule);
+  else initMapModule();
 
   document.addEventListener("keydown", function(e){
     if(e.key !== "Escape") return;
@@ -1119,5 +1164,5 @@
   }, true);
 
   window.MAPAPI = { refresh: refreshFromNews, state: MAP };
-  wdLog.info("[WAR DESK] map-v11.10.js v14.6.0 geladen (CARTO tiles)");
+  wdLog.info("[WAR DESK] map-v11.10.js v14.6.0 geladen (OpenStreetMap)");
 })();
