@@ -65,3 +65,14 @@ test('report retains original sources, review findings and honest verification s
   assert.ok(output.includes('niet onafhankelijk geverifieerd'));
   assert.ok(!output.includes('javascript:'));
 });
+
+test('corrupt archives are never silently overwritten during save or remove',()=>{
+  const {library,storage,report}=fixture();
+  const saved=library.save(report);
+  const key='wardesk_apex_library_v1';
+  const corrupt=JSON.stringify([saved,{id:'broken'}]);
+  storage.setItem(key,corrupt);
+  assert.throws(()=>library.save({...report,question:'New'}),/ongeldige records/);
+  assert.throws(()=>library.remove(saved.id),/ongeldige records/);
+  assert.equal(storage.getItem(key),corrupt);
+});

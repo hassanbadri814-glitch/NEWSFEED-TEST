@@ -937,7 +937,9 @@
 
   async function streamWithRetry(payload, onMeta, signal){
     var lastError = null;
-    for (var attempt = 0; attempt < RETRY_MAX_ATTEMPTS; attempt++){
+    // A lost response does not imply the provider did not bill a research request.
+    var maxAttempts = payload.webSearch === true ? 1 : RETRY_MAX_ATTEMPTS;
+    for (var attempt = 0; attempt < maxAttempts; attempt++){
       if (attempt > 0 && AI.streaming){ AI.streaming.text = ""; updateStreamingDom(""); }
       try {
         var result = await tryStreamingFetch(payload, onMeta, signal);
@@ -949,11 +951,11 @@
         if (isAbortError(e)) { LOG("Abort tijdens poging " + (attempt + 1) + " — stop retry"); throw e; }
         if (hasReceivedTokens()) { LOG("Stream brak na tokens — partial bewaard"); throw e; }
         if (isNonRetryableError(e)) { LOG("Niet-retryable fout: " + e.message); throw e; }
-        if (attempt >= RETRY_MAX_ATTEMPTS - 1) { LOG("Alle " + RETRY_MAX_ATTEMPTS + " pogingen faalden"); throw e; }
+        if (attempt >= maxAttempts - 1) { LOG("Alle " + maxAttempts + " pogingen faalden"); throw e; }
         var baseDelay = RETRY_BASE_DELAY_MS * Math.pow(2, attempt);
         var jitter = baseDelay * RETRY_JITTER_RATIO * (Math.random() * 2 - 1);
         var totalDelay = Math.max(500, Math.round(baseDelay + jitter));
-        LOG("Poging " + (attempt + 1) + "/" + RETRY_MAX_ATTEMPTS + " faalde — retry in " + totalDelay + "ms");
+        LOG("Poging " + (attempt + 1) + "/" + maxAttempts + " faalde — retry in " + totalDelay + "ms");
         await sleep(totalDelay, signal);
       }
     }
@@ -1429,6 +1431,10 @@
   }
 
   function clearChat(){
+    if (AI.sending) {
+      if(window.showToast) window.showToast("Stop eerst de lopende AI-aanvraag");
+      return;
+    }
     if (!AI.history.length) return;
     if (!confirm("Gesprek wissen? Bewaarde APEX-onderzoeken blijven in de kennisbank totdat je die afzonderlijk wist.")) return;
     AI.history = [];
@@ -1509,7 +1515,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.33",
+    version: "v1.34",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

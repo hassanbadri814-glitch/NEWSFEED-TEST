@@ -151,3 +151,18 @@ test('specialists are bounded and isolated; partial failure remains explicit', a
   assert.deepEqual(await runSpecialists('Vraag','Tekst',g,{mode:'brief',lenses:['history']},{...env,AI_SPECIALISTS_ENABLED:'true'},signal,async()=>assert.fail()),[]);
   assert.deepEqual(await runSpecialists('Vraag','Tekst',g,{mode:'research',lenses:['history']},env,signal,async()=>assert.fail()),[]);
 });
+
+test('truncated and blocked primary model output is not presented as completed research',async()=>{
+  const {searchWeb}=await import('../worker-web-search.mjs');
+  for(const finishReason of ['MAX_TOKENS','SAFETY']){
+    let calls=0;
+    const result=await searchWeb('Analyseer economie',env,signal,async(_url,opts)=>{
+      calls++;
+      assert.equal(JSON.parse(opts.body).generationConfig.maxOutputTokens,4096);
+      return Response.json({candidates:[{finishReason,content:{parts:[{text:'Onvolledig'}]},
+        groundingMetadata:{groundingChunks:[{web:{uri:'https://example.org/'}}]}}]});
+    });
+    assert.equal(result,null);
+    assert.equal(calls,1);
+  }
+});

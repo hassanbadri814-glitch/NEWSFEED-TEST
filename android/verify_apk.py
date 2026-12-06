@@ -16,7 +16,8 @@ required = {
     "index.html", "styles.css", "icons/icon-192.png", "map-data/countries.geojson",
     "map-atlas.js", "map-sources.js", "map-data/atlas-places.json", "map-data/territory-archive.json",
     "map-data/atlas-towns.json",
-    "ai-access.js", "ai-chat.js", "news-v27.js", "iptv-credentials.js", "iptv-v8.js", "vod-v24.js",
+    "ai-access.js", "ai-chat.js", "ai-memory.js", "ai-context.js", "ai-stream.js",
+    "news-central.js", "news-provenance.js", "news-network.js", "news-v27.js", "iptv-credentials.js", "iptv-v8.js", "vod-v24.js",
 }
 if {prefix + name for name in required} - expected.keys():
     raise SystemExit("De productiebundel mist een vereiste module.")

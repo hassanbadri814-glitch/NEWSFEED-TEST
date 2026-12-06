@@ -25,7 +25,7 @@ export function collectGrounding(text, metadata) {
   for (const [index, chunk] of chunks.slice(0, 256).entries()) {
     try {
       const url = new URL(chunk?.web?.uri);
-      if (url.protocol !== "https:" || url.username || url.password) continue;
+      if (url.protocol !== "https:" || url.username || url.password || url.href.length > 2000) continue;
       let id = byLink.get(url.href);
       if (id === undefined) {
         if (sources.length >= 8) continue;
@@ -43,7 +43,7 @@ export function collectGrounding(text, metadata) {
     const passage = support?.segment?.text;
     if (typeof passage !== "string" || !passage.trim() || passage.length > 1500 || !text.includes(passage)) continue;
     const indexes = Array.isArray(support.groundingChunkIndices) ? support.groundingChunkIndices : [];
-    const sourceIds = [...new Set(indexes.filter(Number.isInteger).map(i => byIndex.get(i)).filter(Boolean))].sort((a,b) => a-b);
+    const sourceIds = [...new Set(indexes.slice(0,256).filter(Number.isInteger).map(i => byIndex.get(i)).filter(Boolean))].sort((a,b) => a-b);
     if (!sourceIds.length) continue;
     const key = JSON.stringify([passage, sourceIds]);
     if (seen.has(key)) continue;
@@ -184,7 +184,8 @@ export async function searchWeb(question, env, signal, transport = fetch) {
           ...research.instructions
         ].join(" ") }] },
         contents: [{ role: "user", parts: [{ text: question }] }],
-        tools: [{ google_search: {} }]
+        tools: [{ google_search: {} }],
+        generationConfig: { maxOutputTokens: research.mode === "research" ? 4096 : 2048 }
       })
     }
   );
@@ -192,10 +193,11 @@ export async function searchWeb(question, env, signal, transport = fetch) {
 
   const data = await response.json();
   const candidate = data.candidates?.[0];
+  if (signal?.aborted || (candidate?.finishReason && candidate.finishReason !== "STOP")) return null;
   const metadata = candidate?.groundingMetadata;
   const text = candidate?.content?.parts?.filter(part => !part.thought)
     .map(part => part.text || "").join("").trim();
-  if (!text) return null;
+  if (!text || text.length > 12000) return null;
   const grounding = collectGrounding(text, metadata);
   if (!grounding.sources.length) return null;
   const [review, specialists] = await Promise.all([

@@ -128,8 +128,12 @@
       if (!raw) return [];
       if (raw.length>MAX_BYTES) throw Error("Archief te groot");
       const data=JSON.parse(raw);
-      if(!Array.isArray(data)) throw Error("Ongeldig archief");
-      return data.slice(0,MAX_RECORDS).map(clean).filter(Boolean).filter(x=>x.researchedAt<=clock());
+      if(!Array.isArray(data) || data.length>MAX_RECORDS) throw Error("Ongeldig archief");
+      const records=data.map(clean);
+      // Do not silently drop records on a corrupt archive or a changed device clock.
+      if(records.some(x=>!x || x.researchedAt>clock()) ||
+          new Set(records.map(x=>x.id)).size!==records.length) throw Error("Archief bevat ongeldige records; gegevens behouden");
+      return records;
     }
     function write(records){
       const encoded=JSON.stringify(records);
@@ -142,6 +146,7 @@
       const records=list();
       const existing=records.find(r=>r.question===item.question&&r.answer===item.answer&&r.researchedAt===item.researchedAt);
       if(existing) return existing;
+      if(records.some(r=>r.id===item.id)) throw Error("Dubbel onderzoeks-ID");
       if(records.length>=MAX_RECORDS) throw Error("Archief vol: verwijder eerst een onderzoek");
       write([item,...records]);return item;
     }
