@@ -51,3 +51,5 @@ The access dialog explains the separate AUTH_TOKEN configured in Worker newsfeed
 Run 47638107621 on e73c546101346cb3ae95cf42a7b475ada9519544 passed 128/128 web tests, 6/6 backend tests and staged 91 assets. Release candidate 1.2.0 (versionCode 12) requires fresh CI and an original signing key. See LIVE-AI-VALIDATION.md for the live compatibility blocker, quality protocol and device acceptance. No APK produced by this revision.
 
 Legacy bridge acceptance: verify independent server credential, fixed target, no redirect, no recursive request, SSE forwarding, provider-auth error separation and preservation of normal chat payload. Run only on an isolated configured preview for live testing. No deployment or provider calls were made by the source changes.
+
+Isolated preview gate: test route isolation, disabled-state rejection, configuration-only health, absence of secret values and enforced preview auth/limiter. Deploy only the dedicated preview entry point under wardesk-apex-preview after offline tests pass. Do not deploy the production worker or enable AI without separate credentials and explicit configuration.

@@ -1,0 +1,16 @@
+# Deliberately separate worker; never deploy this file as newsfeed2.
+name = "wardesk-apex-preview"
+main = "worker-apex-preview.mjs"
+compatibility_date = "2024-09-23"
+workers_dev = true
+preview_urls = false
+
+[vars]
+APEX_PREVIEW_ENABLED = "false"
+AI_BACKEND_URL = ""
+AI_REVIEW_ENABLED = "false"
+AI_SPECIALISTS_ENABLED = "false"
+
+# Intentionally no provider credentials, service bindings or proxy routes.
+# Enable AI only after configuring separate secrets, a dedicated limiter,
+# and the selected provider model in this isolated worker.
