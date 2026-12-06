@@ -1449,3 +1449,6 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 
 #viewAi #aiAccessReason,#viewAi #aiAccessHelp,#viewAi .apex-access-help {font-size:.78rem;line-height:1.45;overflow-wrap:anywhere;}
 #viewAi .apex-access-help summary {cursor:pointer;padding:.35rem 0;}
+
+#viewAi .apex-answer-meta {display:flex;flex-wrap:wrap;gap:.3rem .6rem;padding:.35rem 0;color:var(--ink-2);font-size:.68rem;overflow-wrap:anywhere;}
+#viewAi .apex-answer-meta span+span {border-left:1px solid var(--line-2);padding-left:.6rem;}

@@ -47,3 +47,5 @@ Service configuration UI: expand the compact service panel, verify old workers r
 ## AI access help
 
 The access dialog explains the separate AUTH_TOKEN configured in Worker newsfeed2, never the provider API key. Verify first access, rejected stored credentials, cancellation while the dialog is open, accepted Android secure storage when available, and provider 401/403 mapped to backend error 502 rather than a user access challenge. Secret rotation is an administrator action; never place an actual code in the repository or APK. No live secret changed in this revision.
+
+Run 47638107621 on e73c546101346cb3ae95cf42a7b475ada9519544 passed 128/128 web tests, 6/6 backend tests and staged 91 assets. Release candidate 1.2.0 (versionCode 12) requires fresh CI and an original signing key. See LIVE-AI-VALIDATION.md for the live compatibility blocker, quality protocol and device acceptance. No APK produced by this revision.

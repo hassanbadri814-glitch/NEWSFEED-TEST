@@ -73,3 +73,7 @@ The library initially creates only summary rows, not full answer, source and spe
 ## Service configuration visibility
 
 APEX adds a collapsed service panel and a bounded manual health refresh. The worker reports boolean configuration presence for review and specialists, without returning secrets or invoking models. Older health contracts remain supported and unreported features display unknown. This is not a service uptime or model-quality guarantee. Neural embeddings remain deferred pending a model, privacy and resource evaluation; no new model dependency or external service is introduced by this change.
+
+## Release candidate measurement
+
+Completed network and cache answers record separate end-to-end client durations and provider/model labels if reported by the service. No latency is fabricated for old or failed answers. The current live worker is a different implementation; see LIVE-AI-VALIDATION.md. Preserve it until compatible preview validation. Version 1.2.0 is a source candidate, not an installed APK. The signing script requires explicit permission to create a new test key and can enforce the installed certificate fingerprint.

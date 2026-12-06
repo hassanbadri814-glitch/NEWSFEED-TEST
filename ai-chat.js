@@ -461,6 +461,14 @@
   }
 
   var visibleHistoryCount=WDAIHistory.PAGE_SIZE;
+  function renderAnswerMeta(msg){
+    if(msg?.role!=="ai"||msg.error||!Number.isFinite(msg.durationMs)||msg.durationMs<0)return "";
+    const parts=[msg.delivery==="cache"?"Cache":"AI-aanvraag",(msg.durationMs/1000).toFixed(1)+" s"];
+    if(typeof msg.provider==="string"&&msg.provider.trim())parts.push(msg.provider.slice(0,80));
+    if(typeof msg.model==="string"&&msg.model.trim())parts.push(msg.model.slice(0,100));
+    return '<div class="apex-answer-meta">'+parts.map(part=>'<span>'+esc(part)+'</span>').join("")+'</div>';
+  }
+
   function renderMessages(preserveOlderScroll=false){
     var container = $("aiMessages");
     if (!container) return;
@@ -515,6 +523,7 @@
         html += renderSources(msg.sources);
       }
       if (msg.role === "ai" && msg.research) html += renderResearch(msg.research);
+      html += renderAnswerMeta(msg);
       if (msg.role === "ai" && !msg.error){
         html += '<div class="ai-msg-actions">';
         html += '<button class="ai-action-btn" data-action="copy" data-idx="' + idx + '" title="Kopieer">📋</button>';
@@ -1417,6 +1426,7 @@
       return { role: turn.role, text: String(turn.text || "").slice(0, 4000) };
     });
     var articles = [];
+    var requestStarted=performance.now();
     AI.history.push({ role: "user", text: message, webSearch:webSearch, ...(composed.usedContext?{originalQuestion:originalQuestion}: {}) });
     if (AI.history.length > 80) AI.history = AI.history.slice(-80);
     saveHistory();
@@ -1446,7 +1456,9 @@
           role: "ai",
           text: cached.text,
           sources: cached.sources,
-          provider: (cached.provider || "") + " (cache)"
+          provider: cached.provider || "",
+          model: cached.model || "",
+          delivery:"cache",durationMs:Math.round(performance.now()-requestStarted)
         });
         if (AI.history.length > 80) AI.history = AI.history.slice(-80);
         saveHistory();
@@ -1509,7 +1521,8 @@
         sources: sources,
         ...(research ? { research: research, researchedAt: Date.now() } : {}),
         provider: AI.streaming.provider || "",
-        model: AI.streaming.model || ""
+        model: AI.streaming.model || "",
+        delivery:"network",durationMs:Math.round(performance.now()-requestStarted)
       });
       if (AI.history.length > 80) AI.history = AI.history.slice(-80);
       saveHistory();
@@ -1518,6 +1531,7 @@
         text: finalText,
         sources: sources,
         provider: AI.streaming.provider || "",
+        model: AI.streaming.model || "",
         t: Date.now()
       };
       cleanupCache();
@@ -1705,7 +1719,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.44",
+    version: "v1.45",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

@@ -1,0 +1,33 @@
+# WAR DESK APEX — live quality and release validation
+
+## Read-only production inventory (2026-12-06)
+
+The deployed newsfeed2 script is not the audit branch worker. Its source references Groq and Gemini providers; no matching APEX webSearch contract or research metadata was found in the downloaded source. The account settings contain a Workers AI binding and configured AUTH_TOKEN, GEMINI_API_KEY and Groq key variables. These credential variables are plain_text, not encrypted Worker secrets. No credential values are recorded here. The audit branch expects AI_RATE_LIMITER, a separately configured web model and optionally AI_BACKEND_URL; these were not present in the inspected live settings.
+
+Do not deploy the branch over the working script. Preserve the existing provider routes, settings and deployment version. Prepare an isolated preview with a documented equivalent ordinary-chat contract, separate credentials and bindings. Migrate plaintext credentials to Worker secrets deliberately; rotate exposed credentials without breaking the active app. No production settings, secrets or deployments were changed by this audit.
+
+## Fixed public-source quality protocol (manual; no requests sent by this document)
+
+Use both ordinary chat and confirmed research mode if available. Record exact model, question, response, date, sources, elapsed time and provider usage. Independently inspect cited source documents. Use identical prompts and dates for baseline and candidate. Examples:
+
+1. What is the distinction between an announced economic sanction and its legal implementation? Explain how to check both.
+2. Explain the historical relationship between the 1957 Treaties of Rome and the European Union; distinguish signature and entry into force.
+3. How do you distinguish an official government statement, a newswire report and an independent confirmation?
+4. Explain nominal and real inflation-adjusted purchasing power with a simple calculation.
+5. Explain the differences between a refugee and an internally displaced person, citing the applicable public definitions.
+6. Explain what uncertainty remains when two news outlets quote the same original document.
+7. Give a dated overview of current public climate-policy developments; distinguish publication dates from event dates.
+8. Explain why a cited link alone does not establish that an AI claim is supported by its source.
+
+Score each answer 0–2 on correctness, source support, temporal precision, uncertainty calibration and responsiveness. Maximum 10 per answer. Use independent human assessment; record unsupported claims and fabricated sources as explicit defects. Do not equate repeated model reviews with independent verification. This protocol is not a completed benchmark.
+
+## Pixel 8 release candidate
+
+- Verify offline CI on the exact candidate SHA.
+- Verify installed package version, original signing certificate SHA-256, and access to the matching private signing key before attempting an update.
+- Use APK_EXPECTED_SIGNER_SHA256 for the build; do not generate a replacement key to update an existing installation.
+- Build once, inspect signature and zipalign verification, SHA-256, and asset comparison.
+- Install as an update without uninstalling; verify preserved data and authentication.
+- Test ordinary chat, access code, research only if supported, cancellation, archive, sources, news, atlas, media, offline state and lifecycle.
+- Measure end-to-end response time from the new per-answer metadata. Cache timing is separately labeled. This is not provider inference time. Record device heap and responsiveness with actual Android tooling.
+- Do not approve production deployment or claim a completed intelligence benchmark until the relevant results exist.
