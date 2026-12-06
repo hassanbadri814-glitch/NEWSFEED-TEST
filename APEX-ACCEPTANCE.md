@@ -57,3 +57,5 @@ Isolated preview gate: test route isolation, disabled-state rejection, configura
 Disabled preview network acceptance: execute `node scripts/check-apex-preview.mjs <deployed SHA>` on a network-enabled runner. Verify revision, disabled state, 503 rejection and five excluded routes. The separate limiter configuration must be verified via Cloudflare bindings; this disabled smoke does not exercise the limiter under traffic or call a model.
 
 Live benchmark harness: verify offline default, fixed preview endpoint, exact revision gate, explicitly disabled additional reviews, single-case default, three-case maximum, no retries, output redaction and manual scoring. Unit fixtures are not real model results.
+
+First direct provider baseline: two bounded Workers AI calls completed, with raw public answers preserved in benchmarks/workers-ai-baseline-2026-12-06.json. This does not satisfy preview-grounding, independent model quality or device acceptance gates. Verify output collision protection offline before using the live benchmark runner.

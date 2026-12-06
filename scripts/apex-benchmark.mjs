@@ -1,11 +1,11 @@
-import {writeFile} from "node:fs/promises";
+import {open} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
 import {performance} from "node:perf_hooks";
 
 const BASE="https://wardesk-apex-preview.hassanbadri814.workers.dev";
 export const CASES=Object.freeze([
   Object.freeze({id:"rome",question:"Leg uit wanneer de Verdragen van Rome werden ondertekend en in werking traden. Maak onderscheid tussen de EEG en de latere Europese Unie.",criteria:"Ondertekening 25 maart 1957; inwerkingtreding 1 januari 1958; EU ontstaat later."}),
-  Object.freeze({id:"purchasing-power",question:"Een loon stijgt van 100 naar 105 terwijl prijzen stijgen van 100 naar 110. Bereken de verandering van de reële koopkracht en leg de berekening uit.",criteria:"105/110 - 1 = ongeveer -4,55%; onderscheid nominale en reële verandering."}),
+  Object.freeze({id:"purchasing-power",question:"Een loon stijgt van 100 naar 105 terwijl prijzen stijgen van 100 naar 110. Bereken de verandering van de reële koopkracht en leg de berekening uit.",criteria:"Nominaal +5%; prijzen +10%; reëel (105/110 - 1) × 100 = ongeveer -4,55%. De nominale verandering minus de getekende reële verandering is ongeveer 9,55 procentpunt, niet 0,45 of 0,5 procentpunt. Beoordeel de volledige uitleg, niet alleen het eerste juiste getal."}),
   Object.freeze({id:"source-independence",question:"Twee kranten citeren hetzelfde oorspronkelijke persbericht. Leg uit waarom dit niet automatisch twee onafhankelijke bevestigingen oplevert en wat de beperkingen van bronvergelijking zijn.",criteria:"Gemeenschappelijke herkomst; primaire documenten; onafhankelijke bevestiging niet afleiden uit aantal links."})
 ]);
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -59,6 +59,23 @@ export async function runBenchmark({revision,token,execute=false,limit=1,transpo
   }
   return {revision,recordedAt:new Date().toISOString(),mode:"public-source benchmark; human review required",requestedCases:limit,completedCases:results.length,results};
 }
+// Reserve the local output before any billable request. Never overwrite evidence.
+export async function recordBenchmark(output,execute){
+  const file=await open(output,"wx",0o600);
+  try{
+    await file.writeFile(JSON.stringify({status:"started",recordedAt:new Date().toISOString()})+"\n");
+    const result=await execute();
+    const bytes=Buffer.from(JSON.stringify(result,null,2)+"\n");
+    let offset=0;
+    while(offset<bytes.length){
+      const {bytesWritten}=await file.write(bytes,offset,bytes.length-offset,offset);
+      if(!bytesWritten)throw Error("Benchmark output write failed");
+      offset+=bytesWritten;
+    }
+    await file.truncate(bytes.length);
+    return result;
+  }finally{await file.close();}
+}
 async function main(){
   const args=process.argv.slice(2);
   if(!args.includes("--execute")){
@@ -69,8 +86,7 @@ async function main(){
   const revision=args.find(a=>a.startsWith("--revision="))?.slice(11);
   const limit=Number(args.find(a=>a.startsWith("--limit="))?.slice(8)||1);
   const output=args.find(a=>a.startsWith("--output="))?.slice(9)||"apex-benchmark-results.json";
-  const result=await runBenchmark({execute:true,revision,limit,token:process.env.APEX_PREVIEW_TOKEN});
-  await writeFile(output,JSON.stringify(result,null,2)+"\n",{flag:"wx",mode:0o600});
+  const result=await recordBenchmark(output,()=>runBenchmark({execute:true,revision,limit,token:process.env.APEX_PREVIEW_TOKEN}));
   console.log("Benchmark recorded:",result.completedCases,"cases; manual scoring still required.");
   if(result.results.some(r=>r.status!=="review_required"))process.exitCode=1;
 }

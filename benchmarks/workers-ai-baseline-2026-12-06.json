@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-06",
+  "environment": "Direct Cloudflare Workers AI account API, not Wardesk preview or APK",
+  "sampleCountPerModel": 1,
+  "prompt": {
+    "system": "Antwoord beknopt in het Nederlands. Geef de berekening en benoem onzekerheden als die relevant zijn. Geen externe bronnen nodig.",
+    "user": "Een loon stijgt van 100 naar 105 terwijl prijzen stijgen van 100 naar 110. Bereken de verandering van de reële koopkracht en leg het verschil tussen nominale en reële verandering uit."
+  },
+  "parameters": {
+    "max_tokens": 256,
+    "temperature": 0.1,
+    "stream": false
+  },
+  "reference": {
+    "nominalPercent": 5,
+    "pricePercent": 10,
+    "realPercent": -4.545454545454541,
+    "nominalMinusRealPercentagePoints": 9.545454545454541
+  },
+  "results": [
+    {
+      "model": "@cf/meta/llama-3.1-8b-instruct-fast",
+      "elapsedMs": 1548,
+      "usage": {
+        "prompt_tokens": 133,
+        "completion_tokens": 253,
+        "total_tokens": 386,
+        "neurons": 9.369328498840332
+      },
+      "response": "Om de verandering van de reële koopkracht te berekenen, gebruiken we de volgende formule:\n\nReële koopkracht = Nominaal loon / (Prijsindex)\n\nAanvankelijk:\nReële koopkracht = 100 / 100 = 1\n\nNa de stijging:\nReële koopkracht = 105 / 110 ≈ 0,955\n\nDe reële koopkracht is dus gedaald van 1 naar 0,955, ofwel met 4,5%.\n\nDe nominale verandering is de stijging van het loon van 100 naar 105, ofwel met 5%. De reële verandering is echter lager, namelijk 4,5%. Dit komt doordat de stijging van de prijzen (van 100 naar 110) de koopkracht heeft verlaagd.\n\nHet verschil tussen nominale en reële verandering is dus 0,5% (5% - 4,5%). Dit is het effect van de stijging van de prijzen op de koopkracht.",
+      "assistantReview": "Correct real decrease after rounding, but drops the negative sign and incorrectly computes the gap as 0.5%. Material explanation error; not fully correct."
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "elapsedMs": 8380,
+      "usage": {
+        "prompt_tokens": 133,
+        "completion_tokens": 121,
+        "total_tokens": 254,
+        "neurons": 28.328245162963867
+      },
+      "response": "De nominale verandering van het loon is 5% ((105-100)/100). \nDe prijsstijging is 10% ((110-100)/100). \nDe reële koopkracht verandering is -4,55% ((105/110) / (100/100) - 1). \nHet verschil tussen nominale en reële verandering is dat de nominale verandering alleen naar het loon kijkt, terwijl de reële verandering ook de prijsstijging meeneemt.",
+      "assistantReview": "Correct signed real change, nominal change and explanation. Formula notation expresses a ratio; percentage conversion is implicit. No material factual error in this sample."
+    }
+  ],
+  "limitations": [
+    "One sample per model, no repeat measurements.",
+    "Elapsed durations include Cloudflare API request, not isolated inference.",
+    "No external source retrieval requested or verified.",
+    "Assistant grading, not independent human evaluation.",
+    "No production or preview configuration change; no model selected for deployment.",
+    "Usage does not prove actual billing."
+  ]
+}
