@@ -59,3 +59,39 @@ test('signing preflight checks a real disposable certificate without building an
     assert.notEqual(run({APK_EXPECTED_SIGNER_SHA256:'invalid'}).status,0);
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+
+test('update preflight refuses wrong package, downgrade, invalid signatures and multiple signers before key access',()=>{
+  const {spawnSync}=require('node:child_process');
+  const os=require('node:os');
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'wardesk-update-'));
+  try{
+    const tools=path.join(temp,'tools');fs.mkdirSync(tools);
+    const apk=path.join(temp,'base.apk');fs.writeFileSync(apk,'fixture only');
+    fs.writeFileSync(path.join(tools,'aapt2'),`#!/bin/bash
+printf "package: name='%s' versionCode='%s' versionName='1.1.6'\\n" "$FIXTURE_PACKAGE" "$FIXTURE_VERSION"
+`,{mode:0o755});
+    fs.writeFileSync(path.join(tools,'apksigner'),`#!/bin/bash
+[[ "$FIXTURE_VERIFY" != fail ]] || exit 1
+printf 'Signer #1 certificate SHA-256 digest: %s\\n' "$FIXTURE_DIGEST"
+if [[ "$FIXTURE_MULTI" == yes ]]; then printf 'Signer #2 certificate SHA-256 digest: %s\\n' "$FIXTURE_DIGEST"; fi
+exit 0
+`,{mode:0o755});
+    const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('APK_')));
+    Object.assign(env,{ANDROID_BUILD_TOOLS_DIR:tools,FIXTURE_PACKAGE:'nl.wardesk.app',FIXTURE_VERSION:'11',FIXTURE_DIGEST:'a'.repeat(64),APK_KEYSTORE:path.join(temp,'missing.p12')});
+    const run=extra=>spawnSync('bash',[path.join(__dirname,'../android/check-update.sh'),apk],{env:{...env,...extra},encoding:'utf8'});
+    for(const [extra,message] of [
+      [{FIXTURE_PACKAGE:'example.other'},/niet nl.wardesk.app/],
+      [{FIXTURE_VERSION:'12'},/niet nieuwer/],
+      [{FIXTURE_VERIFY:'fail'},/niet worden geverifieerd/],
+      [{FIXTURE_MULTI:'yes'},/één APK-ondertekenaar/],
+      [{FIXTURE_DIGEST:'wrong'},/ongeldig/],
+      [{APK_EXPECTED_SIGNER_SHA256:'b'.repeat(64)},/wijkt af van referentie/]
+    ]){
+      const r=run(extra);assert.notEqual(r.status,0);assert.match(r.stderr,message);
+    }
+    const missing=run({APK_ALLOW_NEW_TEST_KEY:'1'});
+    assert.notEqual(missing.status,0);assert.match(missing.stdout,/versieCode 11 -> 12/);
+    assert.match(missing.stderr,/ondertekeningssleutel ontbreekt/);
+    assert.equal(fs.existsSync(env.APK_KEYSTORE),false);
+  }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});

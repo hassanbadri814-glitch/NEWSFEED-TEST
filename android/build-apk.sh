@@ -49,7 +49,7 @@ else
   export APK_KEYSTORE_PASS="android"
   export APK_KEY_PASS="$APK_KEYSTORE_PASS"
   if [[ ! -f "$signing_key" ]]; then
-    if [[ "$check_signing_only" == 1 || "${APK_ALLOW_NEW_TEST_KEY:-0}" != 1 ]]; then
+    if [[ "$check_signing_only" == 1 || -n "${APK_EXPECTED_SIGNER_SHA256:-}" || "${APK_ALLOW_NEW_TEST_KEY:-0}" != 1 ]]; then
       echo "Bestaande testsleutel ontbreekt. Gebruik de originele sleutel voor een update. Alleen voor een nieuwe installatie: APK_ALLOW_NEW_TEST_KEY=1." >&2
       exit 1
     fi
