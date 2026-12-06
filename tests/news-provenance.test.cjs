@@ -27,3 +27,16 @@ test('retains the links and publisher names behind exact recent headlines', () =
   assert.deepEqual(groups[0].evidence.map(ref => ref.link), ['https://news.example/a', 'https://news.example/b']);
   assert.deepEqual(mergeReferences([{ publisher: 'Ongeldig', link: 'javascript:example' }]), []);
 });
+
+test('later duplicate references fill missing dates even when reference capacity is reached', () => {
+  const refs = Array.from({length:12}, (_,i) => ({publisher:'Original '+i, link:'https://publication.example/'+i, date:''}));
+  const output = mergeReferences(refs, [
+    {publisher:'Other', link:'https://publication.example/99', date:'2026-12-05'},
+    {publisher:'Aggregator', link:'https://publication.example/0?utm_source=rss', date:'2026-12-05'},
+    {publisher:'Later', link:'https://publication.example/0', date:'2026-12-06'}
+  ]);
+  assert.equal(output.length,12);
+  assert.equal(output[0].publisher,'Original 0');
+  assert.equal(output[0].date,'2026-12-05T00:00:00.000Z');
+  assert.equal(output.some(ref => ref.link.endsWith('/99')),false);
+});

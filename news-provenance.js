@@ -35,15 +35,21 @@
     for (const item of groups.flat()) {
       if (!item || typeof item.publisher !== "string" || !item.publisher.trim()) continue;
       const key = articleKey(item.link);
-      if (!key || output.has(key)) continue;
+      if (!key) continue;
       const date = dateValue(item.date);
+      const existing = output.get(key);
+      if (existing) {
+        // A later reference may supply a missing date, but cannot rewrite known provenance.
+        if (!existing.date && date !== null) existing.date = new Date(date).toISOString();
+        continue;
+      }
+      if (output.size >= MAX_REFERENCES) continue;
       output.set(key, {
         publisher: item.publisher.trim().slice(0, 100),
         feed: String(item.feed || item.publisher).trim().slice(0, 100),
         link: key,
         date: date === null ? "" : new Date(date).toISOString()
       });
-      if (output.size >= MAX_REFERENCES) break;
     }
     return [...output.values()];
   }

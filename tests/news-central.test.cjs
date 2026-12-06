@@ -56,3 +56,45 @@ test('shares the request between News and AI and retries after a gateway failure
   assert.equal(attempts, 2);
   assert.deepEqual(planFeeds(null, feeds, network, now).fallback, feeds);
 });
+
+test('retains a bounded previous snapshot during outage without suppressing direct feeds', async () => {
+  let time = now;
+  let attempts = 0;
+  const article = { title:'Een bronbericht', url:'https://publication.example/report', published_at:now };
+  const load = createSource('https://worker.example/news', async () => {
+    attempts++;
+    if (attempts === 1 || attempts === 4) return JSON.stringify({sources:[source('Actueel',[article], {last_success_at:time})]});
+    throw Error('unavailable');
+  }, () => time);
+  assert.equal(planFeeds(await load(), feeds, network, time).articles.length, 1);
+  time += 30000;
+  const degraded = await load();
+  const plan = planFeeds(degraded, feeds, network, time);
+  assert.equal(plan.articles.length, 0);
+  assert.equal(plan.previousArticles.length, 1);
+  assert.equal(plan.fallback.length, feeds.length);
+  assert.equal((await load())[0].centralUnavailable, true);
+  assert.equal(attempts, 2);
+  time = now + 2 * 3600000 + 1;
+  assert.equal(await load(), null);
+  time += 120000;
+  const recovered = planFeeds(await load(), feeds, network, time);
+  assert.equal(recovered.articles.length, 1);
+  assert.equal(recovered.covered.size, 1);
+});
+test('duplicate source identities cannot suppress direct feed refresh', () => {
+  const snapshot = [source('Actueel', []), source('Actueel', [])];
+  const result = planFeeds(snapshot, feeds, network, now);
+  assert.equal(result.covered.size, 0);
+  assert.equal(result.fallback.length, feeds.length);
+});
+test('malformed central response preserves previous valid evidence as stale', async () => {
+  let time = now, attempts = 0;
+  const load = createSource('https://worker.example/news', async () =>
+    JSON.stringify({sources: ++attempts === 1 ? [source('Actueel', [])] : [null]}), () => time);
+  await load();
+  time += 30000;
+  const snapshot = await load();
+  assert.equal(snapshot[0].centralUnavailable, true);
+  assert.equal(planFeeds(snapshot, feeds, network, time).fallback.length, feeds.length);
+});
