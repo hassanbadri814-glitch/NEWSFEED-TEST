@@ -1,6 +1,6 @@
 /* WAR DESK service worker */
 
-const CACHE_VERSION = 'v4.73';
+const CACHE_VERSION = 'v4.74';
 const CACHE_PREFIX = 'wardesk:' + new URL(self.registration.scope).pathname + ':';
 const STATIC_CACHE = CACHE_PREFIX + 'static-' + CACHE_VERSION;
 const MEDIA_CACHE = CACHE_PREFIX + 'media-v1';

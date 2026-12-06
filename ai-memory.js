@@ -55,7 +55,10 @@
     ["mensenrechten","human rights","menschenrechte","droits humains","derechos humanos"],
     ["klimaat","climate","klima","climat","clima"],
     ["handel","trade","commerce","comercio"],
-    ["inflatie","inflation","inflacion"]
+    ["inflatie","inflation","inflacion"],
+    ["onderwijs","education","bildung","educacion"],
+    ["volksgezondheid","public health","sante publique","salud publica"],
+    ["internationaal recht","international law","volkerrecht","droit international","derecho internacional"]
   ];
   const stop = new Set("de het een van voor over en in op te met naar wat hoe the a an of for and in on to with le la les des de et el los las y der die das und".split(" "));
   function normalize(value){
@@ -98,6 +101,44 @@
       if(matched===groups.length)ranked.push({record,total});
     }
     return ranked.sort((a,b)=>b.total-a.total||b.record.researchedAt-a.record.researchedAt).map(x=>x.record);
+  }
+  // Explicit, curated public-policy concept associations. Never a source of facts.
+  const relatedConcepts = {
+    sanctie:["handel","economie"], handel:["sanctie","economie"], economie:["handel","inflatie"],
+    inflatie:["economie","energie"], energie:["klimaat","inflatie"], klimaat:["energie"],
+    diplomatie:["verdrag","internationaal recht"], verdrag:["diplomatie","internationaal recht"],
+    "internationaal recht":["verdrag","diplomatie","mensenrechten"],
+    mensenrechten:["internationaal recht","vluchteling"], vluchteling:["mensenrechten"],
+    onderwijs:["volksgezondheid"], volksgezondheid:["onderwijs"]
+  };
+  function relatedRecords(records,query){
+    const groups=queryGroups(query);
+    if(!groups.length)return [];
+    const exact=new Set(rankRecords(records,query).map(r=>r.id));
+    const requested=new Set();
+    for(const group of groups){
+      const concept=concepts.find(c=>c.includes(group.term));
+      if(concept) for(const key of relatedConcepts[concept[0]]||[])requested.add(key);
+    }
+    if(!requested.size)return [];
+    const ranked=[];
+    for(const record of records){
+      if(exact.has(record.id))continue;
+      const title=normalize(record.question),body=normalize(record.answer);
+      const reasons=[];
+      let score=0;
+      for(const key of requested){
+        const terms=concepts.find(c=>c[0]===key)||[key];
+        const titleMatch=terms.some(t=>contains(title,t));
+        const bodyMatch=terms.some(t=>contains(body,t));
+        if(titleMatch||bodyMatch){reasons.push(key);score+=titleMatch?4:1;}
+      }
+      // Require a title match; incidental words in a long answer are insufficient.
+      if(reasons.length&&score>=4&&reasons.some(key=>(concepts.find(c=>c[0]===key)||[key]).some(t=>contains(title,t))))
+        ranked.push({record,reasons,score});
+    }
+    return ranked.sort((a,b)=>b.score-a.score||b.record.researchedAt-a.record.researchedAt).slice(0,5)
+      .map(({record,reasons})=>({record,reasons}));
   }
   function formatReport(input){
     const record=clean(input);
@@ -155,7 +196,8 @@
     function search(query=""){
       return rankRecords(list(),query);
     }
-    return {list,save,remove,clear,search};
+    function related(query){return relatedRecords(list(),query);}
+    return {list,save,remove,clear,search,related};
   }
   const api={createLibrary,formatReport};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;

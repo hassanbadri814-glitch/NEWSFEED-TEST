@@ -1426,3 +1426,8 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
   #viewAi .ai-sugg,#viewAi .ai-action-btn,#viewAi .ai-send-btn { transition:none; }
   #viewAi .ai-typing span,#viewAi .ai-cursor { animation:none; }
 }
+
+#viewAi .apex-related-toggle { display:flex; align-items:center; gap:.45rem; font-size:.78rem; min-height:44px; }
+#viewAi .apex-related-toggle input { min-height:0; width:18px; height:18px; }
+#viewAi .apex-related-heading { margin:.85rem 0 .35rem; font-size:.85rem; color:var(--ink); }
+#viewAi .apex-related-reason { font-size:.73rem; color:var(--ink-2); overflow-wrap:anywhere; }

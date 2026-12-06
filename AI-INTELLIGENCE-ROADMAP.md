@@ -37,3 +37,7 @@ Paid web research now makes one client attempt (normal chat retains its retry po
 ## APEX workspace redesign
 
 Scoped CSS and HTML introduce a compact APEX command header, actual request-state and selected-mode labels, collapsible research-method overview, public-research starter cards, evidence counters, separately collapsible specialist reports, and improved library search/count/actions. Review notes are no longer visually clamped to two lines. Existing chat, source links, voice, day overview and archive controls remain. The mode indicator is not a service health or factual verification signal. Narrow viewport and reduced-motion styles are included; physical Android rendering, keyboard, accessibility and performance testing remain open. No build or deployment.
+
+## Related research and reproducible evaluation
+
+Archive search retains strict lexical matches and offers opt-in, separate related-policy suggestions (maximum five), using a small curated concept graph with a required title match and displayed reason. No embeddings, no automatic model context injection, no factual inference. A fixed synthetic quality benchmark exercises research routing and grounding validation. A passing fixture is not a measured improvement in model reasoning. Real model evaluation still requires a reviewed public-source answer set, human adjudication, latency and usage measurements. No deployment or APK build.

@@ -76,3 +76,16 @@ test('corrupt archives are never silently overwritten during save or remove',()=
   assert.throws(()=>library.remove(saved.id),/ongeldige records/);
   assert.equal(storage.getItem(key),corrupt);
 });
+
+test('related policy topics are opt-in, explainable and distinct from exact matches',()=>{
+  const {library,report}=fixture();
+  const exact=library.save({...report,question:'Sancties'});
+  const related=library.save({...report,question:'Internationale handel'});
+  library.save({...report,question:'Museum',answer:'handel en economie'});
+  assert.equal(library.search('sanctions')[0].id,exact.id);
+  const items=library.related('sanctions');
+  assert.equal(items.length,1);
+  assert.equal(items[0].record.id,related.id);
+  assert.equal(items[0].reasons[0],'handel');
+  assert.equal(library.related('onbekend').length,0);
+});

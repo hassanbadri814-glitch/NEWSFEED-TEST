@@ -755,16 +755,21 @@
     var container=$("apexLibraryResults");
     if(!container)return;
     try{
-      var records=researchLibrary().search($("apexLibraryQuery")?.value||"");
-      if($("apexLibraryCount")) $("apexLibraryCount").textContent=records.length+" gevonden onderzoeken";
-      container.innerHTML=records.length?records.map(function(record){
+      var library=researchLibrary(),query=$("apexLibraryQuery")?.value||"";
+      var records=library.search(query);
+      var related=$("apexRelatedToggle")?.checked===true?library.related(query):[];
+      if($("apexLibraryCount")) $("apexLibraryCount").textContent=records.length+" gevonden onderzoeken"+(related.length?" · "+related.length+" verwante suggesties":"");
+      function card(record,reasons){
         var date=new Date(record.researchedAt).toLocaleString("nl-NL");
         return '<details class="ai-sources"><summary class="ai-sources-toggle">'+esc(record.question)+'</summary>'+
           '<div class="ai-sources-list"><p>'+esc(date)+' · Historisch AI-onderzoek, niet opnieuw geverifieerd.</p>'+
+          (reasons?.length?'<p class="apex-related-reason">Verwant thema: '+esc(reasons.join(", "))+' · geen bewijs voor je zoekvraag.</p>':'')+
           '<div class="ai-msg-text">'+renderMarkdown(record.answer)+'</div>'+renderSources(record.sources)+renderResearch(record.review)+
           '<button type="button" class="ai-action-btn" data-apex-export="'+esc(record.id)+'">Kopieer rapport</button> '+
           '<button type="button" class="ai-action-btn" data-apex-remove="'+esc(record.id)+'">Verwijder onderzoek</button></div></details>';
-      }).join(""):'<p>Geen bewaarde onderzoeken gevonden.</p>';
+      }
+      container.innerHTML=(records.length?records.map(record=>card(record,[])).join(""):'<p>Geen exacte zoekresultaten.</p>')+
+        (related.length?'<h3 class="apex-related-heading">Verwante onderzoeken</h3>'+related.map(item=>card(item.record,item.reasons)).join(""):"");
       container.querySelectorAll("[data-apex-export]").forEach(function(btn){
         btn.addEventListener("click",function(){
           try{
@@ -787,6 +792,7 @@
     var dialog=$("apexLibraryDialog");
     $("apexLibraryOpen")?.addEventListener("click",function(){if(dialog&&!dialog.open){renderLibrary();dialog.showModal();}});
     $("apexLibraryQuery")?.addEventListener("input",renderLibrary);
+    $("apexRelatedToggle")?.addEventListener("change",renderLibrary);
     $("apexLibraryClose")?.addEventListener("click",function(){dialog?.close();});
     $("apexLibraryClear")?.addEventListener("click",function(){
       if(!confirm("Alle lokaal bewaarde APEX-onderzoeken wissen?"))return;
@@ -1532,7 +1538,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.35",
+    version: "v1.36",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,
