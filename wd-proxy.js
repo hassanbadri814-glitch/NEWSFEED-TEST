@@ -7,7 +7,7 @@
 (function(){
   "use strict";
 
-  var VERSION = "v1.1";
+  var VERSION = "v1.2";
 
   var PROXIES = [
     { url: "https://newsfeed2.hassanbadri814.workers.dev/?url=", name: "worker1" },
@@ -24,19 +24,26 @@
     } catch(e){}
   }
 
-  function fetchWithTimeout(url, timeoutMs, options){
+  // Keep the timeout active until the response body has been consumed.
+  async function fetchWithTimeout(url, timeoutMs, options){
     var ctrl = new AbortController();
-    var timer = setTimeout(function(){ ctrl.abort(); }, timeoutMs);
-    var opts = Object.assign({}, options || {}, { signal: ctrl.signal });
-
-    return fetch(url, opts).then(function(res){
+    var external = options && options.signal;
+    function cancel(){ ctrl.abort(); }
+    if (external && external.aborted) cancel();
+    else if (external) external.addEventListener("abort", cancel, { once: true });
+    var timer = setTimeout(cancel, timeoutMs);
+    try {
+      if (ctrl.signal.aborted) throw new DOMException("Afgebroken", "AbortError");
+      var res = await fetch(url, Object.assign({}, options || {}, { signal: ctrl.signal }));
+      if (!res.ok) {
+        if (res.body) await res.body.cancel().catch(function(){});
+        throw new Error("HTTP " + res.status);
+      }
+      return await res.text();
+    } finally {
       clearTimeout(timer);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res;
-    }).catch(function(e){
-      clearTimeout(timer);
-      throw e;
-    });
+      if (external) external.removeEventListener("abort", cancel);
+    }
   }
 
   function fetchText(url, options){
@@ -44,18 +51,20 @@
 
     var idx = 0;
     function tryNext(){
+      if (options && options.signal && options.signal.aborted) return Promise.reject(new DOMException("Afgebroken", "AbortError"));
       if (idx >= PROXIES.length){
-        return Promise.reject(new Error("Alle proxies faalden voor " + url));
+        return Promise.reject(new Error("Alle proxies faalden"));
       }
       var proxy = PROXIES[idx++];
       var full = proxy.url + encodeURIComponent(url);
 
       return fetchWithTimeout(full, PROXY_TIMEOUT, options)
-        .then(function(res){
+        .then(function(text){
           logProxy(proxy.name, true);
-          return res.text();
+          return text;
         })
         .catch(function(e){
+          if (options && options.signal && options.signal.aborted) throw e;
           logProxy(proxy.name, false, e);
           return tryNext();
         });
@@ -75,8 +84,7 @@
   }
 
   function fetchRaw(url, timeoutMs, options){
-    return fetchWithTimeout(url, timeoutMs || DEFAULT_TIMEOUT, options)
-      .then(function(res){ return res.text(); });
+    return fetchWithTimeout(url, timeoutMs || DEFAULT_TIMEOUT, options);
   }
 
   function fetchRawJSON(url, timeoutMs, options){

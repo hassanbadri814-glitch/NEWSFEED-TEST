@@ -57,7 +57,7 @@ test('proxy permits a configured host and validates a normal same-host redirect'
     return new Response('feed', { headers: { 'Content-Type': 'application/rss+xml' } });
   });
   const response = await app.fetch(request('/?url=https://feed.example.org/feed'),
-    { PROXY_ALLOWED_HOSTS: 'feed.example.org' });
+    { PROXY_ALLOWED_HOSTS: 'feed.example.org', PROXY_RATE_LIMITER: limiter });
   assert.equal(await response.text(), 'feed');
   assert.deepEqual(calls, ['https://feed.example.org/feed', 'https://feed.example.org/rss']);
   assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
@@ -66,7 +66,7 @@ test('proxy permits a configured host and validates a normal same-host redirect'
 test('proxy blocks an unconfigured hostname before fetching', async () => {
   const app = worker(() => assert.fail('No upstream fetch expected'));
   const response = await app.fetch(request('/?url=https://feed.example.org/feed'),
-    { PROXY_ALLOWED_HOSTS: 'other.example.org' });
+    { PROXY_ALLOWED_HOSTS: 'other.example.org', PROXY_RATE_LIMITER: limiter });
   assert.equal(response.status, 403);
 });
 
@@ -96,4 +96,15 @@ test('forwards news over its fixed service binding and reports unavailable backe
   const unavailable = await app.fetch(request('/news'), { NEWS_BACKEND: { fetch: () => new Response(null, { status: 503 }) } });
   assert.equal(unavailable.status, 503);
   assert.equal(unavailable.headers.get('Cache-Control'), 'no-store');
+});
+
+test('proxy and X refuse traffic without a working burst limiter', async () => {
+  const app = worker(() => assert.fail('No upstream fetch expected'));
+  for (const route of ['/?url=https://feed.example.org/feed', '/x?user=example']) {
+    assert.equal((await app.fetch(request(route), {})).status, 503);
+    assert.equal((await app.fetch(request(route), { PROXY_RATE_LIMITER: { async limit(){ throw Error('unavailable'); } } })).status, 503);
+    const denied = await app.fetch(request(route), { PROXY_RATE_LIMITER: { async limit(){ return { success: false }; } } });
+    assert.equal(denied.status, 429);
+    assert.equal(denied.headers.get('Retry-After'), '60');
+  }
 });

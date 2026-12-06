@@ -318,6 +318,17 @@ async function handleAi(request, env) {
 /* ============================================================
    X/Twitter proxy
    ============================================================ */
+// Enforce a separate burst limit even if optional hourly KV is absent.
+async function checkProxyBurst(request, env, bucket, headers) {
+  try {
+    if (!env?.PROXY_RATE_LIMITER) throw new Error("missing limiter");
+    const result = await env.PROXY_RATE_LIMITER.limit({ key: bucket + ":" + (request.headers.get("CF-Connecting-IP") || "unknown") });
+    if (result?.success === true) return null;
+    if (result?.success === false) return jsonResponse({ error: "Rate limit bereikt" }, 429, { ...headers, "Retry-After": "60" });
+  } catch {}
+  return jsonResponse({ error: "Proxy tijdelijk niet beschikbaar" }, 503, headers);
+}
+
 async function handleX(request, env) {
   var origin = request.headers.get("Origin");
   var referer = request.headers.get("Referer");
@@ -335,6 +346,8 @@ async function handleX(request, env) {
     return jsonResponse({ error: "Method not allowed" }, 405, { ...corsHeaders, Allow: "GET, OPTIONS" });
   }
 
+  const burst = await checkProxyBurst(request, env, "x", corsHeaders);
+  if (burst) return burst;
   var ip = getClientIp(request);
   var rl = await checkRateLimit(env, ip, "x", RATE_LIMIT.X_PER_HOUR);
   if (!rl.allowed) {
@@ -384,6 +397,8 @@ async function handleProxy(request, env) {
     return jsonResponse({ error: "Origin niet toegestaan" }, 403, corsHeaders);
   }
 
+  const burst = await checkProxyBurst(request, env, "proxy", corsHeaders);
+  if (burst) return burst;
   var ip = getClientIp(request);
   var rl = await checkRateLimit(env, ip, "proxy", RATE_LIMIT.PROXY_PER_HOUR);
   if (!rl.allowed) {
@@ -482,6 +497,7 @@ async function handleHealth(request, env) {
     features: {
       kv: hasKv,
       aiRateLimiter: !!env?.AI_RATE_LIMITER,
+      proxyRateLimiter: !!env?.PROXY_RATE_LIMITER,
       newsBackend: !!env?.NEWS_BACKEND,
       webSearch: Boolean(env?.AI_RATE_LIMITER && env?.AUTH_TOKEN && env?.GEMINI_API_KEY &&
         /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || "")),
