@@ -65,3 +65,7 @@ The initial conversation render shows the latest 12 messages (13 when needed to 
 ## Indexed local retrieval
 
 Apex keeps one local library instance and reuses normalized searchable fields only while the stored archive is unchanged. Record validation still runs on each read and returned records are fresh copies. Cache invalidation follows mutations, external archive changes, and dialog closure. Combined search avoids recomputing exact rankings for related suggestions. Multiword policy concepts are recognized before stop-word removal; repeated concept queries are deduplicated. This is bounded lexical retrieval, not embeddings or a measured performance gain. No extra storage persistence or paid AI calls.
+
+## Deferred archive report rendering
+
+The library initially creates only summary rows, not full answer, source and specialist DOM trees. Expanding a record mounts its body and actions once; closing removes the body and opening again reconstructs it. Search replacement and closing the library release the report DOM. The local archive and its storage limits remain unchanged. Actual Node 22 tests exercise the lazy rendering module with fixture DOM objects; a physical WebView benchmark and full-suite run remain pending.

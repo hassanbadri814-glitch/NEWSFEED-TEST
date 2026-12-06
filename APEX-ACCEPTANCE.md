@@ -31,3 +31,5 @@ Web follow-up acceptance: enable internet mode, choose previous-question context
 Chat workload: verify latest-message window, older-message expansion and scroll anchoring, action indices after expansion, non-destructive repeat in each mode, corrupted history warning, and archive retention. Measure Android render latency and memory rather than inferring performance from the smaller initial DOM.
 
 Archive lookup: verify exact and related results, multiword multilingual queries, mutation and deletion invalidation, and external storage changes. Measure lookup latency and retained heap on Android; no measured performance claim is made from the index alone.
+
+Deferred library rendering: confirm 30 closed cards contain no report bodies; expand one, verify answer, source and specialist panels and all three actions, collapse/reopen it, search again and close the dialog. Confirm the DOM is released and compare actual render latency and heap on the device.

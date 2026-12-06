@@ -832,19 +832,23 @@
       var matches=library.lookup(query,$("apexRelatedToggle")?.checked===true);
       var records=matches.exact,related=matches.related;
       if($("apexLibraryCount")) $("apexLibraryCount").textContent=records.length+" gevonden onderzoeken"+(related.length?" · "+related.length+" verwante suggesties":"");
-      function card(record,reasons){
+      function card(record){
+        return '<details class="ai-sources" data-apex-record="'+esc(record.id)+'"><summary class="ai-sources-toggle">'+esc(record.question)+'</summary><div class="ai-sources-list" data-apex-body></div></details>';
+      }
+      function reportBody(record,reasons){
         var date=new Date(record.researchedAt).toLocaleString("nl-NL");
-        return '<details class="ai-sources"><summary class="ai-sources-toggle">'+esc(record.question)+'</summary>'+
-          '<div class="ai-sources-list"><p>'+esc(date)+' · Historisch AI-onderzoek, niet opnieuw geverifieerd.</p>'+
+        return '<p>'+esc(date)+' · Historisch AI-onderzoek, niet opnieuw geverifieerd.</p>'+
           (reasons?.length?'<p class="apex-related-reason">Verwant thema: '+esc(reasons.join(", "))+' · geen bewijs voor je zoekvraag.</p>':'')+
           '<div class="ai-msg-text">'+renderMarkdown(record.answer)+'</div>'+renderSources(record.sources)+renderResearch(record.review)+
           '<button type="button" class="ai-action-btn" data-apex-refresh="'+esc(record.id)+'">Onderzoek actualiseren</button> '+
           '<button type="button" class="ai-action-btn" data-apex-export="'+esc(record.id)+'">Kopieer rapport</button> '+
-          '<button type="button" class="ai-action-btn" data-apex-remove="'+esc(record.id)+'">Verwijder onderzoek</button></div></details>';
+          '<button type="button" class="ai-action-btn" data-apex-remove="'+esc(record.id)+'">Verwijder onderzoek</button>';
       }
-      container.innerHTML=(records.length?records.map(record=>card(record,[])).join(""):'<p>Geen exacte zoekresultaten.</p>')+
-        (related.length?'<h3 class="apex-related-heading">Verwante onderzoeken</h3>'+related.map(item=>card(item.record,item.reasons)).join(""):"");
-      container.querySelectorAll("[data-apex-refresh]").forEach(function(btn){
+      container.innerHTML=(records.length?records.map(card).join(""):'<p>Geen exacte zoekresultaten.</p>')+
+        (related.length?'<h3 class="apex-related-heading">Verwante onderzoeken</h3>'+related.map(item=>card(item.record)).join(""):"");
+      WDApexLibraryView.bindLazyReports(container,[...records.map(record=>({record,reasons:[]})),...related],reportBody,bindReportActions);
+      function bindReportActions(body){
+      body.querySelectorAll("[data-apex-refresh]").forEach(function(btn){
         btn.addEventListener("click",function(){
           try{
             if(AI.sending)throw Error("Stop eerst het lopende onderzoek.");
@@ -865,7 +869,7 @@
           }catch(e){if(window.showToast)window.showToast(e.message);}
         });
       });
-      container.querySelectorAll("[data-apex-export]").forEach(function(btn){
+      body.querySelectorAll("[data-apex-export]").forEach(function(btn){
         btn.addEventListener("click",function(){
           try{
             var record=researchLibrary().list().find(x=>x.id===btn.dataset.apexExport);
@@ -874,13 +878,14 @@
           }catch(e){if(window.showToast)window.showToast("Rapport niet gekopieerd");}
         });
       });
-      container.querySelectorAll("[data-apex-remove]").forEach(function(btn){
+      body.querySelectorAll("[data-apex-remove]").forEach(function(btn){
         btn.addEventListener("click",function(){
           if(!confirm("Dit onderzoek verwijderen?"))return;
           try{researchLibrary().remove(btn.dataset.apexRemove);renderLibrary();}
           catch(e){if(window.showToast)window.showToast("Verwijderen mislukt");}
         });
       });
+      }
     }catch(e){container.textContent="Lokaal archief niet beschikbaar.";if($("apexLibraryCount")) $("apexLibraryCount").textContent="";}
   }
   function bindLibrary(){
@@ -891,7 +896,11 @@
       clearTimeout(searchTimer);
       searchTimer=setTimeout(function(){if(dialog?.open)renderLibrary();},160);
     });
-    dialog?.addEventListener("close",function(){clearTimeout(searchTimer);apexLibraryInstance?.releaseIndex();});
+    dialog?.addEventListener("close",function(){
+      clearTimeout(searchTimer);
+      apexLibraryInstance?.releaseIndex();
+      $("apexLibraryResults")?.replaceChildren();
+    });
     $("apexRelatedToggle")?.addEventListener("change",renderLibrary);
     $("apexLibraryClose")?.addEventListener("click",function(){dialog?.close();});
     $("apexLibraryClear")?.addEventListener("click",function(){
@@ -1660,7 +1669,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.41",
+    version: "v1.42",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,
