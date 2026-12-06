@@ -1,6 +1,6 @@
 /* ============================================================
-   WAR DESK — baseline.js v3.2
-   - v3.2: confidence + verifiedAt per entry + changelog
+   WAR DESK — baseline.js v3.3
+   - v3.3: confidence + verifiedAt per entry + changelog
            + getStateAt(date) voor historische weergave
            + activeDate toggle (via timeline.js)
    - v3.1: Saoedi-Arabië toegevoegd
@@ -9,7 +9,7 @@
 (function(){
   "use strict";
 
-  window.WD_BASELINE_VERSION = "v3.2";
+  window.WD_BASELINE_VERSION = "v3.4";
 
   var CHANGELOG_KEY = "wardesk_baseline_changelog";
   var MAX_CHANGELOG = 2000;
@@ -354,6 +354,20 @@
     saveChangelog(arr);
   }
 
+  function isAutomaticCapture(entry){
+    return typeof entry?.source === "string" && /^capture \(/i.test(entry.source.trim());
+  }
+
+  function latestManualValue(changelog, key, time){
+    for (var i = changelog.length - 1; i >= 0; i--){
+      var change = changelog[i];
+      if (!change || change.key !== key || change.t > time) continue;
+      if (change.new && !isAutomaticCapture(change.new)) return change.new;
+      if (change.old && !isAutomaticCapture(change.old)) return change.old;
+    }
+    return null;
+  }
+
   function computeHistoricalState(dateStr){
     if (!dateStr) return null;
     var targetTs;
@@ -372,12 +386,12 @@
     var changelog = loadChangelog();
     for (var i = changelog.length - 1; i >= 0; i--){
       var c = changelog[i];
-      if (!c || c.t <= targetTs) continue;
-      if (c.old === null){
-        delete state[c.key];
-      } else {
-        state[c.key] = c.old;
-      }
+      if (!c || c.t <= targetTs || isAutomaticCapture(c.new)) continue;
+      var previous = isAutomaticCapture(c.old)
+        ? latestManualValue(changelog, c.key, targetTs)
+        : c.old;
+      if (previous) state[c.key] = previous;
+      else delete state[c.key];
     }
 
     /* Filter entries waarvan since > target (bestonden nog niet) */
@@ -431,6 +445,7 @@
 
   function getBaseline(iso3, admin1, provinceName){
     if (!iso3) return null;
+    if (!admin1 && !provinceName) return COUNTRY_FALLBACK[iso3] || null;
     var source = getSource();
 
     var keys = [];
@@ -462,7 +477,6 @@
       }
     }
 
-    if (COUNTRY_FALLBACK[iso3]) return COUNTRY_FALLBACK[iso3];
     return null;
   }
 
@@ -522,12 +536,17 @@
     try {
       if (!window.WDStorage) return;
       var keys = Object.keys(localStorage);
+      var changelog = loadChangelog();
       keys.forEach(function(k){
         if (k.indexOf("baseline_") === 0){
           var key = k.replace("baseline_", "");
           var val = localStorage.getItem(k);
           if (val){
-            try { BASELINE[key] = JSON.parse(val); } catch(e){}
+            try {
+              var entry = JSON.parse(val);
+              if (isAutomaticCapture(entry)) entry = latestManualValue(changelog, key, Infinity);
+              if (entry?.controller) BASELINE[key] = entry;
+            } catch(e){}
           }
         }
       });
@@ -540,7 +559,7 @@
   loadLocalOverrides();
 
   window.WDBaseline = {
-    version: "v3.2",
+    version: "v3.4",
     get: getBaseline,
     set: setBaseline,
     setActiveDate: setActiveDate,

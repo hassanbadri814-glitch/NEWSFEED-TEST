@@ -226,13 +226,10 @@
   var COLORS = {
     provinceBorder: "rgba(255,255,255,0.18)",
     countryBorder:  "rgba(255,255,255,0.80)",
-    underAttack:    "#e63950",
-    unknownFill:    "#1e2329"
+    underAttack:    "#e63950"
   };
 
   var THRESHOLDS = {
-    fillOpacity:            0.55,
-    unknownFillOpacity:     0.15,
     attackRing:             0.4,
     attackRingHigh:         0.7,
     attackRingWeight:       1.8,

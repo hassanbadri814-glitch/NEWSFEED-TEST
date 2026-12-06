@@ -22,13 +22,26 @@
     { db: "wardesk_consensus_history", store: "stability", maxAge: 90 * 86400000 }
   ];
 
-  function openDB(name, version){
+  function openDB(name){
     return new Promise(function(resolve){
       try {
-        var req = indexedDB.open(name, version || 1);
-        req.onsuccess = function(e){ resolve(e.target.result); };
+        var req = indexedDB.open(name);
+        var blocked = false;
+        req.onupgradeneeded = function(e){
+          // The owning module creates the schema when it first uses this database.
+          e.target.transaction.abort();
+        };
+        req.onsuccess = function(e){
+          var db = e.target.result;
+          if (blocked) {
+            db.close();
+            return;
+          }
+          db.onversionchange = function(){ db.close(); };
+          resolve(db);
+        };
         req.onerror = function(){ resolve(null); };
-        req.onblocked = function(){ resolve(null); };
+        req.onblocked = function(){ blocked = true; resolve(null); };
       } catch(e){ resolve(null); }
     });
   }
@@ -54,7 +67,7 @@
         var store = tx.objectStore(storeName);
         keys.forEach(function(k){ store.delete(k); });
         tx.oncomplete = function(){ resolve(keys.length); };
-        tx.onerror = function(){ resolve(0); };
+        tx.onabort = function(){ resolve(0); };
       } catch(e){ resolve(0); }
     });
   }
@@ -96,9 +109,9 @@
           }
         });
 
-        return deleteFromStore(db, entry.store, toDelete).then(function(){
+        return deleteFromStore(db, entry.store, toDelete).then(function(deleted){
           try { db.close(); } catch(e){}
-          return { db: entry.db, store: entry.store, pruned: toDelete.length, size: totalSize };
+          return { db: entry.db, store: entry.store, pruned: deleted, size: totalSize };
         });
       });
     });

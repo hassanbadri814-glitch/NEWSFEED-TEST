@@ -24,7 +24,7 @@
       document.body.classList.add("light");
     }
 
-    if("serviceWorker" in navigator){
+    if("serviceWorker" in navigator && !navigator.userAgent.includes(" WAR-DESK-Android/")){
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js")
           .then(reg => {
@@ -86,51 +86,84 @@
       ai: $("viewAi")
     };
 
+    const tabs = Array.from(document.querySelectorAll(".bottom-tabs .tab"));
+    const isAndroid = navigator.userAgent.includes(" WAR-DESK-Android/");
     let currentView = "news";
 
     const saveScroll = (viewName) => {
-      try{ sessionStorage.setItem("wardesk_scroll_" + viewName, String(window.scrollY || 0)); }catch(e){}
+      const position = String(window.scrollY || 0);
+      try{
+        sessionStorage.setItem("wardesk_scroll_" + viewName, position);
+        if (isAndroid) window.WDStorage?.set("android_scroll_" + viewName, position);
+      }catch(e){}
     };
 
     const restoreScroll = (viewName) => {
       try{
-        const y = parseInt(sessionStorage.getItem("wardesk_scroll_" + viewName) || "0", 10);
-        if(y > 0) setTimeout(() => window.scrollTo(0, y), 50);
+        const stored = sessionStorage.getItem("wardesk_scroll_" + viewName) ??
+          (isAndroid ? window.WDStorage?.get("android_scroll_" + viewName) : "0");
+        const y = parseInt(stored || "0", 10);
+        requestAnimationFrame(() => { if (currentView === viewName) window.scrollTo(0, Math.max(0, y || 0)); });
       }catch(e){}
     };
 
     const showView = (name) => {
-      if(currentView !== name) saveScroll(currentView);
+      if (currentView === name || !views[name]) return;
+      const previous = currentView;
+      saveScroll(previous);
       currentView = name;
+      if (isAndroid) window.WDStorage?.set("android_last_view", name);
       Object.keys(views).forEach(k => {
         if(views[k]) views[k].hidden = (k !== name);
       });
-      Array.from(document.querySelectorAll(".bottom-tabs .tab")).forEach(t => {
-        t.classList.toggle("active", t.dataset.view === name);
+      tabs.forEach(tab => {
+        const active = tab.dataset.view === name;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
       });
       restoreScroll(name);
+      window.WarDesk?.events?.emit("view:changed", { view: name, previous });
     };
 
-    Array.from(document.querySelectorAll(".bottom-tabs .tab")).forEach(tab => {
+    tabs.forEach((tab, index) => {
       tab.addEventListener("click", () => {
         const view = tab.dataset.view;
         if (currentView !== view) haptic(10);
         showView(view);
       });
+      tab.addEventListener("keydown", event => {
+        let nextIndex;
+        switch (event.key) {
+          case "ArrowLeft": nextIndex = (index - 1 + tabs.length) % tabs.length; break;
+          case "ArrowRight": nextIndex = (index + 1) % tabs.length; break;
+          case "Home": nextIndex = 0; break;
+          case "End": nextIndex = tabs.length - 1; break;
+          default: return;
+        }
+        event.preventDefault();
+        tabs[nextIndex].focus();
+        tabs[nextIndex].click();
+      });
+    });
+
+    window.addEventListener("pagehide", () => saveScroll(currentView));
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && isAndroid) saveScroll(currentView);
     });
 
     try{
       const params = new URLSearchParams(location.search);
-      const requestedTab = params.get("tab");
-      if(requestedTab && ["news","map","iptv","vod","ai"].includes(requestedTab)){
-        setTimeout(() => {
+      const requestedTab = params.get("tab") || (isAndroid && window.WDStorage?.get("android_last_view"));
+      if(requestedTab && Object.hasOwn(views, requestedTab)){
+        requestAnimationFrame(() => {
           const tabBtn = document.querySelector(`.bottom-tabs .tab[data-view="${requestedTab}"]`);
           if(tabBtn) tabBtn.click();
           try{
             const clean = location.pathname + (location.hash || "");
             history.replaceState(null, "", clean);
           }catch(e){}
-        }, 500);
+        });
       }
     }catch(e){}
 

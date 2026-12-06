@@ -61,6 +61,7 @@ window.CONFIG = {
   failThreshold: 5,
   retryAfterMs: 3600000,
   maxCacheItems: 3000,
+  newsBackendUrl: "https://newsfeed2.hassanbadri814.workers.dev/news",
 
   themeAutoSwitch: true,
   themeLightStart: 6,
@@ -73,10 +74,10 @@ window.CONFIG = {
   iptvMaxRecent: 10,
   iptvChannelsDisplayMax: 500,
   iptvHlsCdns: [
-    "https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js",
-    "https://unpkg.com/hls.js@1/dist/hls.min.js",
-    "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.15/hls.min.js"
+    "https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js",
+    "https://unpkg.com/hls.js@1.7.4/dist/hls.min.js"
   ],
+  iptvHlsIntegrity: "sha384-p9vgU/7IYJWd3I4STrtqxqR/2cAQlhIX7D/HrTnIMEjjcUox165b7se7sxmm3zDg",
 
   /* v14.34: alleen eigen Cloudflare Workers — publieke proxies verwijderd */
   proxies: [

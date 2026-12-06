@@ -1,0 +1,835 @@
+[
+  {
+    "id": "0e77d889d482e5258fe9df09",
+    "name": "NOS",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://feeds.nos.nl/nosnieuwsalgemeen"
+  },
+  {
+    "id": "9bf5c001b15832b6da7ba508",
+    "name": "De Telegraaf",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://www.telegraaf.nl/rss"
+  },
+  {
+    "id": "8e744804d56bce4703b84c99",
+    "name": "AD.nl",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://www.ad.nl/rss.xml"
+  },
+  {
+    "id": "30a239c3c5421f02b1ba4e90",
+    "name": "De Volkskrant",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://news.google.com/rss/search?q=site:volkskrant.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "15dc8ce4f0c044fdba53cc74",
+    "name": "Het Parool",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://news.google.com/rss/search?q=site:parool.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "682b6d4744cd16f216d30bd1",
+    "name": "Trouw",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://news.google.com/rss/search?q=site:trouw.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "7aecec9f15b63f6567005d00",
+    "name": "RTL Nieuws",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://news.google.com/rss/search?q=site:rtlnieuws.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "17ef064c60a024ab8413db52",
+    "name": "Nu.nl",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://www.nu.nl/rss/Algemeen"
+  },
+  {
+    "id": "658b32108e5a32f9a0558ae1",
+    "name": "Omroep Brabant",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://www.omroepbrabant.nl/rss"
+  },
+  {
+    "id": "b7b01d076b69293bb85c0212",
+    "name": "Omroep Flevoland",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://news.google.com/rss/search?q=site:omroepflevoland.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "911cb8170b3aa20b28adf95e",
+    "name": "NH Nieuws",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://news.google.com/rss/search?q=site:nhnieuws.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "ce0164001b16a87685549fb6",
+    "name": "RTV Utrecht",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://news.google.com/rss/search?q=site:rtvutrecht.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "7304b9672952ebd65bbc5602",
+    "name": "Omroep Gelderland",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://www.omroepgelderland.nl/rss"
+  },
+  {
+    "id": "efc07daa26d2c7f7c6c96eea",
+    "name": "L1",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://news.google.com/rss/search?q=site:l1.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "b124e03a94106c8d0355dead",
+    "name": "RTV Oost",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://www.rtvoost.nl/rss"
+  },
+  {
+    "id": "c7ae4d5dfe93461cc23eb453",
+    "name": "Omroep West",
+    "language": "nl",
+    "category": "nl",
+    "url": "https://www.omroepwest.nl/rss"
+  },
+  {
+    "id": "d9899e89912f8c4a6ad318b2",
+    "name": "NOS Sport",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://feeds.nos.nl/nossport"
+  },
+  {
+    "id": "47d79482a17b395b81f4dd74",
+    "name": "NOS Voetbal",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://feeds.nos.nl/nossportvoetbal"
+  },
+  {
+    "id": "58c4035d118e4291078e5065",
+    "name": "ESPN NL",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://www.espn.nl/rss"
+  },
+  {
+    "id": "07514dcee8b2132f8cf378f8",
+    "name": "Voetbalnieuws",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://news.google.com/rss/search?q=site:voetbalnieuws.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "8f728321f0ff35f9c225c069",
+    "name": "Voetbalzone",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://news.google.com/rss/search?q=site:voetbalzone.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "bfbf54e2ba55db4d19d670e4",
+    "name": "Voetbalprimeur",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://www.voetbalprimeur.nl/rss"
+  },
+  {
+    "id": "9990781a99b9a6356cf85087",
+    "name": "FCUpdate",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://www.fcupdate.nl/rss"
+  },
+  {
+    "id": "96f9178b32ccb601bef85985",
+    "name": "Soccernews",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://news.google.com/rss/search?q=site:soccernews.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "54418a869d136b0356184147",
+    "name": "NUsport",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://www.nu.nl/rss/Sport"
+  },
+  {
+    "id": "075ae8dbf22775eb5896970f",
+    "name": "RTL Sport",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://news.google.com/rss/search?q=site:rtlnieuws.nl+sport&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "d61bdecaa1e96675a37b4a1d",
+    "name": "Glory Kickboxing",
+    "language": "en",
+    "category": "sport",
+    "url": "https://glorykickboxing.com/rss"
+  },
+  {
+    "id": "fb64ea7af64f31f8bfaaef7e",
+    "name": "MMA DNA",
+    "language": "nl",
+    "category": "sport",
+    "url": "https://mmadna.nl/feed/"
+  },
+  {
+    "id": "d8d55536c6a8a90573737ebf",
+    "name": "HLN",
+    "language": "nl",
+    "category": "be",
+    "url": "https://news.google.com/rss/search?q=site:hln.be&hl=nl&gl=BE&ceid=BE:nl"
+  },
+  {
+    "id": "bcdac151dcf2b36cc4150193",
+    "name": "Nieuwsblad",
+    "language": "nl",
+    "category": "be",
+    "url": "https://news.google.com/rss/search?q=site:nieuwsblad.be&hl=nl&gl=BE&ceid=BE:nl"
+  },
+  {
+    "id": "0fd74186328c90e47c49778f",
+    "name": "De Standaard",
+    "language": "nl",
+    "category": "be",
+    "url": "https://news.google.com/rss/search?q=site:standaard.be&hl=nl&gl=BE&ceid=BE:nl"
+  },
+  {
+    "id": "44265210a09017987571cf7c",
+    "name": "VRT NWS",
+    "language": "nl",
+    "category": "be",
+    "url": "https://news.google.com/rss/search?q=site:vrt.be&hl=nl&gl=BE&ceid=BE:nl"
+  },
+  {
+    "id": "59c5817b4ebbd51ce6015aa6",
+    "name": "De Morgen",
+    "language": "nl",
+    "category": "be",
+    "url": "https://news.google.com/rss/search?q=site:demorgen.be&hl=nl&gl=BE&ceid=BE:nl"
+  },
+  {
+    "id": "a5486d493025469c9b730a4d",
+    "name": "De Tijd",
+    "language": "nl",
+    "category": "be",
+    "url": "https://news.google.com/rss/search?q=site:tijd.be&hl=nl&gl=BE&ceid=BE:nl"
+  },
+  {
+    "id": "dbd37865f242b95e1b405030",
+    "name": "Spiegel",
+    "language": "de",
+    "category": "de",
+    "url": "https://news.google.com/rss/search?q=site:spiegel.de&hl=de&gl=DE&ceid=DE:de"
+  },
+  {
+    "id": "ae7bc3bed1bf9225b3a33b5a",
+    "name": "Bild",
+    "language": "de",
+    "category": "de",
+    "url": "https://news.google.com/rss/search?q=site:bild.de&hl=de&gl=DE&ceid=DE:de"
+  },
+  {
+    "id": "ce4b057c69487d0e9cf20e16",
+    "name": "Zeit",
+    "language": "de",
+    "category": "de",
+    "url": "https://news.google.com/rss/search?q=site:zeit.de&hl=de&gl=DE&ceid=DE:de"
+  },
+  {
+    "id": "7e37503cfe4e1e6e9ef54998",
+    "name": "FAZ",
+    "language": "de",
+    "category": "de",
+    "url": "https://news.google.com/rss/search?q=site:faz.net&hl=de&gl=DE&ceid=DE:de"
+  },
+  {
+    "id": "0372f40d67c4ecfbc13d57ad",
+    "name": "Süddeutsche",
+    "language": "de",
+    "category": "de",
+    "url": "https://news.google.com/rss/search?q=site:sueddeutsche.de&hl=de&gl=DE&ceid=DE:de"
+  },
+  {
+    "id": "81054f629d7568c346982140",
+    "name": "Tagesschau",
+    "language": "de",
+    "category": "de",
+    "url": "https://news.google.com/rss/search?q=site:tagesschau.de&hl=de&gl=DE&ceid=DE:de"
+  },
+  {
+    "id": "6ca3bebfdb695f66f207c82e",
+    "name": "Die Welt",
+    "language": "de",
+    "category": "de",
+    "url": "https://news.google.com/rss/search?q=site:welt.de&hl=de&gl=DE&ceid=DE:de"
+  },
+  {
+    "id": "946a0501b23e349f304a05c6",
+    "name": "Le Monde",
+    "language": "fr",
+    "category": "fr",
+    "url": "https://www.lemonde.fr/rss/une.xml"
+  },
+  {
+    "id": "fcf1d127077574a8e6dc7893",
+    "name": "FranceInfo",
+    "language": "fr",
+    "category": "fr",
+    "url": "https://www.franceinfo.fr/titres.rss"
+  },
+  {
+    "id": "a16b0045a5b331188a5318de",
+    "name": "Libération",
+    "language": "fr",
+    "category": "fr",
+    "url": "https://www.liberation.fr/rss/"
+  },
+  {
+    "id": "201865483cc3c02d8295c53f",
+    "name": "Corriere della Sera",
+    "language": "it",
+    "category": "it",
+    "url": "https://www.corriere.it/rss/homepage.xml"
+  },
+  {
+    "id": "deac14c371cc1f4a71ef078f",
+    "name": "Repubblica",
+    "language": "it",
+    "category": "it",
+    "url": "https://www.repubblica.it/rss/homepage/rss2.0.xml"
+  },
+  {
+    "id": "6fced1624b9e61bff6133747",
+    "name": "ANSA",
+    "language": "it",
+    "category": "it",
+    "url": "https://www.ansa.it/sito/ansait_rss.xml"
+  },
+  {
+    "id": "773a81159bc17a9ae9deba07",
+    "name": "La Stampa",
+    "language": "it",
+    "category": "it",
+    "url": "https://www.lastampa.it/rss/homepage.xml"
+  },
+  {
+    "id": "1f1b75337ce3be173482e477",
+    "name": "BBC UK",
+    "language": "en",
+    "category": "uk",
+    "url": "https://feeds.bbci.co.uk/news/uk/rss.xml"
+  },
+  {
+    "id": "0e2b0af4e0c78f7e5337ab60",
+    "name": "Guardian UK",
+    "language": "en",
+    "category": "uk",
+    "url": "https://www.theguardian.com/uk-news/rss"
+  },
+  {
+    "id": "3385c48ffb98ec30a52b8a86",
+    "name": "Telegraph",
+    "language": "en",
+    "category": "uk",
+    "url": "https://www.telegraph.co.uk/rss.xml"
+  },
+  {
+    "id": "c5901ddd35fb4172d88e6038",
+    "name": "Sky News",
+    "language": "en",
+    "category": "uk",
+    "url": "https://feeds.skynews.com/feeds/rss/uk.xml"
+  },
+  {
+    "id": "7b4d209c30b995933ed3b9c4",
+    "name": "Independent",
+    "language": "en",
+    "category": "uk",
+    "url": "https://www.independent.co.uk/rss"
+  },
+  {
+    "id": "b15c8d4d427776dfecb40b0e",
+    "name": "FT",
+    "language": "en",
+    "category": "uk",
+    "url": "https://www.ft.com/rss/home/uk"
+  },
+  {
+    "id": "29c5276478da21e98699d3b0",
+    "name": "NYT US",
+    "language": "en",
+    "category": "us",
+    "url": "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"
+  },
+  {
+    "id": "8093bc6cf4fc4fad80088e74",
+    "name": "CNN",
+    "language": "en",
+    "category": "us",
+    "url": "http://rss.cnn.com/rss/cnn_us.rss"
+  },
+  {
+    "id": "5c114678462f1150a70eaf78",
+    "name": "Washington Post",
+    "language": "en",
+    "category": "us",
+    "url": "https://feeds.washingtonpost.com/rss/national"
+  },
+  {
+    "id": "ecd6e208eec5443ba94b50e6",
+    "name": "NPR",
+    "language": "en",
+    "category": "us",
+    "url": "https://feeds.npr.org/1003/rss.xml"
+  },
+  {
+    "id": "9dcf1a6e70f4a4182fa979b1",
+    "name": "Hespress",
+    "language": "ar",
+    "category": "maroc",
+    "url": "https://www.hespress.com/feed"
+  },
+  {
+    "id": "9de61f76299b9847cd3c465b",
+    "name": "Le360",
+    "language": "fr",
+    "category": "maroc",
+    "url": "https://fr.le360.ma/feed"
+  },
+  {
+    "id": "e0604088090db3dc7b545acd",
+    "name": "MAP",
+    "language": "fr",
+    "category": "maroc",
+    "url": "https://www.mapnews.ma/fr/rss.xml"
+  },
+  {
+    "id": "669eee7d78bcc9801b495583",
+    "name": "Yabiladi",
+    "language": "fr",
+    "category": "maroc",
+    "url": "https://www.yabiladi.com/rss/articles.xml"
+  },
+  {
+    "id": "c96276b28ef9f001cda6fe0f",
+    "name": "Lakome2",
+    "language": "ar",
+    "category": "maroc",
+    "url": "https://lakome2.com/feed"
+  },
+  {
+    "id": "efb5c2356dd7a33d328872e1",
+    "name": "TelQuel",
+    "language": "fr",
+    "category": "maroc",
+    "url": "https://telquel.ma/feed"
+  },
+  {
+    "id": "34d60bb04e8f254f332b3eb9",
+    "name": "Bladna.nl",
+    "language": "nl",
+    "category": "maroc",
+    "url": "https://freenewsapi.ai/v1/rss?host=bladna.nl&size=50"
+  },
+  {
+    "id": "3d836c9456c7412457b2f97a",
+    "name": "Marokko.nl",
+    "language": "nl",
+    "category": "maroc",
+    "url": "https://news.google.com/rss/search?q=site:marokko.nl&hl=nl&gl=NL&ceid=NL:nl"
+  },
+  {
+    "id": "431b3ad747a7a851ce3d5251",
+    "name": "Al-Ahram",
+    "language": "en",
+    "category": "eg",
+    "url": "http://weekly.ahram.org.eg/front.xml"
+  },
+  {
+    "id": "94ee6ea889afcfb20432ebbd",
+    "name": "Egypt Independent",
+    "language": "en",
+    "category": "eg",
+    "url": "https://www.egyptindependent.com/feed/"
+  },
+  {
+    "id": "59b50c785f9a52a79ed50307",
+    "name": "Arab News",
+    "language": "en",
+    "category": "sa",
+    "url": "https://www.arabnews.com/rss.xml"
+  },
+  {
+    "id": "7239c4cbf2769b612d5533c7",
+    "name": "Saudi Gazette",
+    "language": "en",
+    "category": "sa",
+    "url": "https://saudigazette.com.sa/rssFeed/1"
+  },
+  {
+    "id": "3abc30d09d7bf0d34be4c3c8",
+    "name": "The National",
+    "language": "en",
+    "category": "ae",
+    "url": "https://www.thenationalnews.com/rss"
+  },
+  {
+    "id": "32d6d7d28290bc73e8b51b04",
+    "name": "Gulf News",
+    "language": "en",
+    "category": "ae",
+    "url": "https://gulfnews.com/rss"
+  },
+  {
+    "id": "f1879d165f89ba948be896de",
+    "name": "Al Jazeera",
+    "language": "en",
+    "category": "qa",
+    "url": "https://www.aljazeera.com/xml/rss/all.xml"
+  },
+  {
+    "id": "1c322f39786f87e53945251a",
+    "name": "The Peninsula",
+    "language": "en",
+    "category": "qa",
+    "url": "https://thepeninsulaqatar.com/rss"
+  },
+  {
+    "id": "787b70ff0eebfbc490eacd7b",
+    "name": "Al Jazeera AR",
+    "language": "ar",
+    "category": "qa",
+    "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9"
+  },
+  {
+    "id": "7bbc7379f4b05fb4b7cc4d43",
+    "name": "Times of Israel",
+    "language": "en",
+    "category": "il",
+    "url": "https://www.timesofisrael.com/feed/"
+  },
+  {
+    "id": "9e52056372d23a9e3644e0a4",
+    "name": "Jerusalem Post",
+    "language": "en",
+    "category": "il",
+    "url": "https://www.jpost.com/rss/rssfeedsheadlines.aspx"
+  },
+  {
+    "id": "0ec68b2a974bdc1d89b06f11",
+    "name": "Ynet",
+    "language": "en",
+    "category": "il",
+    "url": "https://www.ynetnews.com/Integration/StoryRss2.xml"
+  },
+  {
+    "id": "7445630936248b91655a2892",
+    "name": "Al Monitor",
+    "language": "en",
+    "category": "mideast",
+    "url": "https://www.al-monitor.com/rss"
+  },
+  {
+    "id": "9a3eb3dbdfe06c4ad404a3dd",
+    "name": "Middle East Eye",
+    "language": "en",
+    "category": "mideast",
+    "url": "https://www.middleeasteye.net/rss"
+  },
+  {
+    "id": "abdd18aa74e7c8d6caf9592a",
+    "name": "RT Arabic",
+    "language": "ar",
+    "category": "mideast",
+    "url": "https://arabic.rt.com/rss/"
+  },
+  {
+    "id": "431c04f9372f35f81dd23668",
+    "name": "France24 AR",
+    "language": "ar",
+    "category": "mideast",
+    "url": "https://www.france24.com/ar/rss"
+  },
+  {
+    "id": "a924d008c97eba93999ddeb8",
+    "name": "CNN Arabic",
+    "language": "ar",
+    "category": "mideast",
+    "url": "https://arabic.cnn.com/api/v1/rss/rss.xml"
+  },
+  {
+    "id": "10b60ac3b2b6285c55d70a12",
+    "name": "Al Quds Al Arabi",
+    "language": "ar",
+    "category": "mideast",
+    "url": "https://www.alquds.co.uk/feed"
+  },
+  {
+    "id": "173354bec723acd759316c8a",
+    "name": "Anadolu AR",
+    "language": "ar",
+    "category": "mideast",
+    "url": "https://www.aa.com.tr/ar/rss/default?cat=guncel"
+  },
+  {
+    "id": "1d21abd7b7f6e9d454b6cf13",
+    "name": "Asharq Al-Awsat",
+    "language": "ar",
+    "category": "mideast",
+    "url": "https://aawsat.com/feed"
+  },
+  {
+    "id": "c519c51430d5bce99b574b82",
+    "name": "L'Orient-Le Jour",
+    "language": "fr",
+    "category": "mideast",
+    "url": "https://www.lorientlejour.com/rss"
+  },
+  {
+    "id": "ce8e27004360808263246c59",
+    "name": "Naharnet",
+    "language": "en",
+    "category": "mideast",
+    "url": "https://www.naharnet.com/rss"
+  },
+  {
+    "id": "b92dae67c8cf6fe44dcc54fc",
+    "name": "SANA",
+    "language": "en",
+    "category": "mideast",
+    "url": "https://sana.sy/en/?feed=rss2"
+  },
+  {
+    "id": "64d47ff9948fb19aae5976f8",
+    "name": "Enab Baladi",
+    "language": "en",
+    "category": "mideast",
+    "url": "https://english.enabbaladi.net/feed/"
+  },
+  {
+    "id": "85d320063cf5cc38027514a7",
+    "name": "Sudan Tribune",
+    "language": "en",
+    "category": "mideast",
+    "url": "https://sudantribune.com/feed/"
+  },
+  {
+    "id": "fd56da170337118b5a60d474",
+    "name": "Kyiv Independent",
+    "language": "en",
+    "category": "ukraine",
+    "url": "https://kyivindependent.com/feed/"
+  },
+  {
+    "id": "7104279207b142ecfc0f8ca7",
+    "name": "Ukrinform",
+    "language": "en",
+    "category": "ukraine",
+    "url": "https://www.ukrinform.net/rss"
+  },
+  {
+    "id": "4cbc8f06a17e5dbd10d45693",
+    "name": "RT News",
+    "language": "en",
+    "category": "war",
+    "url": "https://www.rt.com/rss/"
+  },
+  {
+    "id": "72fe742b601cc909045fb1bb",
+    "name": "TASS",
+    "language": "en",
+    "category": "war",
+    "url": "https://tass.com/rss/v2.xml"
+  },
+  {
+    "id": "3823062272e86acaf234c27f",
+    "name": "Japan Times",
+    "language": "en",
+    "category": "world",
+    "url": "https://www.japantimes.co.jp/feed/"
+  },
+  {
+    "id": "f9b7e822e504dd87f6941421",
+    "name": "BBC World",
+    "language": "en",
+    "category": "world",
+    "url": "https://feeds.bbci.co.uk/news/world/rss.xml"
+  },
+  {
+    "id": "f6e82294f059aa2e21b4f8f2",
+    "name": "BBC Arabic",
+    "language": "ar",
+    "category": "world",
+    "url": "https://feeds.bbci.co.uk/arabic/rss.xml"
+  },
+  {
+    "id": "511bfdd57f84dde7fac934cc",
+    "name": "TRT World",
+    "language": "en",
+    "category": "world",
+    "url": "https://www.trtworld.com/feed/rss.xml"
+  },
+  {
+    "id": "b67194187293e463808430f8",
+    "name": "The Guardian",
+    "language": "en",
+    "category": "world",
+    "url": "https://www.theguardian.com/world/rss"
+  },
+  {
+    "id": "b27fd14d20807584789d96ad",
+    "name": "NYT World",
+    "language": "en",
+    "category": "world",
+    "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"
+  },
+  {
+    "id": "4874a9c99d4ebb107af9b8a3",
+    "name": "France24 EN",
+    "language": "en",
+    "category": "world",
+    "url": "https://www.france24.com/en/rss"
+  },
+  {
+    "id": "46e097b92a488905d2df54d7",
+    "name": "Reuters",
+    "language": "en",
+    "category": "world",
+    "url": "https://news.google.com/rss/search?q=site:reuters.com&hl=en&gl=US&ceid=US:en"
+  },
+  {
+    "id": "59c8e5f50ed9626a28e02d53",
+    "name": "AP News",
+    "language": "en",
+    "category": "world",
+    "url": "https://news.google.com/rss/search?q=site:apnews.com&hl=en&gl=US&ceid=US:en"
+  },
+  {
+    "id": "b5e395d972849e9ef404ebed",
+    "name": "Radio Dabanga",
+    "language": "en",
+    "category": "sudan",
+    "url": "https://www.dabangasudan.org/en/rss"
+  },
+  {
+    "id": "d9c221ff497acdcee5f61258",
+    "name": "SABA Yemen",
+    "language": "en",
+    "category": "yemen",
+    "url": "https://www.saba.ye/en/rsscatfeed14.htm"
+  },
+  {
+    "id": "4a2b9234b503e70c8e4c81a8",
+    "name": "Mehr News Iran",
+    "language": "en",
+    "category": "iran",
+    "url": "https://en.mehrnews.com/rss"
+  },
+  {
+    "id": "92c7ba6ae514ec421b191cfc",
+    "name": "Middle East Monitor",
+    "language": "en",
+    "category": "gaza",
+    "url": "https://www.middleeastmonitor.com/feed/"
+  },
+  {
+    "id": "1db1877cc8e82b2e97467ccc",
+    "name": "Mondoweiss",
+    "language": "en",
+    "category": "gaza",
+    "url": "https://mondoweiss.net/feed/"
+  },
+  {
+    "id": "771d6f753c3c11aebab8d158",
+    "name": "Reuters TG",
+    "language": "en",
+    "category": "world",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=Reuters"
+  },
+  {
+    "id": "f0803fd27606984f8dd46625",
+    "name": "Al Jazeera AR TG",
+    "language": "ar",
+    "category": "qa",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=ajarabic"
+  },
+  {
+    "id": "2befd9efa9bb26f1386812d4",
+    "name": "Al Arabiya TG",
+    "language": "ar",
+    "category": "mideast",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=AlArabiya"
+  },
+  {
+    "id": "d00cf131201733088445ba7d",
+    "name": "Clash Report TG",
+    "language": "en",
+    "category": "world",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=clashreport"
+  },
+  {
+    "id": "f954b9dc8b9cd8c65749ad34",
+    "name": "Middle East Eye TG",
+    "language": "en",
+    "category": "mideast",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=MiddleEastEye"
+  },
+  {
+    "id": "727224cbb6fdc68f273f836a",
+    "name": "Liveuamap TG",
+    "language": "en",
+    "category": "war",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=Liveuamap"
+  },
+  {
+    "id": "2f61c6ddd8c4d75dbaf881b0",
+    "name": "GeoConfirmed TG",
+    "language": "en",
+    "category": "war",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=GeoConfirmed"
+  },
+  {
+    "id": "aa161756975c9bc3a4f11fb3",
+    "name": "OSINTdefender TG",
+    "language": "en",
+    "category": "war",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=OSINTdefender"
+  },
+  {
+    "id": "0e5c86de9a17ebe3f0a6a7c4",
+    "name": "Faytuks TG",
+    "language": "en",
+    "category": "war",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=Faytuks"
+  },
+  {
+    "id": "5884e73adda779a700967faf",
+    "name": "NOELreports TG",
+    "language": "en",
+    "category": "war",
+    "url": "https://newsfeed2.hassanbadri814.workers.dev/x?user=NOELreports"
+  }
+]

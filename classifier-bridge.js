@@ -52,7 +52,7 @@
     if (!id || !pending[id]) return;
 
     var p = pending[id];
-    delete pending[id;
+    delete pending[id];
 
     if (p.timer) { clearTimeout(p.timer); p.timer = null; }
 

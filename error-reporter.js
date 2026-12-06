@@ -46,7 +46,7 @@
   function getContext(){
     return {
       session: sessionId,
-      url: location.href,
+      url: location.origin + location.pathname,
       ua: navigator.userAgent,
       lang: navigator.language,
       online: navigator.onLine,
@@ -61,11 +61,22 @@
     };
   }
 
+  function safeText(value){
+    return String(value || "").replace(/https?:\/\/[^\s"<>]+/gi, candidate => {
+      try {
+        const url = new URL(candidate);
+        return url.origin === location.origin ? url.origin + url.pathname : url.origin;
+      } catch {
+        return "[URL]";
+      }
+    });
+  }
+
   function record(type, message, extra){
     var entry = {
       t: new Date().toISOString(),
       type: type,
-      msg: String(message || "").slice(0, 500),
+      msg: safeText(message).slice(0, 500),
       ctx: getContext(),
       extra: extra || null
     };
@@ -103,15 +114,15 @@
 
     window.addEventListener("error", function(e){
       var msg = (e.error && e.error.message) || e.message || "onbekende error";
-      var stack = (e.error && e.error.stack) ? String(e.error.stack).slice(0, 400) : "";
-      var src = e.filename ? (e.filename.split("/").pop() + ":" + e.lineno) : "";
+      var stack = (e.error && e.error.stack) ? safeText(e.error.stack).slice(0, 400) : "";
+      var src = e.filename ? (safeText(e.filename).split("/").pop() + ":" + e.lineno) : "";
       record("error", msg, { stack: stack, src: src });
     });
 
     window.addEventListener("unhandledrejection", function(e){
       var r = e.reason;
       var msg = (r && r.message) ? r.message : String(r || "onbekende promise-rejection");
-      var stack = (r && r.stack) ? String(r.stack).slice(0, 400) : "";
+      var stack = (r && r.stack) ? safeText(r.stack).slice(0, 400) : "";
       record("promise", msg, { stack: stack });
     });
 
@@ -121,6 +132,7 @@
       var wrapped = function(){
         var args = arguments;
         return origFetch.apply(window, args).catch(function(err){
+          if (err.name === "AbortError" || err.name === "TimeoutError") throw err;
           try {
             var url = "";
             if (args[0] && typeof args[0] === "string") url = args[0];
@@ -128,8 +140,8 @@
             /* Alleen melden voor eigen infrastructuur */
             if (url.indexOf("hassanbadri814.workers.dev") !== -1 ||
                 url.indexOf(location.origin) === 0){
-              record("fetch", "Fetch faalde: " + url + " — " + (err.message || "?"), {
-                url: url
+              record("fetch", "Fetch faalde: " + safeText(url), {
+                url: safeText(url)
               });
             }
           } catch(e){}

@@ -12,7 +12,7 @@
 (function(){
   "use strict";
 
-  window.__newsVersion = "v27.22";
+  window.__newsVersion = "v27.26";
   const MYMEMORY_EMAIL = "";
   const $ = (id) => document.getElementById(id);
 
@@ -142,23 +142,11 @@
         }catch(e){ res([]); }
       });
     }
-    function getAllKeys(store){
-      if(!db) return Promise.resolve([]);
-      return new Promise(res => {
-        try{
-          const tx = db.transaction(store, "readonly");
-          const r = tx.objectStore(store).getAllKeys();
-          r.onsuccess = () => res(r.result || []);
-          r.onerror = () => res([]);
-        }catch(e){ res([]); }
-      });
-    }
-
     async function pruneToQuota() {
       if (!db) return 0;
       const quota = await checkStorageQuota();
       if (quota.ok) return 0;
-      const all = await getAll("items");
+      const all = (await getAll("items")).filter(item => !state.favorites[item.link]);
       if (!all.length) return 0;
       all.sort((a, b) => tm(a.date) - tm(b.date));
       const toRemove = Math.floor(all.length * 0.3);
@@ -182,28 +170,30 @@
       if(!db) return;
       await pruneToQuota();
       const max = window.CONFIG?.maxCacheItems ?? 3000;
-      const topItems = items.slice(0, max);
+      const topItems = items.filter((item, index) => index < max || state.favorites[item.link]);
       const wantedLinks = new Set(topItems.map(it => it.link).filter(Boolean));
-      const existingKeys = await getAllKeys("items");
-      const existingSet = new Set(existingKeys);
       return new Promise(res => {
         try{
           const tx = db.transaction("items", "readwrite");
           const store = tx.objectStore("items");
-          for(const key of existingKeys){
-            if(!wantedLinks.has(key)) store.delete(key);
-          }
-          for(const it of topItems){
-            if(!existingSet.has(it.link)){
-              store.put({
+          const previous = store.getAll();
+          previous.onsuccess = () => {
+            const existing = new Map(previous.result.map(item => [item.link, item]));
+            for (const key of existing.keys()) {
+              if (!wantedLinks.has(key) && !state.favorites[key]) store.delete(key);
+            }
+            for (const it of topItems) {
+              const record = {
                 link: it.link, title: it.title, desc: it.desc, img: it.img,
                 date: it.date, source: it.source, cat: it.cat, lang: it.lang,
-                sources: it.sources, tags: it.tags || []
-              });
+                sources: it.sources, publisher: it.publisher, evidence: it.evidence, tags: it.tags || []
+              };
+              if (record.link && JSON.stringify(record) !== JSON.stringify(existing.get(record.link))) store.put(record);
             }
-          }
+          };
           tx.oncomplete = () => res();
           tx.onerror = () => res();
+          tx.onabort = () => res();
         }catch(e){ res(); }
       });
     }
@@ -235,7 +225,6 @@
       return new Promise(res => {
         try{
           const cutoffRead = Date.now() - 90 * 86400000;
-          const cutoffFav = Date.now() - 365 * 86400000;
           const tx = db.transaction("meta", "readwrite");
           const store = tx.objectStore("meta");
           const req = store.openCursor();
@@ -246,7 +235,6 @@
             const k = rec?.k || "";
             const v = rec?.v || 0;
             if(k.indexOf("read_") === 0 && v < cutoffRead){ cur.delete(); }
-            else if(k.indexOf("fav_") === 0 && v < cutoffFav){ cur.delete(); }
             cur.continue();
           };
           tx.oncomplete = () => res(true);
@@ -256,7 +244,7 @@
     }
 
     return {
-      open, put, del, get, getAll, getAllKeys, saveItems, retagAll, pruneOldReads, pruneToQuota,
+      open, put, del, get, getAll, saveItems, retagAll, pruneOldReads, pruneToQuota,
       loadItems: () => getAll("items").then(items => items.sort((a,b) => tm(b.date) - tm(a.date))),
       saveRead: (link) => put("meta", {k:"read_" + link, v: Date.now()}),
       loadReadMap: () => getAll("meta").then(all => {
@@ -354,30 +342,15 @@
     wdLog.info("[NEWS] Scores herberekend voor " + state.items.length + " items");
   }
 
-  const titleKey = (title) => (title || "").toLowerCase().replace(/[^\w\s]/g, "")
-    .split(/\s+/).filter(w => w.length > 3)
-    .slice(0, 8).sort().join(" ");
+  const dedupe = window.WDNewsProvenance.mergeArticles;
+  const loadCentralNews = window.WDNewsCentral?.createSource(CONFIG.newsBackendUrl, WDNewsNetwork.fetchFeedText);
 
-  const dedupe = (items) => {
-    const map = new Map();
-    items.forEach(it => {
-      const key = titleKey(it.title);
-      if(!key){ map.set("__" + Math.random(), it); return; }
-      if(!map.has(key)){
-        const copy = {...it};
-        copy.sources = [it.source];
-        copy.tags = it.tags ? [...it.tags] : [];
-        map.set(key, copy);
-      } else {
-        const e = map.get(key);
-        if(!e.sources.includes(it.source)) e.sources.push(it.source);
-        if(it.tags){
-          it.tags.forEach(t => { if(!e.tags.includes(t)) e.tags.push(t); });
-        }
-      }
-    });
-    return Array.from(map.values());
-  };
+  async function centralFeed() {
+    if (!loadCentralNews || navigator.onLine === false) {
+      return { articles: [], previousArticles: [], covered: new Set(), fallback: FEEDS };
+    }
+    return WDNewsCentral.planFeeds(await loadCentralNews(), FEEDS, WDNewsNetwork);
+  }
 
   const parseRssXml = (xmlText) => {
     try{
@@ -396,12 +369,12 @@
         const linkEl = node.getElementsByTagName("link")[0];
         const link = linkEl ? ((linkEl.textContent || "") || linkEl.getAttribute("href") || "").trim() : "";
         const desc = gtxt("description") || gtxt("content") || gtxt("summary") || gtxt("encoded");
-        const date = gtxt("pubDate") || gtxt("published") || gtxt("updated") || gtxt("date");
+        const date = gtxt("pubDate") || gtxt("published") || gtxt("date");
         const encEl = node.getElementsByTagName("enclosure")[0];
         const encLink = encEl ? (encEl.getAttribute("url") || encEl.getAttribute("href") || "") : "";
         const mediaEl = node.getElementsByTagName("media:content")[0] || node.getElementsByTagName("media:thumbnail")[0];
         const thumb = mediaEl ? (mediaEl.getAttribute("url") || "") : "";
-        out.push({ title, link, description: desc, pubDate: date, thumbnail: thumb, enclosure: encLink ? {link: encLink} : null });
+        out.push({ title, link, description: desc, pubDate: date, publisher: gtxt("source"), thumbnail: thumb, enclosure: encLink ? {link: encLink} : null });
       }
       return out;
     }catch(e){ return []; }
@@ -425,7 +398,8 @@
       title: String(it.title || it.name || it.headline || ""),
       link: String(link),
       description: String(raw),
-      pubDate: it.pubDate || it.published || it.updated || it.date || it.created || it.pubdate || "",
+      pubDate: it.pubDate || it.published || it.date_published || it.date || it.created || it.pubdate || "",
+      publisher: typeof it.publisher === "string" ? it.publisher : "",
       thumbnail: String(thumb)
     };
   };
@@ -433,16 +407,6 @@
   if(!window.__proxyHealth) window.__proxyHealth = {};
   const PROXY_COOLDOWN_MS = 30000;
   const PROXY_FAIL_THRESHOLD = 5;
-  const googleNewsSem = { active: 0, max: 2, queue: [] };
-
-  const googleNewsAcquire = () => new Promise(resolve => {
-    if(googleNewsSem.active < googleNewsSem.max){ googleNewsSem.active++; resolve(); }
-    else { googleNewsSem.queue.push(resolve); }
-  });
-  const googleNewsRelease = () => {
-    if(googleNewsSem.queue.length > 0){ const next = googleNewsSem.queue.shift(); next(); }
-    else { googleNewsSem.active--; }
-  };
   const markProxyFail = (p) => {
     if(!window.__proxyHealth[p]) window.__proxyHealth[p] = { fails: 0, disabledUntil: 0 };
     window.__proxyHealth[p].fails++;
@@ -471,35 +435,31 @@
   };
 
   async function fetchFeedWithFallback(feedUrl){
-    const isGoogleNews = /news\.google\.com/.test(feedUrl);
-    if(isGoogleNews) await googleNewsAcquire();
-    try {
-      const proxies = isGoogleNews ? (CONFIG.googleNewsProxies?.length ? CONFIG.googleNewsProxies : CONFIG.proxies) : CONFIG.proxies;
-      let lastErr = null;
-      for(let i = 0; i < proxies.length; i++){
-        const p = proxies[i];
-        const health = window.__proxyHealth[p];
-        if(health?.disabledUntil && Date.now() < health.disabledUntil) continue;
-        try{
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), CONFIG.fetchTimeoutMs);
-          const r = await fetch(p + encodeURIComponent(feedUrl), {signal: ctrl.signal});
-          clearTimeout(timer);
-          if(!r.ok) throw new Error("HTTP " + r.status);
-          const txt = await r.text();
-          const parsed = parseResponse(txt);
-          if(!parsed.items.length) throw new Error("0 items");
-          markProxyOk(p);
-          return { items: parsed.items, shape: parsed.shape, proxyIdx: i, viaGoogleNews: isGoogleNews };
-        }catch(e){
-          lastErr = e;
+    const isGoogleNews = new URL(feedUrl).hostname === "news.google.com";
+    const proxies = isGoogleNews ? (CONFIG.googleNewsProxies?.length ? CONFIG.googleNewsProxies : CONFIG.proxies) : CONFIG.proxies;
+    let lastErr = null;
+    let sourceFailed = false;
+    for(let i = 0; i < proxies.length; i++){
+      const p = proxies[i];
+      const health = window.__proxyHealth[p];
+      if(health?.disabledUntil && Date.now() < health.disabledUntil) continue;
+      try{
+        const txt = await WDNewsNetwork.fetchFeedText(p + encodeURIComponent(feedUrl), CONFIG.fetchTimeoutMs);
+        markProxyOk(p);
+        const parsed = parseResponse(txt);
+        if(!parsed.items.length) throw new Error("0 items");
+        return { items: parsed.items, shape: parsed.shape, proxyIdx: i, viaGoogleNews: isGoogleNews };
+      }catch(e){
+        lastErr = e;
+        if(e.httpStatus === 429 || (e.name === "TypeError" && navigator.onLine !== false)){
           markProxyFail(p);
         }
+        if(e.message === "0 items" || e.message === "Nieuwsfeed is te groot" || [404, 410].includes(e.httpStatus)){
+          sourceFailed = true;
+        }
       }
-      throw lastErr || new Error("alle proxies faalden");
-    } finally {
-      if(isGoogleNews) googleNewsRelease();
     }
+    throw Object.assign(lastErr || new Error("alle proxies faalden"), { sourceFailed });
   }
 
   const TRANSLATION_SEM = { active: 0, max: 5, queue: [] };
@@ -812,7 +772,26 @@
     });
   };
 
-  async function loadAllFeeds(){
+  const loadAllFeeds = WDNewsNetwork.singleFlight(refreshFeeds);
+
+  async function refreshFeeds({ retryAll = false } = {}){
+    if(navigator.onLine === false){
+      emitProgress(100, true);
+      renderNews();
+      return { status: "offline" };
+    }
+
+    if(retryAll){
+      state.disabled = {};
+      state.health = {};
+    }
+
+    const now = Date.now();
+    for(const source of Object.keys(state.disabled)){
+      const health = state.health[source];
+      if(!health?.last || now - health.last >= CONFIG.retryAfterMs) delete state.disabled[source];
+    }
+
     const session = ++state.loadSession;
     try{
       if(window.WarDesk && WarDesk.events){
@@ -826,9 +805,11 @@
       "Times of Israel", "Jerusalem Post"
     ];
 
+    emitProgress(3);
+    const central = await centralFeed();
+    if (session !== state.loadSession) return;
     const itemsAtStart = [...state.items];
-    const minKeep = itemsAtStart.length;
-    const active = FEEDS.filter(f => !state.disabled[f.n]);
+    const active = central.fallback.filter(f => !state.disabled[f.n]);
 
     const priorityList = [];
     const normalList = [];
@@ -841,17 +822,21 @@
     });
     const orderedFeeds = priorityList.concat(normalList);
 
-    state.totalSources = active.length;
+    state.totalSources = central.covered.size + active.length;
     state.failedSources = [];
-    state.loadedSources = 0;
+    state.loadedSources = central.covered.size;
+    const tagCentral = article => ({
+      ...article, tags: extractTags(article.title, article.desc, article.cat)
+    });
+    const currentArticles = central.articles.map(tagCentral);
+    const previousArticles = central.previousArticles.map(tagCentral);
     const collected = [];
-    const collectedLinks = {};
+    const combinedItems = () => dedupe([...currentArticles, ...collected, ...itemsAtStart, ...previousArticles]);
+    const collectedLinks = new Map();
     let tried = 0;
 
-    emitProgress(3);
-
     window.__wdDiagCount = 0;
-    let lastProgressiveCount = 0;
+    let lastProgressiveCount = -1;
 
     const progressiveTimer = setInterval(() => {
       if(session !== state.loadSession || state._loadFeedsDone){
@@ -860,9 +845,7 @@
       }
       if(collected.length <= lastProgressiveCount) return;
       lastProgressiveCount = collected.length;
-      let merged = dedupe([...collected, ...itemsAtStart]);
-      if(merged.length < minKeep) merged = [...itemsAtStart];
-      state.items = merged;
+      state.items = combinedItems();
       const itemsEl = $("statItems");
       if(itemsEl) itemsEl.textContent = state.items.length;
       if (window.scrollY < 300) renderNews();
@@ -872,7 +855,6 @@
 
     async function processOne(f){
       if(session !== state.loadSession) return;
-      tried++;
       try{
         const result = await fetchFeedWithFallback(f.url);
         const { items, shape, proxyIdx } = result;
@@ -881,21 +863,33 @@
           const it = normalizeItem(rawIt);
           const titleClean = strip(it.title || "");
           const descClean = strip(it.description || "").slice(0, 300);
-          const key = String(it.link || titleClean).toLowerCase().trim();
-          if(key && !collectedLinks[key]){
-            collectedLinks[key] = 1;
+          const link = WDNewsNetwork.articleUrl(it.link, f.url);
+          if(!titleClean || !link) return;
+          const key = window.WDNewsProvenance.articleKey(link);
+          const publisher = it.publisher.trim().slice(0, 100);
+          const evidence = [{ publisher: publisher || f.n, feed: f.n, link, date: it.pubDate }];
+          const existing = collectedLinks.get(key);
+          if(existing){
+            if(!existing.sources.includes(f.n)) existing.sources.push(f.n);
+            existing.evidence = window.WDNewsProvenance.mergeReferences(existing.evidence, evidence);
+          } else {
             const detectedTags = extractTags(titleClean, descClean, f.cat);
-            collected.push({
+            const article = {
               title: titleClean,
-              link: it.link || "#",
+              link,
               desc: descClean,
               img: it.thumbnail || "",
               date: it.pubDate || "",
               source: f.n,
+              sources: [f.n],
+              publisher,
+              evidence: window.WDNewsProvenance.mergeReferences(evidence),
               cat: f.cat,
               tags: detectedTags,
               lang: f.lang
-            });
+            };
+            collectedLinks.set(key, article);
+            collected.push(article);
             added++;
           }
         });
@@ -909,46 +903,41 @@
         const srcEl = $("statSources");
         if(srcEl && session === state.loadSession) srcEl.textContent = `${state.loadedSources}/${state.totalSources}`;
       }catch(e){
+        if(navigator.onLine === false) return;
         state.failedSources.push(f.n);
-        if(!state.health[f.n]) state.health[f.n] = {fails:0, last:0};
-        state.health[f.n].fails++;
-        state.health[f.n].last = Date.now();
-        if(state.health[f.n].fails >= CONFIG.failThreshold) state.disabled[f.n] = true;
+        if(e.sourceFailed){
+          if(!state.health[f.n]) state.health[f.n] = {fails:0, last:0};
+          state.health[f.n].fails++;
+          state.health[f.n].last = Date.now();
+          if(state.health[f.n].fails >= CONFIG.failThreshold) state.disabled[f.n] = true;
+        }
       }
 
       if(session === state.loadSession){
+        tried++;
         const pct = 3 + Math.round((tried / Math.max(1, active.length)) * 92);
         emitProgress(pct);
       }
     }
 
     try {
-      const queue = [...orderedFeeds];
-      const workers = [];
-      for(let i = 0; i < CONFIG.parallelWorkers; i++){
-        workers.push((async () => {
-          while(queue.length && session === state.loadSession){
-            const f = queue.shift();
-            if(f) await processOne(f);
-          }
-        })());
-      }
-      await Promise.all(workers);
+      await WDNewsNetwork.runFeedQueue(orderedFeeds, processOne, {
+        limit: CONFIG.parallelWorkers,
+        shouldContinue: () => session === state.loadSession && navigator.onLine !== false
+      });
     } finally {
       state._loadFeedsDone = true;
       clearInterval(progressiveTimer);
     }
 
     if(session !== state.loadSession) return;
-    state.items = dedupe([...collected, ...itemsAtStart]);
-    if(state.items.length < minKeep) state.items = [...itemsAtStart];
+    state.items = combinedItems();
     const srcEl = $("statSources");
     if(srcEl) srcEl.textContent = `${state.loadedSources}/${state.totalSources}`;
     const itemsEl = $("statItems");
     if(itemsEl) itemsEl.textContent = state.items.length;
 
-    NewsDB.saveItems(state.items);
-    NewsDB.saveHealth(state.health);
+    const saved = Promise.all([NewsDB.saveItems(state.items), NewsDB.saveHealth(state.health)]);
 
     emitProgress(100, true);
 
@@ -984,10 +973,13 @@
         });
         WarDesk.events.emit("news:reload:done", {
           session: session,
-          count: state.items.length
+          count: state.items.length,
+          loadedSources: state.loadedSources
         });
       }
     }catch(e){}
+    await saved;
+    return { status: state.loadedSources ? "updated" : navigator.onLine === false ? "offline" : "unavailable" };
   }
 
   const detectBreaking = () => {
@@ -1122,8 +1114,9 @@
         const titleDir = isTranslated ? "ltr" : (isArabic ? "rtl" : "ltr");
         const isRead = state.readMap[it.link];
         const isFav = isFavorite(it.link);
-        const sources = it.sources || [it.source];
-        const multi = sources.length > 1;
+        const evidence = it.evidence || [];
+        const publishers = new Set(evidence.map(ref => ref.publisher.toLocaleLowerCase("nl")));
+        const multi = evidence.length > 1;
 
         const article = document.createElement('article');
         article.className = `news-card ${it.cat === "war" ? "war " : ""} ${isRead ? "read" : ""}`;
@@ -1138,10 +1131,10 @@
         const descDir = (state.translateEnabled && isTranslated && displayDesc !== it.desc) ? "ltr" : (isArabic ? "rtl" : "ltr");
         html += `<div class="card-body">
           <div class="card-meta">
-            <span class="card-source">${esc(it.source)}</span>
+            <span class="card-source">${esc(it.publisher || it.source)}</span>
             <span class="card-sep">·</span>
             <span>${ago(it.date)}</span>
-            ${multi ? `<span class="card-multi">${sources.length} bronnen</span>` : ''}
+            ${multi ? `<span class="card-multi">${publishers.size} publicerende media</span>` : ''}
           </div>
           <h3 class="card-title" dir="${titleDir}">${esc(disp.title)}</h3>
           ${isTranslated ? `<p class="card-original" dir="${it.lang === "ar" ? "rtl" : "ltr"}">${esc(disp.original)}</p>` : ''}
@@ -1156,6 +1149,24 @@
         </div>`;
 
         article.innerHTML = html;
+        if (multi) {
+          const disclosure = document.createElement("details");
+          disclosure.className = "card-evidence";
+          const heading = document.createElement("summary");
+          heading.textContent = "Bekijk publicaties";
+          disclosure.append(heading);
+          for (const reference of evidence) {
+            const url = window.WDNewsProvenance.articleKey(reference.link);
+            if (!url) continue;
+            const source = document.createElement("a");
+            source.href = url;
+            source.target = "_blank";
+            source.rel = "noopener";
+            source.textContent = reference.publisher;
+            disclosure.append(source);
+          }
+          article.querySelector(".card-body").append(disclosure);
+        }
 
         const img = article.querySelector('img[data-src]');
         if(img) imageObserver.observe(img);
@@ -1185,7 +1196,7 @@
       const it = list[i];
       if(!it) return;
       art.addEventListener("click", e => {
-        if(e.target.closest(".card-action") || e.target.closest(".card-fav")) return;
+        if(e.target.closest(".card-action, .card-fav, .card-evidence")) return;
         if(!state.readMap[it.link]){
           state.readMap[it.link] = Date.now();
           NewsDB.saveRead(it.link);
@@ -1265,22 +1276,13 @@
       if(idle < CONFIG.pauseOnScrollMs && !atTop) return;
       if(state.isScrolling) return;
 
-      const now = Date.now();
-      Object.keys(state.disabled).forEach(function(src){
-        var h = state.health[src];
-        if(!h || !h.last || (now - h.last > CONFIG.retryAfterMs)){
-          delete state.disabled[src];
-        }
-      });
-
-      loadAllFeeds();
+      loadAllFeeds().catch(error => wdLog.warn("[NEWS] Verversen mislukt", error));
     }, CONFIG.autoRefreshMs);
   };
 
   async function initNews(){
     await NewsDB.open();
     NewsDB.pruneOldReads().catch(() => {});
-    NewsDB.pruneToQuota().catch(() => {});
 
     try{
       var storedTagsVersion = window.WDStorage ? WDStorage.get("tags_version") : null;
@@ -1309,6 +1311,7 @@
 
     state.readMap = await NewsDB.loadReadMap();
     state.favorites = await NewsDB.loadFavorites();
+    NewsDB.pruneToQuota().catch(() => {});
     updateFavoritesCount();
 
     const grid = $("feedGrid");
@@ -1316,7 +1319,7 @@
 
     const cached = await NewsDB.loadItems();
     if(cached.length){
-      state.items = ensureTags(cached);
+      state.items = ensureTags(cached.filter(item => WDNewsNetwork.articleUrl(item.link)));
 
       if (typeof requestIdleCallback === "function") {
         requestIdleCallback(function() { refreshAllScores(); }, { timeout: 2000 });
@@ -1328,8 +1331,10 @@
       if(itemsEl) itemsEl.textContent = state.items.length;
       renderNews();
     }
-    await loadAllFeeds();
     startAutoRefresh();
+    window.addEventListener("online", () => {
+      if(!document.hidden) loadAllFeeds().catch(error => wdLog.warn("[NEWS] Verversen mislukt", error));
+    });
     window.addEventListener("scroll", () => {
       state.lastActivity = Date.now();
       state.isScrolling = true;
@@ -1339,6 +1344,7 @@
     ["touchstart", "mousedown", "keydown", "click"].forEach(ev => {
       window.addEventListener(ev, () => { state.lastActivity = Date.now(); }, {passive:true});
     });
+    await loadAllFeeds();
   }
 
   window.__hardRefresh = async () => {
@@ -1346,14 +1352,8 @@
     if(!confirm('Verversen?\n\nAlle bronnen worden opnieuw geladen. Dit kan 30-60 seconden duren.')) return;
     try{
       if(window.showToast) window.showToast("Verversen gestart...");
-      await NewsDB.saveItems([]);
-      state.disabled = {};
-      state.health = {};
-      state.loadedSources = 0;
-      state.totalSources = 0;
-      state.failedSources = [];
-      await window.NewsAPI.reload();
-      if(window.showToast) window.showToast("Verversen klaar");
+      const result = await window.NewsAPI.reload({ retryAll: true });
+      if(window.showToast) window.showToast(result?.status === "updated" ? "Verversen klaar" : "Geen bronnen vernieuwd");
     }catch(e){
       wdLog.error("[WAR DESK] hard refresh fout:", e);
       if(window.showToast) window.showToast("Verversen mislukt");
@@ -1368,6 +1368,12 @@
   window.NewsAPI = {
     init: initNews,
     reload: loadAllFeeds,
+    contextItems: async () => {
+      const central = await centralFeed();
+      return central.articles.length || central.previousArticles.length
+        ? dedupe([...central.articles, ...state.items, ...central.previousArticles])
+        : state.items;
+    },
     setCat: (cat) => { state.currentCat = cat; renderNews(); },
     setSort: (s) => {
       if (s === "importance") {

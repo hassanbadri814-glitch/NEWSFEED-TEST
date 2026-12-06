@@ -1,8 +1,4 @@
-/* ============================================================
-   WAR DESK — capture-tracker.js v2.0
-   - v2.0: Drempel versoepeld 3 → 1 bron. Trigger bij elke
-           capture-claim. Voorkomt eindeloos wachten.
-   ============================================================ */
+/* WAR DESK — lokaal overzicht van gemelde controleclaims */
 
 (function(){
   "use strict";
@@ -11,100 +7,31 @@
     try{ wdLog.info.apply(null, ["[CAPTURE]"].concat(Array.prototype.slice.call(arguments))); }catch(e){}
   };
 
-  var CAPTURE_THRESHOLD = 1;   /* v2.0: versoepeld — 1 bron genoeg */
   var HISTORY_KEY = "wardesk_capture_history";
 
-  var _pending = {};
-
   function getBus(){
-    return (window.WarDesk && window.WarDesk.events) ? window.WarDesk.events : null;
+    return window.WarDesk?.events;
   }
 
   function recordCapture(ev){
-    if (!ev) return;
-    var city = ev.city;
-    var actor = ev.actor;
-    var conflict = ev.conflict;
-    var source = ev.source || "?";
-
-    if (!city || !actor || !conflict) return;
-
-    var key = conflict + "|" + city + "|" + actor;
-    if (!_pending[key]){
-      _pending[key] = {
-        conflict: conflict,
-        city: city,
-        actor: actor,
-        sources: {},
-        count: 0,
-        firstSeen: Date.now()
+    if (!ev || !ev.city || !ev.actor || !ev.conflict) return;
+    try {
+      var decoded = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      var history = Array.isArray(decoded) ? decoded : [];
+      var entry = {
+        timestamp: Date.now(),
+        iso3: ev.conflict,
+        admin1: ev.city,
+        to: ev.actor,
+        sources: ev.source ? [ev.source] : [],
+        status: "reported"
       };
-    }
-    var p = _pending[key];
-    p.sources[source] = 1;
-    p.count = Object.keys(p.sources).length;
-
-    if (p.count >= CAPTURE_THRESHOLD){
-      applyCapture(p);
-      delete _pending[key];
-    }
-  }
-
-  function applyCapture(p){
-    var iso3 = p.conflict;
-    var admin1 = p.city;
-    var controller = p.actor;
-
-    /* Alleen updaten als de controller daadwerkelijk bestaat in CONFLICTS[iso3].parties */
-    var conflict = window.ConflictAreas && ConflictAreas._conflicts ? ConflictAreas._conflicts[iso3] : null;
-    if (conflict && conflict.parties && !conflict.parties[controller]){
-      LOG("Capture genegeerd — partij bestaat niet: " + iso3 + " · " + controller);
-      return;
-    }
-
-    var existing = window.WDBaseline ? window.WDBaseline.get(iso3, admin1, null) : null;
-
-    if (existing && existing.controller === controller){
-      LOG("Capture bevestigd (baseline al correct): " + iso3 + "|" + admin1 + " = " + controller);
-      return;
-    }
-
-    if (window.WDBaseline){
-      window.WDBaseline.set(iso3, admin1, controller, null, "capture (" + p.count + " bron)");
-    }
-
-    var entry = {
-      timestamp: Date.now(),
-      iso3: iso3,
-      admin1: admin1,
-      from: existing ? existing.controller : "onbekend",
-      to: controller,
-      sources: Object.keys(p.sources),
-      sourceCount: p.count
-    };
-
-    try {
-      var hist = localStorage.getItem(HISTORY_KEY);
-      var arr = hist ? JSON.parse(hist) : [];
-      arr.push(entry);
-      if (arr.length > 200) arr = arr.slice(-200);
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(arr));
-    } catch(e){}
-
-    LOG("BASELINE UPDATE: " + iso3 + "|" + admin1 + " → " + controller +
-        " (was " + (existing ? existing.controller : "?") + ")");
-
-    /* Ververs de kaartlaag voor dit land */
-    try {
-      if (window.ConflictAreas && ConflictAreas.refreshLayer){
-        ConflictAreas.refreshLayer(iso3);
-      }
-    } catch(e){}
-
-    try {
-      if (window.WarDesk && WarDesk.events){
-        WarDesk.events.emit("baseline:updated", entry);
-      }
+      var duplicate = history.some(function(row){
+        return row.status === entry.status && row.iso3 === entry.iso3 &&
+          row.admin1 === entry.admin1 && row.to === entry.to &&
+          row.sources?.[0] === entry.sources[0] && entry.timestamp - row.timestamp < 86400000;
+      });
+      if (!duplicate) localStorage.setItem(HISTORY_KEY, JSON.stringify(history.concat(entry).slice(-200)));
     } catch(e){}
   }
 
@@ -126,11 +53,11 @@
       });
     });
 
-    LOG("Capture-tracker actief — drempel " + CAPTURE_THRESHOLD + " bron");
+    LOG("Capture-tracker bewaart meldingen voor controle");
   }
 
   window.WDCaptureTracker = {
-    version: "v2.0",
+    version: "v2.1",
     init: init,
     record: recordCapture,
     getHistory: function(){
@@ -147,6 +74,6 @@
     init();
   }
 
-  LOG("capture-tracker.js v2.0 geladen (drempel 1 bron)");
+  
 
 })();

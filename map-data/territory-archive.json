@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "snapshots": [
+    {
+      "date": "1990-09-06",
+      "timestamp": 652665599000,
+      "reviewedOn": "2026-12-06",
+      "periodClosed": true,
+      "byGid": {
+        "KWT|@country": {
+          "dominantActor": "Iraaks bezettingsbestuur",
+          "confidence": 1,
+          "evidence": [
+            {
+              "publisher": "VN-Veiligheidsraad · Resolutie 662",
+              "origin": "VN-Veiligheidsraad",
+              "date": "1990-08-09",
+              "link": "https://digitallibrary.un.org/record/94573"
+            },
+            {
+              "publisher": "Brits parlement · The Gulf",
+              "origin": "Brits parlement",
+              "date": "1990-09-06",
+              "link": "https://api.parliament.uk/historic-hansard/commons/1990/sep/06/the-gulf"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "date": "1991-04-03",
+      "timestamp": 670723199000,
+      "reviewedOn": "2026-12-06",
+      "periodClosed": true,
+      "byGid": {
+        "KWT|@country": {
+          "dominantActor": "Koeweitse regering",
+          "confidence": 1,
+          "evidence": [
+            {
+              "publisher": "VN-Veiligheidsraad · Resolutie 687",
+              "origin": "VN-Veiligheidsraad",
+              "date": "1991-04-03",
+              "link": "https://digitallibrary.un.org/record/110709"
+            },
+            {
+              "publisher": "Brits parlement · Kuwait",
+              "origin": "Brits parlement",
+              "date": "1991-03-19",
+              "link": "https://api.parliament.uk/historic-hansard/written-answers/1991/mar/19/kuwait"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

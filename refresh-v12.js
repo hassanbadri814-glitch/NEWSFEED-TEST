@@ -127,7 +127,8 @@
       WarDesk.events.on("news:progress:done", function(){
         handleDone();
       });
-      WarDesk.events.on("news:reload:done", function(){
+      WarDesk.events.on("news:reload:done", function(result){
+        if (!result?.loadedSources) return;
         lastUpdate = Date.now();
         tickUpdate();
       });
@@ -144,7 +145,13 @@
       setProgress(0);
       var beforeCount = (window.State && State.items.length) || 0;
 
-      Promise.resolve(NewsAPI.reload()).then(function(){
+      Promise.resolve(NewsAPI.reload()).then(function(result){
+        if(result?.status !== "updated"){
+          if(window.showToast) window.showToast(result?.status === "offline"
+            ? "Offline. Opgeslagen nieuws blijft beschikbaar."
+            : "Geen nieuwsbronnen vernieuwd.");
+          return;
+        }
         var afterCount = (window.State && State.items.length) || 0;
         var newCount = Math.max(0, afterCount - beforeCount);
         if(window.showToast) window.showToast(newCount > 0 ? (newCount + " nieuwe artikelen") : "Geen nieuwe artikelen");

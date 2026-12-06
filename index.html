@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://unpkg.com data:; img-src 'self' data: blob: https://image.tmdb.org https://*.strem.io https://a.basemaps.cartocdn.com https://b.basemaps.cartocdn.com https://c.basemaps.cartocdn.com https://d.basemaps.cartocdn.com https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; connect-src 'self' https://newsfeed2.hassanbadri814.workers.dev https://nieuwsproxy.hassanbadri814.workers.dev https://api.mymemory.translated.net https://translate.googleapis.com https://v3-cinemeta.strem.io https://t.me https://cdn.jsdelivr.net https://raw.githubusercontent.com https://geodata.ucdavis.edu https://unpkg.com https://a.basemaps.cartocdn.com https://b.basemaps.cartocdn.com https://c.basemaps.cartocdn.com https://d.basemaps.cartocdn.com https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; media-src 'self' blob: https://*.strem.io; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://unpkg.com data:; img-src 'self' data: blob: https://image.tmdb.org https://*.strem.io https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; connect-src 'self' https://newsfeed2.hassanbadri814.workers.dev https://nieuwsproxy.hassanbadri814.workers.dev https://api.mymemory.translated.net https://translate.googleapis.com https://v3-cinemeta.strem.io https://t.me https://cdn.jsdelivr.net https://raw.githubusercontent.com https://geodata.ucdavis.edu https://unpkg.com https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; media-src 'self' blob: https://*.strem.io; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:;">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#070c16" id="themeColorMeta">
 <meta name="description" content="WAR DESK — Live monitor voor wereldwijde conflicten, nieuws, IPTV en VOD.">
@@ -14,7 +14,7 @@
 <meta name="application-name" content="WAR DESK">
 <title>WAR DESK v14.36</title>
 
-<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="mask-icon" href="icon.svg" color="#e0a857">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
@@ -23,6 +23,15 @@
 
 <script>
 window.APP_VERSION = "v14.36";
+const androidAppVersion = navigator.userAgent.match(/ WAR-DESK-Android\/([0-9.]+)/)?.[1];
+if (androidAppVersion) {
+  document.addEventListener("DOMContentLoaded", function () {
+    for (const id of ["appVersion", "appVersionMenu"]) {
+      document.getElementById(id).textContent = "Android " + androidAppVersion;
+    }
+  }, { once: true });
+}
+
 
 (function(){
   try {
@@ -105,19 +114,19 @@ window.APP_VERSION = "v14.36";
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://unpkg.com">
 <link rel="preconnect" href="https://newsfeed2.hassanbadri814.workers.dev" crossorigin>
-<link rel="preconnect" href="https://a.basemaps.cartocdn.com" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
 
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" media="print" onload="this.media='all'">
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
+<link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=15.3">
+<link rel="stylesheet" href="styles.css?v=16.5">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -216,13 +225,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
   <div class="header-inner">
     <div class="brand">
       <div class="brand-mark">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="2.2" fill="#070c16"/>
-          <path d="M12 6.5 C 15.5 6.5, 18.5 9.5, 18.5 12" stroke="#070c16" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-          <path d="M12 3 C 17.5 3, 21.5 7, 21.5 12" stroke="#070c16" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".7"/>
-          <path d="M12 17.5 C 8.5 17.5, 5.5 14.5, 5.5 12" stroke="#070c16" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-          <path d="M12 21 C 6.5 21, 2.5 17, 2.5 12" stroke="#070c16" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".7"/>
-        </svg>
+        <img src="icons/icon-192.png" width="44" height="44" alt="">
       </div>
       <div class="brand-text">
         <span class="name">WAR DESK</span>
@@ -247,7 +250,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
 </header>
 
 <main class="main">
-  <section class="view" id="viewNews">
+  <section class="view" id="viewNews" role="tabpanel" aria-labelledby="tabNews">
     <div class="section-head">
       <h2 id="newsTitle">Laatste berichten</h2>
       <div class="section-head-actions"><span class="section-count" id="newsCount">—</span></div>
@@ -255,20 +258,71 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     <div class="feed-grid" id="feedGrid"></div>
   </section>
 
-  <section class="view" id="viewMap" hidden>
+  <section class="view" id="viewMap" role="tabpanel" aria-labelledby="tabMap" hidden>
     <div class="map-page">
-      <div class="map-wrap">
-        <div id="map"></div>
+      <header class="atlas-header">
+        <h2>Wereldatlas</h2>
+        <form class="atlas-search" id="atlasSearchForm" role="search" aria-label="Plaatsen zoeken">
+          <label for="atlasSearch" class="atlas-sr-only">Zoek een land of stad</label>
+          <span class="atlas-search-icon" aria-hidden="true">⌕</span>
+          <input id="atlasSearch" type="search" placeholder="Zoek een land of stad" aria-controls="atlasResults" autocomplete="off" disabled>
+          <ul id="atlasResults" class="atlas-results" aria-label="Gevonden plaatsen" hidden></ul>
+          <span id="atlasSearchStatus" class="atlas-sr-only" role="status"></span>
+        </form>
+        <div class="atlas-modes" role="group" aria-label="Kaartweergave">
+          <button type="button" id="territoryCurrent" aria-pressed="true">Kaartmeldingen</button>
+          <button type="button" id="territoryToggle" aria-controls="territoryPanel" aria-pressed="false">Terreinvergelijking</button>
+        </div>
+      </header>
+      <div class="map-wrap atlas-frame">
+        <div id="map" aria-label="Interactieve wereldkaart"></div>
+        <div id="territoryMapSummary" class="territory-map-summary" hidden></div>
+        <details class="atlas-layers">
+          <summary>Kaartlagen</summary>
+          <div class="atlas-layer-options" id="atlasLayers">
+            <label><input id="atlasStreets" type="checkbox"> Straatdetail</label>
+          </div>
+        </details>
+        <div id="mapAvailability" class="map-availability">
+          <span id="mapAvailabilityText" role="status">Kaart wordt geopend…</span>
+          <button type="button" id="mapRetry" hidden>Opnieuw proberen</button>
+        </div>
         <div class="map-controls">
-          <button class="map-ctrl" id="mapZoomIn" aria-label="Inzoomen">＋</button>
-          <button class="map-ctrl" id="mapZoomOut" aria-label="Uitzoomen">－</button>
-          <button class="map-ctrl" id="mapLocate" aria-label="Mijn locatie">◎</button>
-          <button class="map-ctrl" id="mapFull" aria-label="Volledig scherm">⛶</button>
+          <button type="button" class="map-ctrl" id="mapZoomIn" aria-label="Inzoomen" title="Inzoomen">＋</button>
+          <button type="button" class="map-ctrl" id="mapZoomOut" aria-label="Uitzoomen" title="Uitzoomen">－</button>
+          <button type="button" class="map-ctrl" id="mapReset" aria-label="Wereldoverzicht" title="Wereldoverzicht">▣</button>
+          <button type="button" class="map-ctrl" id="mapLocate" aria-label="Mijn locatie" title="Mijn locatie">◎</button>
+          <button type="button" class="map-ctrl" id="mapFull" aria-label="Volledig scherm" title="Volledig scherm">⛶</button>
         </div>
       </div>
+      <section id="territoryPanel" class="territory-card" aria-labelledby="territoryTitle" hidden>
+        <h2 id="territoryTitle">Terreinwinst en -verlies</h2>
+        <div class="territory-filters">
+          <label>Gegevens <select id="territoryDataset" disabled></select></label>
+          <label>Van <select id="territoryFrom" disabled></select></label>
+          <label>Tot <select id="territoryTo" disabled></select></label>
+          <label>Partij <select id="territoryActor" disabled></select></label>
+        </div>
+        <p class="territory-note">Bij elke wijziging staan de bronnen voor beide peildatums. De kaart gebruikt gegeneraliseerde grenzen.</p>
+        <p id="territoryArchiveStatus" class="territory-note"></p>
+        <p id="territoryStatus" class="territory-note" role="status"></p>
+        <ul id="territoryLegend" class="territory-legend" hidden>
+          <li data-change="gain">Winst</li>
+          <li data-change="loss">Verlies</li>
+          <li data-change="switch">Wissel</li>
+          <li data-change="disputed">Betwist of voorheen betwist</li>
+        </ul>
+        <ul id="territoryResults" class="territory-results"></ul>
+      </section>
+      <section class="atlas-news" aria-labelledby="mapSourceTitle">
+        <h2 id="mapSourceTitle">Arabischtalig nieuws</h2>
+        <ul id="mapSourceList" class="atlas-source-list">
+          <li class="atlas-source-empty">Berichten worden geladen…</li>
+        </ul>
+      </section>
       <div class="live-feed">
         <div class="live-head">
-          <div class="live-title"><span class="live-dot"></span>MILITAIRE EVENTS</div>
+          <h2 class="live-title">Kaartmeldingen</h2>
           <div class="live-count" id="liveCount">0</div>
         </div>
         <div class="live-filters" id="liveFilters">
@@ -279,7 +333,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
           </button>
           <button class="live-filter" data-cat="crime">
             <i class="ph ph-bold ph-handcuffs lf-icon"></i>
-            <span class="lf-label">Crime</span>
+            <span class="lf-label">Misdaad</span>
             <span class="lf-count">0</span>
           </button>
           <button class="live-filter" data-cat="politiek">
@@ -298,12 +352,12 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
             <span class="lf-count">0</span>
           </button>
         </div>
-        <div class="live-list" id="liveList"><div class="live-empty">Events worden geladen...</div></div>
+        <div class="live-list" id="liveList"><div class="live-empty">Meldingen worden geladen…</div></div>
       </div>
     </div>
   </section>
 
-  <section class="view" id="viewIptv" hidden>
+  <section class="view" id="viewIptv" role="tabpanel" aria-labelledby="tabIptv" hidden>
     <div class="section-head">
       <h2>IPTV</h2>
       <span class="section-count" id="iptvCount">0 kanalen</span>
@@ -327,10 +381,10 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
       </div>
       <div class="iptv-remember-row">
         <label class="iptv-remember-label">
-          <input type="checkbox" id="iptvRemember" checked>
+          <input type="checkbox" id="iptvRemember">
           <span>Onthoud gegevens op dit apparaat</span>
         </label>
-        <div class="iptv-remember-hint">Uit = wachtwoord wordt niet opgeslagen, je moet het elke keer opnieuw invoeren</div>
+        <div class="iptv-remember-hint">Met deze optie bewaart WAR DESK de gegevens nadat de kanalen geldig zijn opgehaald.</div>
       </div>
       <div class="iptv-status" id="iptvStatus"></div>
     </div>
@@ -345,12 +399,24 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     <div class="iptv-visible-count" id="iptvVisibleCount"></div>
   </section>
 
-  <section class="view" id="viewAi" hidden>
+  <section class="view" id="viewAi" role="tabpanel" aria-labelledby="tabAi" hidden>
     <div class="section-head">
       <h2>AI Assistent</h2>
     </div>
+    <dialog class="ai-access" id="aiAccessDialog" aria-labelledby="aiAccessTitle">
+      <form id="aiAccessForm">
+        <h2 id="aiAccessTitle">AI ontgrendelen</h2>
+        <label for="aiAccessCode">Toegangscode</label>
+        <input id="aiAccessCode" type="password" required maxlength="1024" autocomplete="off" autofocus>
+        <div class="ai-access-actions">
+          <button type="button" id="aiAccessCancel">Annuleren</button>
+          <button type="submit">Verder</button>
+        </div>
+      </form>
+    </dialog>
     <div class="ai-chat">
       <div class="ai-messages" id="aiMessages"></div>
+      <label class="ai-web-search" id="aiWebSearchControl" hidden><input type="checkbox" id="aiWebSearch"> Zoek op internet</label>
       <div class="ai-input-wrap">
         <textarea id="aiInput" placeholder="Stel een vraag..." rows="1"></textarea>
         <button class="ai-send-btn" id="aiSendBtn" aria-label="Versturen">➤</button>
@@ -359,7 +425,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     </div>
   </section>
 
-  <section class="view" id="viewVod" hidden>
+  <section class="view" id="viewVod" role="tabpanel" aria-labelledby="tabVod" hidden>
     <div class="section-head"><h2>VOD</h2><span class="section-count" id="vodCount">Films &amp; Series</span></div>
     <div class="vod-search-wrap">
       <svg class="vod-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -378,36 +444,36 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
   </section>
 </main>
 
-<nav class="bottom-tabs" role="tablist">
-  <button class="tab active" data-view="news" role="tab" aria-selected="true">
+<nav class="bottom-tabs" role="tablist" aria-label="Hoofdnavigatie">
+  <button class="tab active" id="tabNews" data-view="news" role="tab" aria-controls="viewNews" aria-selected="true">
     <span class="tab-icon">
       <i class="ph ph-newspaper icon-regular"></i>
       <i class="ph-fill ph-newspaper icon-fill"></i>
     </span>
     <span class="tab-label">Nieuws</span>
   </button>
-  <button class="tab" data-view="map" role="tab" aria-selected="false">
+  <button class="tab" id="tabMap" data-view="map" role="tab" aria-controls="viewMap" tabindex="-1" aria-selected="false">
     <span class="tab-icon">
       <i class="ph ph-map-trifold icon-regular"></i>
       <i class="ph-fill ph-map-trifold icon-fill"></i>
     </span>
     <span class="tab-label">Kaart</span>
   </button>
-  <button class="tab" data-view="iptv" role="tab" aria-selected="false">
+  <button class="tab" id="tabIptv" data-view="iptv" role="tab" aria-controls="viewIptv" tabindex="-1" aria-selected="false">
     <span class="tab-icon">
       <i class="ph ph-television icon-regular"></i>
       <i class="ph-fill ph-television icon-fill"></i>
     </span>
     <span class="tab-label">IPTV</span>
   </button>
-  <button class="tab" data-view="vod" role="tab" aria-selected="false">
+  <button class="tab" id="tabVod" data-view="vod" role="tab" aria-controls="viewVod" tabindex="-1" aria-selected="false">
     <span class="tab-icon">
       <i class="ph ph-film-slate icon-regular"></i>
       <i class="ph-fill ph-film-slate icon-fill"></i>
     </span>
     <span class="tab-label">VOD</span>
   </button>
-  <button class="tab" data-view="ai" role="tab" aria-selected="false">
+  <button class="tab" id="tabAi" data-view="ai" role="tab" aria-controls="viewAi" tabindex="-1" aria-selected="false">
     <span class="tab-icon">
       <i class="ph ph-chat-circle icon-regular"></i>
       <i class="ph-fill ph-chat-circle icon-fill"></i>
@@ -496,7 +562,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         <div class="toggle-switch" id="toggleTranslate"></div>
       </div>
     </div>
-    <div class="sheet-section">
+    <div class="sheet-section" id="pwaSettingsSection">
       <div class="sheet-title">App</div>
       <div class="toggle-row" id="togglePwaInstallRow">
         <svg class="toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
@@ -556,6 +622,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
       <span class="iptv-player-foot-status" id="iptvPlayerStatus">—</span>
       <div class="iptv-player-foot-actions">
         <select class="iptv-quality-select" id="iptvQualitySelect" disabled><option value="auto">Auto</option></select>
+        <button type="button" class="iptv-copy-btn" id="iptvOpenVlc" hidden>Open in VLC</button>
         <button class="iptv-copy-btn" id="iptvCopyUrl"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>URL</span></button>
       </div>
     </div>
@@ -790,7 +857,6 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
           add("info", "Thema: " + (document.body.classList.contains("light") ? "licht" : "donker"));
           add("info", "Accent: " + (document.documentElement.getAttribute("data-accent") || "goud"));
           add("info", "OLED: " + (window.__isOledActive() ? "aan" : "uit"));
-          add("info", "Timeline: " + (window.WDTimeline && WDTimeline.getActiveDate() ? WDTimeline.getActiveDate() : "live"));
         });
       }
       if(document.getElementById("wdDebugCache")){
@@ -862,15 +928,15 @@ document.addEventListener("DOMContentLoaded", function(){
 });
 </script>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
+<script src="vendor/leaflet/leaflet.js" defer></script>
+<script src="vendor/leaflet/leaflet.markercluster.js" defer></script>
 
 <!-- ============================================================
      CORE (error-reporter moet eerst — vangt vroege fouten)
      ============================================================ -->
-<script src="error-reporter.js?v=1.0" defer></script>
+<script src="error-reporter.js?v=1.1" defer></script>
 <script src="storage.js?v=14.30" defer></script>
-<script src="config.js?v=14.34" defer></script>
+<script src="config.js?v=14.36" defer></script>
 <script src="utils.js?v=14.30" defer></script>
 
 <!-- ============================================================
@@ -884,7 +950,7 @@ document.addEventListener("DOMContentLoaded", function(){
      AI CLASSIFICATIE + WORKER BRIDGE
      ============================================================ -->
 <script src="classifier.js?v=6.0" defer></script>
-<script src="classifier-bridge.js?v=1.0" defer></script>
+<script src="classifier-bridge.js?v=1.1" defer></script>
 <script src="city-actors.js?v=2.0" defer></script>
 <script src="event-detector.js?v=2.2" defer></script>
 <script src="event-dedup.js?v=1.1" defer></script>
@@ -902,7 +968,7 @@ document.addEventListener("DOMContentLoaded", function(){
      WORLDMAP DATA + BASELINE
      ============================================================ -->
 <script src="worldmap-data.js?v=3.6" defer></script>
-<script src="baseline.js?v=3.2" defer></script>
+<script src="baseline.js?v=3.4" defer></script>
 
 <!-- ============================================================
      MAP AI + CITY STATUS
@@ -913,50 +979,60 @@ document.addEventListener("DOMContentLoaded", function(){
 <!-- ============================================================
      WORLDMAP
      ============================================================ -->
-<script src="worldmap.js?v=5.1" defer></script>
+<script src="map-atlas.js?v=1.2" defer></script>
+<script src="worldmap.js?v=5.5" defer></script>
 <script src="province-mapper.js?v=1.1" defer></script>
 
 <!-- ============================================================
      CONSENSUS (province-mapper moet geladen zijn)
      ============================================================ -->
-<script src="province-consensus.js?v=2.1" defer></script>
-<script src="consensus-history.js?v=2.3" defer></script>
+<script src="news-network.js?v=1.1" defer></script>
+<script src="news-provenance.js?v=1.0" defer></script>
+<script src="news-central.js?v=1.0" defer></script>
+<script src="province-consensus.js?v=2.2" defer></script>
+<script src="consensus-history.js?v=2.5" defer></script>
 
 <!-- ============================================================
      CAPTURE TRACKER (moet na city-status)
      ============================================================ -->
-<script src="capture-tracker.js?v=2.0" defer></script>
+<script src="capture-tracker.js?v=2.1" defer></script>
 
 <!-- ============================================================
      OSINT + AREAS
      ============================================================ -->
 <script src="diagnostic.js?v=1.3" defer></script>
 <script src="osint-feeds.js?v=2.6.3" defer></script>
-<script src="conflict-areas-data.js?v=1.0" defer></script>
-<script src="conflict-areas-fetch.js?v=1.0" defer></script>
-<script src="conflict-areas.js?v=15.2" defer></script>
+<script src="conflict-areas-data.js?v=1.1" defer></script>
+<script src="conflict-areas-fetch.js?v=1.1" defer></script>
+<script src="conflict-areas.js?v=15.4" defer></script>
 
 <!-- ============================================================
      TIMELINE UI
      ============================================================ -->
-<script src="timeline.js?v=1.0" defer></script>
 
 <!-- ============================================================
      STATE + NEWS + PERSISTENCE
      ============================================================ -->
 <script src="store.js?v=14.5" defer></script>
-<script src="news-v27.js?v=27.22" defer></script>
-<script src="app-v12.js?v=14.5" defer></script>
-<script src="persist-v4.js?v=14.30" defer></script>
-<script src="refresh-v12.js?v=14.4" defer></script>
+<script src="news-v27.js?v=27.26" defer></script>
+<script src="app-v12.js?v=14.8" defer></script>
+<script src="persist-v4.js?v=14.31" defer></script>
+<script src="refresh-v12.js?v=14.5" defer></script>
 
 <!-- ============================================================
      UI MODULES
      ============================================================ -->
-<script src="iptv-v8.js?v=14.31" defer></script>
-<script src="map-v11.10.js?v=14.6.0" defer></script>
-<script src="vod-v24.js?v=14.30" defer></script>
-<script src="ai-chat.js?v=1.21" defer></script>
+<script src="media-support.js?v=1.1" defer></script>
+<script src="iptv-credentials.js?v=1.0" defer></script>
+<script src="iptv-v8.js?v=14.34" defer></script>
+<script src="map-v11.10.js?v=14.10" defer></script>
+<script src="map-sources.js?v=1.0" defer></script>
+<script src="territory-history.js?v=1.5" defer></script>
+<script src="vod-v24.js?v=14.32" defer></script>
+<script src="ai-stream.js?v=1.0" defer></script>
+<script src="ai-context.js?v=1.1" defer></script>
+<script src="ai-access.js?v=1.2" defer></script>
+<script src="ai-chat.js?v=1.29" defer></script>
 
 <script src="ai-ui.js?v=2.2" defer></script>
 <script src="enhancements.js?v=1.4" defer></script>
@@ -967,7 +1043,7 @@ document.addEventListener("DOMContentLoaded", function(){
 <!-- ============================================================
      CACHE MANAGER + BOOT CHECK
      ============================================================ -->
-<script src="cache-manager.js?v=1.0" defer></script>
+<script src="cache-manager.js?v=1.1" defer></script>
 <script src="boot-check.js?v=1.0" defer></script>
 
 <!-- ============================================================
@@ -1035,6 +1111,11 @@ document.addEventListener("DOMContentLoaded", function(){
   var LOG = function(){ try{ wdLog.info.apply(null, ["[PWA]"].concat(Array.prototype.slice.call(arguments))); }catch(e){} };
   LOG("module v2 geladen");
 
+  var nativeAndroid = navigator.userAgent.includes(" WAR-DESK-Android/");
+  if (nativeAndroid) {
+    document.getElementById("pwaSettingsSection")?.setAttribute("hidden", "");
+  }
+
   var PWA = {
     deferredPrompt: null,
     isStandalone: false,
@@ -1055,6 +1136,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
   function checkStandalone(){
     PWA.isStandalone =
+      nativeAndroid ||
       window.matchMedia("(display-mode: standalone)").matches ||
       window.matchMedia("(display-mode: minimal-ui)").matches ||
       window.matchMedia("(display-mode: fullscreen)").matches ||
@@ -1100,11 +1182,32 @@ document.addEventListener("DOMContentLoaded", function(){
     document.body.appendChild(updateEl);
     updateEl.querySelector(".apply").addEventListener("click", function(){
       LOG("Gebruiker accepteert update");
-      PWA.updateReady = false;
-      if (PWA.updateSWReg && PWA.updateSWReg.waiting){
-        try{ PWA.updateSWReg.waiting.postMessage({ type: "SKIP_WAITING" }); }catch(e){}
+      var worker = PWA.updateSWReg && PWA.updateSWReg.waiting;
+      if (!worker) {
+        location.reload();
+        return;
       }
-      setTimeout(function(){ location.reload(); }, 250);
+      var button = updateEl.querySelector(".apply");
+      var serviceWorker = navigator.serviceWorker;
+      var timeout;
+      function cleanup(){
+        clearTimeout(timeout);
+        serviceWorker.removeEventListener("controllerchange", reloadWhenControlled);
+        button.disabled = false;
+      }
+      function reloadWhenControlled(){
+        if (serviceWorker.controller !== worker) return;
+        cleanup();
+        location.reload();
+      }
+      button.disabled = true;
+      serviceWorker.addEventListener("controllerchange", reloadWhenControlled);
+      timeout = setTimeout(cleanup, 15000);
+      try{
+        worker.postMessage({ type: "SKIP_WAITING" });
+      }catch(e){
+        cleanup();
+      }
     });
     updateEl.querySelector(".dismiss").addEventListener("click", function(){
       LOG("Gebruiker stelt update uit");
@@ -1229,7 +1332,7 @@ document.addEventListener("DOMContentLoaded", function(){
     }
   });
 
-  if ("serviceWorker" in navigator){
+  if (!nativeAndroid && "serviceWorker" in navigator){
     navigator.serviceWorker.ready.then(function(reg){
       PWA.updateSWReg = reg;
       if (reg.waiting && navigator.serviceWorker.controller){

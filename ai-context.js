@@ -1,0 +1,106 @@
+(function () {
+  "use strict";
+
+  const day = 86400000;
+  const stop = new Set("wat wie waar wanneer welke waarom hoe weet vertel zegt nieuws artikel artikelen bericht berichten is was zijn werd over voor naar van met die dat een het dit deze hier daar ook nog nu vandaag gisteren laatste recente belangrijkste geef mij kun kan je jij als niet wel meer daarvan daarbij daarover".split(" "));
+  const overview = /\b(dagoverzicht|nieuwsoverzicht|nieuws van vandaag|belangrijkste nieuws|laatste nieuws)\b/i;
+  const followUp = /\b(daarover|daarvan|daarbij|die ontwikkeling|dat onderwerp|vertel meer)\b/i;
+
+  function words(text) {
+    return (String(text || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) || [])
+      .filter(word => word.length >= 3 && !stop.has(word));
+  }
+
+  function urlKey(value) {
+    try {
+      const url = new URL(value);
+      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return "";
+      url.hash = "";
+      return url.href;
+    } catch {
+      return "";
+    }
+  }
+
+  function selectArticles(items, question, { limit = 12, history = [], now = Date.now() } = {}) {
+    const terms = new Set(words(question));
+    if (followUp.test(question)) {
+      const previous = history.slice().reverse().find(entry => entry.role === "user");
+      for (const word of words(previous?.text)) terms.add(word);
+    }
+    const isOverview = overview.test(question);
+    const isToday = /\bvandaag\b/i.test(question);
+    const isYesterday = /\bgisteren\b/i.test(question);
+    const beginning = new Date(now);
+    beginning.setHours(0, 0, 0, 0);
+    const previousBeginning = new Date(beginning);
+    previousBeginning.setDate(previousBeginning.getDate() - 1);
+    if (!isOverview && !terms.size) return [];
+
+    const ranked = [];
+    for (const article of items) {
+      if (!article || typeof article.title !== "string" || !article.title.trim()) continue;
+      const link = urlKey(article.link);
+      if (!link) continue;
+      const published = Date.parse(article.date);
+      if (isToday && (!Number.isFinite(published) || published < beginning.getTime() || published > now)) continue;
+      if (isYesterday && !isToday && (!Number.isFinite(published) || published < previousBeginning.getTime() || published >= beginning.getTime())) continue;
+      if (isOverview && !isToday && !isYesterday && (!Number.isFinite(published) || published < now - day || published > now)) continue;
+
+      const title = new Set(words(article.title));
+      const description = new Set(words(article.desc));
+      let relevance = 0;
+      for (const term of terms) {
+        if (title.has(term)) relevance += 5;
+        else if (description.has(term)) relevance += 2;
+      }
+      if (!isOverview && relevance === 0) continue;
+      const recency = Number.isFinite(published) && published <= now ? Math.max(0, 2 - (now - published) / day) : 0;
+      ranked.push({ article, link, relevance: relevance + recency, titleKey: [...title].join(" ") });
+    }
+
+    const seenLinks = new Set();
+    const seenTitles = new Set();
+    const counts = new Map();
+    const selected = [];
+    ranked.sort((a, b) => b.relevance - a.relevance);
+    for (const { article, link, titleKey } of ranked) {
+      if (selected.length >= limit) break;
+      const source = String(article.source || "").slice(0, 100);
+      const publisher = String(article.publisher || source).slice(0, 100);
+      const publisherKey = publisher.trim().toLowerCase();
+      const count = counts.get(publisherKey) || 0;
+      if (count >= 2 || seenLinks.has(link) || (titleKey && seenTitles.has(titleKey))) continue;
+      counts.set(publisherKey, count + 1);
+      seenLinks.add(link);
+      seenTitles.add(titleKey);
+      selected.push({
+        title: article.title.slice(0, 240),
+        desc: String(article.desc || "").slice(0, 400),
+        source,
+        publisher,
+        cat: String(article.cat || "").slice(0, 60),
+        date: String(article.date || "").slice(0, 40),
+        link
+      });
+    }
+    return selected;
+  }
+
+  function matchCitations(reported, selected) {
+    const candidates = new Map(selected.map(article => [urlKey(article.link), article]));
+    const citations = [];
+    for (const reference of Array.isArray(reported) ? reported : []) {
+      const key = urlKey(reference?.link || reference?.url);
+      const article = candidates.get(key);
+      if (!article) continue;
+      candidates.delete(key);
+      citations.push({ title: article.title, link: article.link, source: article.publisher || article.source, date: article.date });
+    }
+    return citations;
+  }
+
+  const api = { selectArticles, matchCitations };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else window.WDAIContext = api;
+})();

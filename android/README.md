@@ -1,0 +1,29 @@
+# WAR DESK voor Android
+
+Android 6.0 (API 23) of nieuwer. Pakketnaam `nl.wardesk.app`, versie `1.1.6`, target SDK 35. De Activity draait de lokale WAR DESK-webapp in Android System WebView. De gebruikersinterface, nieuwslogica, kaartmotor, landgrenzen en classificatiebestanden zitten in de APK.
+
+## Bouwen
+
+Vereist Bash, Python 3, zip, Java met JDK, Android SDK Platform 35 en Android SDK Build Tools 35.0.0. Stel `ANDROID_SDK_ROOT` in en voer dit uit vanaf de hoofdmap:
+
+```sh
+./android/build-apk.sh
+```
+
+De build controleert of de ondertekende APK ieder verwacht webbestand exact bevat. De uitvoer staat standaard in `android/build/WAR-DESK-1.1.6-test.apk`. Geef een uitvoerpad als eerste argument voor een andere locatie. Zonder eigen ondertekening maakt de build een lokale testsleutel in `android/.local`. Bewaar dezelfde sleutel voor updates op een eerder geïnstalleerde testversie. De sleutel en de APK-uitvoer staan buiten versiebeheer.
+
+Gebruik voor een eigen ondertekening de omgevingsvariabelen `APK_KEYSTORE`, `APK_KEY_ALIAS`, `APK_KEYSTORE_PASS` en optioneel `APK_KEY_PASS`. Een Java-runtime zonder JDK kan Eclipse ECJ gebruiken via `ECJ_JAR`. Voor een niet-standaard SDK-installatie ondersteunen `ANDROID_PLATFORM_JAR` en `ANDROID_BUILD_TOOLS_DIR` expliciete paden.
+
+De [audit van 1.1.3](AUDIT-1.1.3.md) beschrijft de wijzigingen per onderdeel en de uitgevoerde controles.
+
+## Opstarten en diensten
+
+- De verpakte bestanden gebruiken de bestaande WAR DESK-origin met het lokale pad `/__android__/`. De native app geeft op die origin uitsluitend bestanden uit de APK terug. Ontbrekende paden krijgen een lokale HTTP 404. Externe webpagina's openen in een browser.
+- De Android-build beheert lokale webbestanden als onderdeel van de APK. De PWA-serviceworker en browserinstallatie-opties zijn in de Android-app uitgeschakeld.
+- Opnieuw installeren of overschakelen van de browserversie neemt browserdata zoals favorieten niet automatisch over. Na een eerste online laadronde heeft de app een eigen lokale nieuwsopslag. Nieuwe feeds, kaarttegels, gedetailleerde provinciegrenzen, AI en media blijven afhankelijk van hun externe diensten.
+- De VOD-catalogus opent titels in Stremio of Stremio Web. IPTV vereist een eigen provideraccount. Met de knop **Open in VLC** kan een stream naar de VLC-app worden doorgegeven.
+- Locatie wordt bij gebruik van de locatieknop aangevraagd. Autoplay, browsernotificaties, microfoon en externe spelerintegraties hangen af van Android en de systeem-WebView. Zie ook [de Android-audit](AUDIT.md).
+
+## AI ontgrendelen
+
+Als de live Worker om een toegangscode vraagt, verschijnt het veld **AI ontgrendelen**. De code is de waarde van `AUTH_TOKEN` bij `newsfeed2` in Cloudflare. De app probeert dezelfde vraag na invoer één keer opnieuw. Na een succesvol antwoord bewaart Android de code versleuteld met Android Keystore. Een afgewezen code wordt gewist. In de browserversie geldt de code alleen voor de huidige sessie. De code hoort buiten de APK en GitHub te blijven.

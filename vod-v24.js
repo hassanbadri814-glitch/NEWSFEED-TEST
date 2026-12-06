@@ -13,6 +13,7 @@
   };
   LOG("v24.7 geladen");
 
+  var PAGE_SIZE = 50;
   var CINEMETA_BASE = "https://v3-cinemeta.strem.io";
 
   var VOD = {
@@ -69,100 +70,27 @@
     return ["https://newsfeed2.hassanbadri814.workers.dev/?url="];
   }
 
-  function fetchJsonDirect(url, timeoutMs){
-    var ctrl = new AbortController();
-    var timer = setTimeout(function(){ ctrl.abort(); }, timeoutMs || 12000);
-    return fetch(url, { method: "GET", signal: ctrl.signal })
-      .then(function(r){
+  async function fetchJson(url, signal){
+    var endpoints = [url].concat(getProxies().map(function(proxy){ return proxy + encodeURIComponent(url); }));
+    for(var endpoint of endpoints){
+      if(signal.aborted) throw signal.reason;
+      var controller = new AbortController();
+      var abort = function(){ controller.abort(); };
+      signal.addEventListener("abort", abort, { once: true });
+      var timer = setTimeout(abort, 8000);
+      try{
+        var response = await fetch(endpoint, { credentials: "omit", signal: controller.signal });
+        if(response.ok) return await WDMedia.readJson(response, 4 * 1024 * 1024);
+      }catch(e){
+        if(signal.aborted || e.code === "response_too_large") throw e;
+      }finally{
         clearTimeout(timer);
-        if(!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      })
-      .catch(function(e){ clearTimeout(timer); throw e; });
-  }
-
-  function fetchJsonViaPost(url){
-    var proxies = getProxies();
-    var lastErr = null;
-    function tryProxy(idx){
-      if(idx >= proxies.length) return Promise.reject(lastErr || new Error("Alle POST proxies faalden"));
-      var proxy = proxies[idx];
-      var ctrl = new AbortController();
-      var timer = setTimeout(function(){ ctrl.abort(); }, 15000);
-      return fetch(proxy, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url }),
-        signal: ctrl.signal
-      })
-      .then(function(r){
-        clearTimeout(timer);
-        if(!r.ok) throw new Error("HTTP " + r.status);
-        return r.text();
-      })
-      .then(function(text){
-        try{ return JSON.parse(text); }
-        catch(e){ throw new Error("Geen geldige JSON"); }
-      })
-      .catch(function(e){
-        clearTimeout(timer);
-        lastErr = e;
-        LOG("POST proxy " + (idx+1) + " faalde:", e.message);
-        return tryProxy(idx + 1);
-      });
+        signal.removeEventListener("abort", abort);
+      }
     }
-    return tryProxy(0);
+    throw new Error("Cinemeta is niet bereikbaar.");
   }
 
-  function fetchJsonViaGet(url){
-    var proxies = getProxies();
-    var lastErr = null;
-    function tryProxy(idx){
-      if(idx >= proxies.length) return Promise.reject(lastErr || new Error("Alle GET proxies faalden"));
-      var proxy = proxies[idx];
-      var ctrl = new AbortController();
-      var timer = setTimeout(function(){ ctrl.abort(); }, 15000);
-      return fetch(proxy + encodeURIComponent(url), { method: "GET", signal: ctrl.signal })
-        .then(function(r){
-          clearTimeout(timer);
-          if(!r.ok) throw new Error("HTTP " + r.status);
-          return r.json();
-        })
-        .catch(function(e){
-          clearTimeout(timer);
-          lastErr = e;
-          LOG("GET proxy " + (idx+1) + " faalde:", e.message);
-          return tryProxy(idx + 1);
-        });
-    }
-    return tryProxy(0);
-  }
-
-  function fetchJson(url){
-    if(window.WD && window.WD.fetchJson){
-      return window.WD.fetchJson(url).catch(function(e){
-        LOG("WD.fetchJson faalde:", e.message, "- probeer POST/GET fallback");
-        return fetchJsonViaPost(url).catch(function(){ return fetchJsonViaGet(url); });
-      });
-    }
-    return fetchJsonDirect(url, 12000)
-      .catch(function(e){ LOG("Direct faalde:", e.message, "- probeer POST"); return fetchJsonViaPost(url); })
-      .catch(function(){ return fetchJsonViaGet(url); });
-  }
-
-  /* ============================================================
-     URL BUILDERS
-     ============================================================ */
-  function buildCatalogUrl(catId, skip){
-    var url = CINEMETA_BASE + "/catalog/" + catId;
-    if(typeof skip === "number" && skip > 0) url += "/skip=" + skip;
-    return url + ".json";
-  }
-  function buildSearchUrl(type, query, skip){
-    var url = CINEMETA_BASE + "/catalog/" + type + "/top/search=" + encodeURIComponent(query);
-    if(typeof skip === "number" && skip > 0) url += "/skip=" + skip;
-    return url + ".json";
-  }
   function buildMetaUrl(type, id){
     return CINEMETA_BASE + "/meta/" + type + "/" + encodeURIComponent(id) + ".json";
   }
@@ -170,7 +98,13 @@
   /* ============================================================
      CACHE
      ============================================================ */
-  function cacheGet(key){ var e = VOD.cache.get(key); return e ? e.items : null; }
+  function cacheGet(key){
+    const entry = VOD.cache.get(key);
+    if (!entry) return null;
+    if (Date.now() - entry.t <= 10 * 60000) return entry.items;
+    VOD.cache.delete(key);
+    return null;
+  }
   function cacheSet(key, items){
     VOD.cache.set(key, { items: items, t: Date.now() });
     if(VOD.cache.size > VOD.cacheMaxSize){
@@ -269,7 +203,8 @@
 
         var html = '<button class="vod-poster" data-idx="' + idx + '" aria-label="Open ' + esc(name) + '">';
         if(poster){
-          html += '<div class="vod-poster-img"><img src="' + esc(poster) + '" loading="lazy" alt="" onerror="this.style.display=\'none\'; if(this.parentNode) this.parentNode.innerHTML=\'<span class=&quot;vod-poster-fallback&quot;>' + esc(initial) + '</span>\'"></div>';
+          html += '<div class="vod-poster-img"><img src="' + esc(poster) + '" loading="lazy" alt="" onerror="this.remove()">' +
+            '<span class="vod-poster-fallback">' + esc(initial) + '</span></div>';
         } else {
           html += '<div class="vod-poster-img"><span class="vod-poster-fallback">' + esc(initial) + '</span></div>';
         }
@@ -318,8 +253,15 @@
     var grid = $("vodGrid");
     if(!grid) return;
 
-    var myToken = ++VOD.loadToken;
     if(loadMore && VOD.isLoading) return;
+    var myToken = ++VOD.loadToken;
+    VOD.catalogRequest?.abort();
+    var controller = new AbortController();
+    VOD.catalogRequest = controller;
+    if (!loadMore && VOD._renderChunkTimer){
+      cancelAnimationFrame(VOD._renderChunkTimer);
+      VOD._renderChunkTimer = null;
+    }
 
     if(!loadMore){
       VOD.currentSkip = 0;
@@ -329,15 +271,16 @@
       var lm = $("vodLoadMoreWrap"); if(lm) lm.innerHTML = "";
     }
 
-    var url = VOD._searchValue
-      ? buildSearchUrl(VOD.currentType, VOD._searchValue, VOD.currentSkip)
-      : buildCatalogUrl(VOD.currentCatId, VOD.currentSkip);
+    var skip = loadMore ? VOD.currentSkip + PAGE_SIZE : 0;
+    var category = VOD._searchValue ? VOD.currentType + "/top" : VOD.currentCatId;
+    var url = CINEMETA_BASE + WDMedia.catalogPath(category, VOD._searchValue, skip);
 
     var cacheKey = "c::" + url;
     var cached = cacheGet(cacheKey);
     if(cached){
       if(myToken !== VOD.loadToken) return;
       VOD.isLoading = false;
+      VOD.currentSkip = skip;
       if(!loadMore) grid.innerHTML = "";
       appendItemsChunked(cached);
       VOD.currentItems = VOD.currentItems.concat(cached);
@@ -352,9 +295,11 @@
 
     try{
       LOG("Fetch:", url);
-      var data = await fetchJson(url);
+      var data = await fetchJson(url, controller.signal);
       if(myToken !== VOD.loadToken) return;
-      var items = (data && data.metas) ? data.metas : [];
+      if (!Array.isArray(data?.metas)) throw new Error("Ongeldige catalogus");
+      var items = data.metas.filter(function(item){ return item && typeof item.name === "string"; });
+      VOD.currentSkip = skip;
       LOG(items.length + " items ontvangen");
 
       cacheSet(cacheKey, items);
@@ -367,11 +312,15 @@
       if(myToken !== VOD.loadToken) return;
       LOG("Fout:", e.message);
       if(!loadMore){
-        grid.innerHTML = '<div class="vod-empty">Kon niets laden. Controleer je verbinding en probeer opnieuw.</div>';
+        grid.innerHTML = '<div class="vod-empty">Kon niets laden. <button type="button" class="vod-load-more">Opnieuw proberen</button></div>';
+        grid.querySelector("button").addEventListener("click", function(){ loadCatalog(false); });
         if(window.showToast) window.showToast("Kon films/series niet laden.");
       } else {
         var lm2 = $("vodLoadMoreWrap");
-        if(lm2) lm2.innerHTML = '<div class="vod-empty" style="padding:1rem">Kon niet meer laden.</div>';
+        if(lm2){
+          lm2.innerHTML = '<button type="button" class="vod-load-more">Opnieuw proberen</button>';
+          lm2.firstElementChild.addEventListener("click", function(){ loadCatalog(true); });
+        }
       }
     } finally {
       if(myToken === VOD.loadToken){
@@ -384,12 +333,11 @@
   function updateLoadMore(receivedCount){
     var wrap = $("vodLoadMoreWrap");
     if(!wrap) return;
-    if(receivedCount >= 100){
+    if(receivedCount >= PAGE_SIZE){
       wrap.innerHTML = '<button class="vod-load-more" id="vodLoadMoreBtn">Meer laden</button>';
       var btn = $("vodLoadMoreBtn");
       if(btn){
         btn.addEventListener("click", function(){
-          VOD.currentSkip += 100;
           loadCatalog(true);
         });
       }
@@ -467,7 +415,7 @@
      DETAIL MODAL
      ============================================================ */
   function buildStremioLink(type, id){
-    if(!id) return "stremio:///";
+    if(!/^tt\d{5,12}$/.test(id || "")) return "";
     return "stremio:///detail/" + type + "/" + encodeURIComponent(id);
   }
 
@@ -482,7 +430,12 @@
     var modal = $("vodDetailModal");
     if(!modal) return;
 
+    VOD.detailRequest?.abort();
+    var controller = new AbortController();
+    VOD.detailRequest = controller;
     VOD.currentDetail = item;
+    var stremioButton = $("vodDetailOpenStremio");
+    if (stremioButton) stremioButton.disabled = true;
     document.body.style.overflow = "hidden";
 
     var titleEl = $("vodDetailTitle");
@@ -500,7 +453,7 @@
     if(posEl){
       if(item.poster){
         posEl.innerHTML = '<img src="' + esc(item.poster) +
-          '" alt="Poster" onerror="this.style.display=\'none\'; this.parentNode.innerHTML=\'<span class=&quot;vod-poster-fallback&quot;>' + esc(initial) + '</span>\'">';
+          '" alt="Poster" onerror="this.remove()"><span class="vod-poster-fallback">' + esc(initial) + '</span>';
       } else {
         posEl.innerHTML = '<span class="vod-poster-fallback">' + esc(initial) + '</span>';
       }
@@ -530,13 +483,18 @@
       return;
     }
 
+    var link = buildStremioLink(type, metaId);
+    if(stremioButton && link){
+      stremioButton.disabled = false;
+      stremioButton.onclick = function(){ window.location.href = link; };
+    }
     var metaUrl = buildMetaUrl(type, metaId);
 
     try{
-      var data = await fetchJson(metaUrl);
+      var data = await fetchJson(metaUrl, controller.signal);
       var meta = (data && data.meta) ? data.meta : null;
 
-      if(!VOD.currentDetail || VOD.currentDetail !== item) return;
+      if(controller.signal.aborted || VOD.currentDetail !== item) return;
 
       if(meta){
         if(titleEl) titleEl.textContent = meta.name || name;
@@ -544,38 +502,25 @@
         if(meta.releaseInfo) parts.push(meta.releaseInfo);
         if(meta.runtime) parts.push(meta.runtime);
         if(meta.imdbRating) parts.push("⭐ " + meta.imdbRating);
-        if(meta.genres && meta.genres.length) parts.push(meta.genres.slice(0, 3).join(", "));
+        if(Array.isArray(meta.genres) && meta.genres.length) parts.push(meta.genres.slice(0, 3).join(", "));
         if(metaEl) metaEl.textContent = parts.join(" · ");
         if(textEl) textEl.textContent = meta.description || meta.plot || item.description || "(geen beschrijving)";
 
         if(meta.poster && posEl){
           posEl.innerHTML = '<img src="' + esc(meta.poster) +
-            '" alt="Poster" onerror="this.style.display=\'none\'; this.parentNode.innerHTML=\'<span class=&quot;vod-poster-fallback&quot;>' + esc(initial) + '</span>\'">';
+            '" alt="Poster" onerror="this.remove()"><span class="vod-poster-fallback">' + esc(initial) + '</span>';
         }
 
-        var dl = buildStremioLink(type, meta.imdb_id || meta.id);
-        var dlBtn = $("vodDetailOpenStremio");
-        if(dlBtn){
-          dlBtn.onclick = function(){
-            try{ window.location.href = dl; }
-            catch(e){ if(window.showToast) window.showToast("Kon Stremio niet openen"); }
-          };
-        }
       } else {
         throw new Error("Geen meta");
       }
     }catch(e){
+      if (controller.signal.aborted || VOD.currentDetail !== item) return;
       LOG("Meta fout:", e.message);
       if(metaEl) metaEl.textContent = item.releaseInfo || item.year || "Onbekend";
       if(textEl) textEl.textContent = "Kon details niet laden. Controleer je verbinding en probeer opnieuw.";
       if(window.showToast) window.showToast("Kon details niet laden.");
-      var dl2 = buildStremioLink(type, metaId);
-      var dlBtn2 = $("vodDetailOpenStremio");
-      if(dlBtn2){
-        dlBtn2.onclick = function(){
-          try{ window.location.href = dl2; }catch(e){}
-        };
-      }
+
     }
   }
 
@@ -583,6 +528,7 @@
     var modal = $("vodDetailModal");
     if(modal) modal.classList.remove("show");
     document.body.style.overflow = "";
+    VOD.detailRequest?.abort();
     VOD.currentDetail = null;
 
     if(!fromPopstate && VOD._historyActive){
@@ -641,45 +587,9 @@
 
   window.VODAPI = { init: init, state: VOD };
 
-  function setupVodWatcher(){
-    var vodView = document.getElementById("viewVod");
-    if(!vodView){ LOG("viewVod niet gevonden"); return; }
-
-    try{
-      var obs = new MutationObserver(function(){
-        if(!vodView.hidden && getComputedStyle(vodView).display !== "none"){
-          if(!VOD._initialized) init();
-        }
-      });
-      obs.observe(vodView, { attributes: true, attributeFilter: ["hidden","class","style"] });
-    }catch(e){}
-
-    document.querySelectorAll(".bottom-tabs .tab").forEach(function(tab){
-      tab.addEventListener("click", function(){
-        if(tab.dataset.view === "vod"){
-          setTimeout(function(){ if(!VOD._initialized) init(); }, 200);
-        }
-      });
-    });
-
-    var checks = 0;
-    var poll = setInterval(function(){
-      checks++;
-      if(VOD._initialized){ clearInterval(poll); return; }
-      var v = document.getElementById("viewVod");
-      if(v && !v.hidden && getComputedStyle(v).display !== "none"){
-        init();
-        clearInterval(poll);
-        return;
-      }
-      if(checks >= 60) clearInterval(poll);
-    }, 1000);
-
-    if(!vodView.hidden && getComputedStyle(vodView).display !== "none") init();
-  }
-
-  if(document.readyState !== "loading") setTimeout(setupVodWatcher, 500);
-  else document.addEventListener("DOMContentLoaded", function(){ setTimeout(setupVodWatcher, 500); });
+  window.WarDesk?.events?.on("view:changed", ({ view }) => {
+    if (view === "vod") init();
+  });
 
   wdLog.info("[WAR DESK] vod-v24.js v24.7 geladen");
 })();

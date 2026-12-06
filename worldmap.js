@@ -12,13 +12,7 @@
     try{ wdLog.info.apply(null, ["[WM]"].concat(Array.prototype.slice.call(arguments))); }catch(e){}
   };
 
-  var GEOJSON_URLS = [
-    "https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_admin_0_countries.geojson",
-    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson"
-  ];
-  var CACHE_KEY = "wardesk_countries_geojson";
-  var CACHE_VERSION = "v8";
-  var CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+  var GEOJSON_URL = "./map-data/countries.geojson";
 
   var STALE_WARN_DAYS = 7;
   var STALE_OLD_DAYS  = 14;
@@ -29,17 +23,10 @@
     _allEvents: [], isLoaded: false, isEnabled: true, isLegendVisible: true,
     lastHeatCalc: 0, map: null,
     _cityBusBound: false,
-    _timers: [],
     _observers: [],
     _listeners: []
   };
 
-  var _legendRetryTimer = null;
-
-  function _addTimer(id){
-    WM._timers.push(id);
-    return id;
-  }
   function _addObserver(obs){
     WM._observers.push(obs);
     return obs;
@@ -52,74 +39,39 @@
   /* ════════════════════════════════════════════════════════════
      GEOJSON LADEN
      ════════════════════════════════════════════════════════════ */
-  function loadGeoJSON(){
-    return new Promise(function(resolve){
-      try {
-        var cached = localStorage.getItem(CACHE_KEY);
-        var cachedTime = parseInt(localStorage.getItem(CACHE_KEY + "_t") || "0", 10);
-        var cachedVer = localStorage.getItem(CACHE_KEY + "_ver");
-        if (cached && cachedVer === CACHE_VERSION &&
-            (Date.now() - cachedTime) < CACHE_MAX_AGE_MS){
-          var parsed = JSON.parse(cached);
-          if (parsed && parsed.features && parsed.features.length > 100){
-            resolve(parsed); return;
-          }
-        }
-      } catch(e){}
-
-      var idx = 0;
-      function tryNext(){
-        if (idx >= GEOJSON_URLS.length){ resolve(null); return; }
-        var url = GEOJSON_URLS[idx++];
-        var ctrl = new AbortController();
-        var timer = setTimeout(function(){ ctrl.abort(); }, 20000);
-        fetch(url, { signal: ctrl.signal })
-          .then(function(res){
-            clearTimeout(timer);
-            if (!res.ok) throw new Error("HTTP " + res.status);
-            return res.json();
-          })
-          .then(function(json){
-            if (!json.features || json.features.length < 50){
-              throw new Error("Te weinig features");
-            }
-            try {
-              localStorage.setItem(CACHE_KEY, JSON.stringify(json));
-              localStorage.setItem(CACHE_KEY + "_t", String(Date.now()));
-              localStorage.setItem(CACHE_KEY + "_ver", CACHE_VERSION);
-            } catch(e){}
-            resolve(json);
-          })
-          .catch(function(e){
-            clearTimeout(timer);
-            LOG("CDN " + idx + " faalde: " + e.message);
-            tryNext();
-          });
+  async function loadGeoJSON(){
+    var controller = new AbortController();
+    var timer = setTimeout(function(){ controller.abort(); }, 8000);
+    try {
+      var response = await fetch(GEOJSON_URL, { signal: controller.signal });
+      if (!response.ok) throw new Error("Wereldgrenzen: HTTP " + response.status);
+      var geo = await response.json();
+      if (geo.type !== "FeatureCollection" || !Array.isArray(geo.features) || geo.features.length < 100){
+        throw new Error("Ongeldige wereldgrenzen");
       }
-      tryNext();
-    });
+      return geo;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function getISO3(feature){
     if (!feature || !feature.properties) return null;
     var p = feature.properties;
-    var iso = p.ISO_A3 || p.iso_a3 || p.ADM0_A3 || p.adm0_a3 ||
-              p.ISO_A3_EH || p.SOV_A3 || p.iso_a3_eh || null;
-    if (iso === "-99") return null;
-    return iso;
+    return [p.ISO_A3, p.iso_a3, p.ISO_A3_EH, p.iso_a3_eh, p.ADM0_A3, p.adm0_a3, p.SOV_A3]
+      .find(function(code){ return typeof code === "string" && /^[A-Z]{3}$/.test(code); }) || null;
   }
 
   function getCountryName(feature){
     if (!feature || !feature.properties) return "?";
     var p = feature.properties;
-    return p.NAME_NL || p.name_nl || p.NAME || p.name || p.ADMIN || p.admin || "?";
+    return window.WDAtlas?.countryName(p.ADM0_A3) || p.NAME_NL || p.name_nl || p.NAME || p.name || p.ADMIN || p.admin || "?";
   }
 
   function isRenderedByConflictAreas(iso3){
     if (!iso3) return false;
     if (!window.ConflictAreas) return false;
-    var active = window.ConflictAreas._activeConflicts || [];
-    return active.indexOf(iso3) !== -1;
+    return Boolean(window.ConflictAreas.state?.layers?.[iso3]);
   }
 
   function getPeriodScale(periodDays){
@@ -304,7 +256,6 @@
     var totalHeat = targetHeat + actorHeat;
     var cc = window.CONFLICT_COLORS || {};
 
-    var fillColor = cc.cold || "#2f2f38";
     var borderColor = cc.border || "rgba(255,255,255,0.12)";
     var borderWeight = 0.5;
     var dashArray = null;
@@ -323,8 +274,7 @@
     }
 
     return {
-      fillColor: fillColor,
-      fillOpacity: 0.28,
+      fillOpacity: 0,
       color: borderColor,
       weight: borderWeight,
       dashArray: dashArray,
@@ -853,43 +803,18 @@
     } catch(e){}
   }
 
-  function ensureLegend(map){
+  function ensureLegend(){
     if (document.getElementById("wmLegend")) return;
     var legend = document.createElement("div");
     legend.id = "wmLegend";
     legend.className = "wm-legend";
     legend.innerHTML =
-      '<div class="wm-legend-title">Conflictkaart</div>' +
-      '<div class="wm-legend-row"><span class="wm-legend-swatch" style="background:#2f2f38"></span>Neutraal</div>' +
-      '<div class="wm-legend-row wm-legend-row-ring"><span class="wm-legend-swatch wm-legend-swatch-ring"></span>Onder vuur (rand)</div>' +
-      '<div id="wmAreaLegend" class="wm-area-legend"></div>' +
-      '<div class="wm-legend-hint">Fill = controle · Rand = activiteit</div>';
+      '<div class="wm-legend-title">Kaartlegenda</div>' +
+      '<div class="wm-legend-row"><span class="wm-legend-swatch" style="background:var(--atlas-land)"></span>Neutrale ondergrond</div>' +
+      '<div class="wm-legend-row wm-legend-row-ring"><span class="wm-legend-swatch wm-legend-swatch-ring"></span>Meldingen (rand)</div>' +
+      '<div class="wm-legend-hint">Historische gebiedskleuren onder Terreinvergelijking</div>';
     var wrap = document.querySelector(".map-wrap");
     if (wrap) wrap.appendChild(legend);
-    refreshAreaLegend();
-  }
-
-  function refreshAreaLegend(){
-    var el = document.getElementById("wmAreaLegend");
-    if (!el) return false;
-    if (!window.ConflictAreas || typeof window.ConflictAreas.getLegendHtml !== "function"){
-      scheduleLegendRetry();
-      return false;
-    }
-    var html = window.ConflictAreas.getLegendHtml();
-    if (!html || html.length < 10){ scheduleLegendRetry(); return false; }
-    el.innerHTML = html;
-    LOG("Gebied-legenda bijgewerkt");
-    if (_legendRetryTimer){ clearTimeout(_legendRetryTimer); _legendRetryTimer = null; }
-    return true;
-  }
-
-  function scheduleLegendRetry(){
-    if (_legendRetryTimer) return;
-    _legendRetryTimer = _addTimer(setTimeout(function(){
-      _legendRetryTimer = null;
-      if (!refreshAreaLegend()) scheduleLegendRetry();
-    }, 1500));
   }
 
   function ensureLegendToggle(){
@@ -944,10 +869,6 @@
       ".wm-legend-row-ring{padding-top:.12rem;margin-top:.12rem;border-top:1px solid rgba(255,255,255,.08);}" +
       ".wm-legend-swatch-ring{background:transparent!important;border:2px solid #ff6666;box-sizing:border-box;border-radius:50%;}" +
       ".wm-legend-hint{margin-top:.2rem;padding-top:.2rem;border-top:1px solid rgba(255,255,255,.08);font-size:.48rem;opacity:.7;line-height:1.2;}" +
-      ".wm-area-legend{margin-top:.4rem;padding-top:.4rem;border-top:1px solid rgba(255,255,255,.08);}" +
-      ".wm-area-legend .wm-legend-block{margin-bottom:.4rem;}" +
-      ".wm-area-legend .wm-legend-block:last-child{margin-bottom:0;}" +
-      ".wm-area-legend .wm-legend-block-title{font-weight:800;font-size:.48rem;text-transform:uppercase;letter-spacing:.04em;color:#e0a857;margin-bottom:.15rem;}" +
       ".wm-legend-swatch-square{width:9px;height:9px;border-radius:2px;flex-shrink:0;box-shadow:0 0 6px currentColor;}" +
       ".wm-legend-swatch-gold{background:transparent!important;border:2px solid #e0a857;box-sizing:border-box;border-radius:2px;}" +
       ".wm-legend-swatch-pulse{background:transparent!important;border:2px solid #ff5a5a;box-sizing:border-box;border-radius:2px;animation:wmLegendPulse 1.2s infinite;}" +
@@ -1014,8 +935,8 @@
     WM.map = map;
     injectStyles();
 
-    return loadGeoJSON().then(function(geo){
-      if (!geo){ LOG("Kon GeoJSON niet laden"); return; }
+    return loadGeoJSON().then(async function(geo){
+      await window.WDAtlas?.mount(map, geo);
       WM.layer = L.geoJSON(geo, {
         style: styleCountry,
         onEachFeature: onEachCountry,
@@ -1027,13 +948,14 @@
       if (window.MAP && window.MAP.cluster && window.MAP.cluster.bringToFront){
         window.MAP.cluster.bringToFront();
       }
-      ensureLegend(map);
+      ensureLegend();
       ensureLegendToggle();
       ensurePeriodFilter();
       restoreLegendVisibility();
       restorePeriodFilter();
       WM.isLoaded = true;
-      LOG("Wereldkaart v5.1 geladen — " + geo.features.length + " features (fill = baseline)");
+      LOG("Wereldkaart geladen — " + geo.features.length + " landgrenzen");
+      window.WarDesk?.events?.emit("map:atlas-ready");
 
       bindCityBus();
     });
@@ -1122,16 +1044,6 @@
   function destroy(){
     LOG("destroy() aangeroepen — opruimen");
 
-    /* Timers */
-    WM._timers.forEach(function(id){
-      try { clearTimeout(id); } catch(e){}
-      try { clearInterval(id); } catch(e){}
-    });
-    WM._timers = [];
-
-    /* Legend retry */
-    if (_legendRetryTimer){ try{ clearTimeout(_legendRetryTimer); }catch(e){} _legendRetryTimer = null; }
-
     /* Observers */
     WM._observers.forEach(function(obs){
       try { obs.disconnect(); } catch(e){}
@@ -1182,7 +1094,6 @@
     getTargetHeatMap: function(){ return WM.targetHeatByCountry; },
     getActorHeatMap: function(){ return WM.actorHeatByCountry; },
     getConfidenceMap: function(){ return WM.countryConfidence; },
-    refreshLegend: refreshAreaLegend,
     renderCityDots: renderCityDots,
     restyleCountries: function(){
       if (!WM.layer) return;
@@ -1195,11 +1106,11 @@
 
   /* Auto-cleanup bij pagehide */
   if (typeof window !== "undefined"){
-    window.addEventListener("pagehide", function(){
-      try { destroy(); } catch(e){}
+    window.addEventListener("pagehide", function(event){
+      if (!event.persisted) destroy();
     });
   }
 
-  LOG("worldmap.js v5.1 geladen (fill = baseline, heat = rand, destroy toegevoegd)");
+  LOG("worldmap.js geladen (neutrale ondergrond, meldingen op de rand)");
 
 })();

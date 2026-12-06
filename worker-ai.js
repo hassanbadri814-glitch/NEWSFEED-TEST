@@ -1,6 +1,8 @@
+import { searchWeb } from "./worker-web-search.mjs";
+
 /* ============================================================
-   WAR DESK — Cloudflare Worker v2.0
-   - v2.0: Origin whitelist + KV rate limiting + CORS
+   WAR DESK — Cloudflare Worker v2.1
+   - v2.1: Origin whitelist + KV rate limiting + CORS
            Geen client-side AUTH_TOKEN meer nodig.
    - Routes:
      POST /ai         → AI proxy (beveiligd)
@@ -19,6 +21,12 @@ const ALLOWED_ORIGINS = [
   "http://localhost:3000"
 ];
 
+const MAX_BODY_BYTES = 200_000;
+const RESOURCE_TIMEOUT_MS = 20_000;
+const AI_STREAM_TIMEOUT_MS = 120_000;
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
 const RATE_LIMIT = {
   AI_PER_HOUR: 40,
   PROXY_PER_HOUR: 200,
@@ -26,8 +34,8 @@ const RATE_LIMIT = {
 };
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept",
+  "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, X-Auth-Token",
   "Access-Control-Max-Age": "86400"
 };
 
@@ -35,10 +43,7 @@ const CORS_HEADERS = {
    Helpers
    ============================================================ */
 function getClientIp(request) {
-  return request.headers.get("CF-Connecting-IP") ||
-         request.headers.get("X-Real-IP") ||
-         request.headers.get("X-Forwarded-For")?.split(",")[0].trim() ||
-         "unknown";
+  return request.headers.get("CF-Connecting-IP") || "unknown";
 }
 
 function isOriginAllowed(origin, referer) {
@@ -60,6 +65,7 @@ function isOriginAllowed(origin, referer) {
   /* Subdomein van pages.dev / workers.dev (voor preview deployments) */
   try {
     var url = new URL(check);
+    if (url.protocol !== "https:" || url.port || check !== url.origin) return false;
     if (url.hostname.endsWith(".wardesk.pages.dev")) return true;
     if (url.hostname === "wardesk.pages.dev") return true;
     if (url.hostname.endsWith(".hassanbadri814.workers.dev")) return true;
@@ -72,9 +78,6 @@ function buildCorsHeaders(origin) {
   var headers = Object.assign({}, CORS_HEADERS);
   if (origin && isOriginAllowed(origin, null)) {
     headers["Access-Control-Allow-Origin"] = origin;
-  } else {
-    /* Fallback: eerste toegestane origin (voor requests zonder Origin header) */
-    headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGINS[0];
   }
   headers["Vary"] = "Origin";
   return headers;
@@ -88,6 +91,45 @@ function jsonResponse(data, status, extraHeaders) {
       "Cache-Control": "no-store"
     }, extraHeaders || {})
   });
+}
+
+async function readRequestBody(request) {
+  if (Number(request.headers.get("Content-Length")) > MAX_BODY_BYTES) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let body = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return body + decoder.decode();
+      bytes += value.byteLength;
+      if (bytes > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function parseProxyDestination(value, allowedHosts, base) {
+  const url = new URL(value, base);
+  const hostname = url.hostname.replace(/\.$/, "");
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+      url.port || !hostname.includes(".") || /^[0-9.]+$/.test(hostname) ||
+      /\.(localhost|local|internal|test|invalid)$/.test(hostname) ||
+      (allowedHosts.size && !allowedHosts.has(hostname))) {
+    return null;
+  }
+  return url;
+}
+
+function resourceSignal(request, timeout = RESOURCE_TIMEOUT_MS) {
+  return AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]);
 }
 
 /* ============================================================
@@ -162,6 +204,26 @@ async function handleAi(request, env) {
     }, 403, corsHeaders);
   }
 
+  if (!env) return jsonResponse({ error: "AI tijdelijk niet beschikbaar" }, 503, corsHeaders);
+  if (env.AUTH_TOKEN && request.headers.get("X-Auth-Token") !== env.AUTH_TOKEN) {
+    return jsonResponse({ error: "Er is een geldige AI-toegangscode nodig." }, 401, corsHeaders);
+  }
+
+  if (env.AI_RATE_LIMITER) {
+    try {
+      const { success } = await env.AI_RATE_LIMITER.limit({ key: getClientIp(request) });
+      if (!success) {
+        return jsonResponse({ error: "Rate limit bereikt" }, 429, {
+          ...corsHeaders, "Retry-After": "60"
+        });
+      }
+    } catch {
+      return jsonResponse({ error: "AI tijdelijk niet beschikbaar" }, 503, corsHeaders);
+    }
+  } else {
+    return jsonResponse({ error: "AI tijdelijk niet beschikbaar" }, 503, corsHeaders);
+  }
+
   /* Rate limit */
   var ip = getClientIp(request);
   var rl = await checkRateLimit(env, ip, "ai", RATE_LIMIT.AI_PER_HOUR);
@@ -180,12 +242,12 @@ async function handleAi(request, env) {
   /* Body lezen en limiteren */
   var body;
   try {
-    body = await request.text();
+    body = await readRequestBody(request);
   } catch (e) {
     return jsonResponse({ error: "Kon request body niet lezen" }, 400, corsHeaders);
   }
 
-  if (body.length > 200000) {
+  if (body === null) {
     return jsonResponse({ error: "Request te groot (max 200KB)" }, 413, corsHeaders);
   }
 
@@ -205,26 +267,31 @@ async function handleAi(request, env) {
     payload.message = payload.message.slice(0, 4000);
   }
 
-  /* Doorsturen naar de AI backend.
-     Vervang AI_BACKEND_URL door jouw echte AI service URL.
-     Als je geen aparte backend hebt en dit endpoint IS de AI,
-     kun je hier de AI-logica direct uitvoeren. */
-  var AI_BACKEND_URL = env.AI_BACKEND_URL || "";
+  if (payload.webSearch === true) {
+    if (!env.AUTH_TOKEN || !env.GEMINI_API_KEY || !env.GEMINI_WEB_MODEL) {
+      return jsonResponse({ error: "Internetzoeken is nog niet ingesteld." }, 503, corsHeaders);
+    }
+    try {
+      const result = await searchWeb(payload.message, env, resourceSignal(request, 25000));
+      if (result) return jsonResponse(result, 200, corsHeaders);
+    } catch {}
+    return jsonResponse({ error: "Internetzoeken gaf geen antwoord met verifieerbare bronlinks." }, 502, corsHeaders);
+  }
 
-  if (!AI_BACKEND_URL) {
-    /* Geen backend geconfigureerd — retourneer nette foutmelding */
-    return jsonResponse({
-      error: "AI backend niet geconfigureerd",
-      hint: "Zet AI_BACKEND_URL in de Worker environment variables."
-    }, 503, corsHeaders);
+  const backendUrl = env.AI_BACKEND_URL;
+  if (!backendUrl) {
+    return jsonResponse({ error: "AI backend niet geconfigureerd" }, 503, corsHeaders);
   }
 
   try {
-    var aiResponse = await fetch(AI_BACKEND_URL, {
+    var aiResponse = await fetch(backendUrl, {
+      signal: resourceSignal(request, AI_STREAM_TIMEOUT_MS),
+      redirect: "error",
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "User-Agent": "WAR-DESK/1.0"
+        "User-Agent": "WAR-DESK/1.0",
+        Accept: request.headers.get("Accept") || "application/json"
       },
       body: JSON.stringify(payload)
     });
@@ -243,9 +310,8 @@ async function handleAi(request, env) {
 
   } catch (e) {
     return jsonResponse({
-      error: "AI backend onbereikbaar",
-      detail: e.message || "onbekende fout"
-    }, 502, corsHeaders);
+      error: "AI backend onbereikbaar"
+    }, e.name === "TimeoutError" ? 504 : 502, corsHeaders);
   }
 }
 
@@ -265,6 +331,10 @@ async function handleX(request, env) {
     return jsonResponse({ error: "Origin niet toegestaan" }, 403, corsHeaders);
   }
 
+  if (request.method !== "GET") {
+    return jsonResponse({ error: "Method not allowed" }, 405, { ...corsHeaders, Allow: "GET, OPTIONS" });
+  }
+
   var ip = getClientIp(request);
   var rl = await checkRateLimit(env, ip, "x", RATE_LIMIT.X_PER_HOUR);
   if (!rl.allowed) {
@@ -279,13 +349,14 @@ async function handleX(request, env) {
 
   try {
     var r = await fetch("https://nitter.net/" + user + "/rss", {
+      signal: resourceSignal(request),
+      redirect: "error",
       headers: { "User-Agent": "Mozilla/5.0 WAR-DESK" }
     });
     if (!r.ok) {
       return jsonResponse({ error: "Bron gaf HTTP " + r.status }, r.status, corsHeaders);
     }
-    var text = await r.text();
-    return new Response(text, {
+    return new Response(r.body, {
       status: 200,
       headers: Object.assign({}, corsHeaders, {
         "Content-Type": "application/rss+xml; charset=utf-8",
@@ -293,7 +364,7 @@ async function handleX(request, env) {
       })
     });
   } catch (e) {
-    return jsonResponse({ error: "Kon X feed niet ophalen", detail: e.message }, 502, corsHeaders);
+    return jsonResponse({ error: "Kon X feed niet ophalen" }, e.name === "TimeoutError" ? 504 : 502, corsHeaders);
   }
 }
 
@@ -325,47 +396,75 @@ async function handleProxy(request, env) {
     return jsonResponse({ error: "Geen url parameter" }, 400, corsHeaders);
   }
 
-  /* Alleen http(s) toestaan */
-  if (!/^https?:\/\//i.test(target)) {
-    return jsonResponse({ error: "Ongeldige URL (alleen http/https)" }, 400, corsHeaders);
+  if (!["GET", "HEAD", "POST"].includes(request.method)) {
+    return jsonResponse({ error: "Method not allowed" }, 405, {
+      ...corsHeaders, Allow: "GET, HEAD, POST, OPTIONS"
+    });
   }
 
-  /* Blokkeer bekende kwaadaardige hosts */
-  var blocked = ["localhost", "127.0.0.1", "0.0.0.0", "169.254.", "10.", "192.168."];
-  for (var i = 0; i < blocked.length; i++) {
-    if (target.indexOf(blocked[i]) !== -1) {
-      return jsonResponse({ error: "URL niet toegestaan" }, 403, corsHeaders);
+  const allowedHosts = new Set((env?.PROXY_ALLOWED_HOSTS || "").toLowerCase()
+    .split(",").map(host => host.trim()).filter(Boolean));
+
+  let destination;
+  try {
+    destination = parseProxyDestination(target, allowedHosts);
+  } catch {
+    return jsonResponse({ error: "Ongeldige URL" }, 400, corsHeaders);
+  }
+  if (!destination) return jsonResponse({ error: "URL niet toegestaan" }, 403, corsHeaders);
+
+  const options = {
+    method: request.method,
+    redirect: "manual",
+    signal: resourceSignal(request),
+    headers: { "User-Agent": "Mozilla/5.0 WAR-DESK", Accept: "*/*" }
+  };
+  if (request.method === "POST") {
+    try {
+      options.body = await readRequestBody(request);
+    } catch {
+      return jsonResponse({ error: "Kon request body niet lezen" }, 400, corsHeaders);
     }
+    if (options.body === null) {
+      return jsonResponse({ error: "Request te groot (max 200KB)" }, 413, corsHeaders);
+    }
+    options.headers["Content-Type"] = request.headers.get("Content-Type") || "application/json";
   }
 
   try {
-    var targetUrl = new URL(target);
-    var method = request.method;
-    var options = {
-      method: method,
-      headers: {
-        "User-Agent": "Mozilla/5.0 WAR-DESK",
-        "Accept": "*/*"
+    for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+      const response = await fetch(destination, options);
+      if (!REDIRECT_STATUSES.has(response.status)) {
+        const headers = {
+          ...corsHeaders,
+          "Cache-Control": "no-store",
+          "Content-Security-Policy": "sandbox; default-src 'none'",
+          "X-Content-Type-Options": "nosniff"
+        };
+        const contentType = response.headers.get("Content-Type");
+        if (contentType) headers["Content-Type"] = contentType;
+        return new Response(response.body, { status: response.status, headers });
       }
-    };
 
-    /* POST body doorgeven */
-    if (method === "POST") {
-      options.headers["Content-Type"] = request.headers.get("Content-Type") || "application/json";
-      options.body = await request.text();
+      await response.body?.cancel().catch(() => {});
+      const location = response.headers.get("Location");
+      if (!location || redirects === MAX_REDIRECTS) break;
+      const next = parseProxyDestination(location, allowedHosts, destination);
+      if (!next || (destination.protocol === "https:" && next.protocol !== "https:")) break;
+      if (options.method === "POST") {
+        // A POST body must never be forwarded to a different origin.
+        if (next.origin !== destination.origin) break;
+        if ([301, 302, 303].includes(response.status)) {
+          options.method = "GET";
+          delete options.body;
+          delete options.headers["Content-Type"];
+        }
+      }
+      destination = next;
     }
-
-    var r = await fetch(targetUrl.toString(), options);
-    var responseHeaders = Object.assign({}, corsHeaders);
-    var ct = r.headers.get("Content-Type");
-    if (ct) responseHeaders["Content-Type"] = ct;
-
-    return new Response(r.body, {
-      status: r.status,
-      headers: responseHeaders
-    });
+    return jsonResponse({ error: "Redirect niet toegestaan" }, 502, corsHeaders);
   } catch (e) {
-    return jsonResponse({ error: "Proxy fout", detail: e.message }, 502, corsHeaders);
+    return jsonResponse({ error: "Proxy fout" }, e.name === "TimeoutError" ? 504 : 502, corsHeaders);
   }
 }
 
@@ -378,14 +477,52 @@ async function handleHealth(request, env) {
 
   return jsonResponse({
     status: "ok",
-    version: "v2.0",
+    version: "v2.1",
     timestamp: new Date().toISOString(),
     features: {
       kv: hasKv,
+      aiRateLimiter: !!env?.AI_RATE_LIMITER,
+      newsBackend: !!env?.NEWS_BACKEND,
+      webSearch: Boolean(env?.AI_RATE_LIMITER && env?.AUTH_TOKEN && env?.GEMINI_API_KEY &&
+        /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || "")),
+      proxyHostAllowlist: !!env?.PROXY_ALLOWED_HOSTS?.trim(),
       aiBackend: hasBackend,
       originWhitelist: ALLOWED_ORIGINS.length
     }
   }, 200, buildCorsHeaders(request.headers.get("Origin")));
+}
+
+async function handleNews(request, env) {
+  const origin = request.headers.get("Origin");
+  const corsHeaders = buildCorsHeaders(origin);
+  if (!isOriginAllowed(origin, request.headers.get("Referer"))) {
+    return jsonResponse({ error: "Origin niet toegestaan" }, 403, corsHeaders);
+  }
+  if (request.method !== "GET") {
+    return jsonResponse({ error: "Method not allowed" }, 405, { ...corsHeaders, Allow: "GET, OPTIONS" });
+  }
+  if (env?.NEWS_BACKEND) {
+    try {
+      const response = await env.NEWS_BACKEND.fetch("https://wardesk-news.internal/v1/feed", {
+        signal: resourceSignal(request, 3000), redirect: "error"
+      });
+      if (response.ok && response.headers.get("Content-Type")?.includes("application/json")) {
+        return new Response(response.body, {
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=30",
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
+      }
+      await response.body?.cancel();
+      console.warn(JSON.stringify({ event: "news_backend_response_error", status: response.status }));
+    } catch (error) {
+      console.warn(JSON.stringify({ event: "news_backend_request_error", type: error.name }));
+    }
+  }
+  return jsonResponse({ error: "Nieuwsbackend tijdelijk niet beschikbaar" }, 503, corsHeaders);
 }
 
 /* ============================================================
@@ -416,14 +553,18 @@ export default {
       return handleHealth(request, env);
     }
 
+    if (path === "/news") {
+      return handleNews(request, env);
+    }
+
     if (path === "/" || path === "") {
       if (url.searchParams.has("url")) {
         return handleProxy(request, env);
       }
       return jsonResponse({
         name: "WAR DESK Worker",
-        version: "v2.0",
-        routes: ["/ai", "/x", "/health", "/?url=..."]
+        version: "v2.1",
+        routes: ["/ai", "/x", "/health", "/news", "/?url=..."]
       }, 200, buildCorsHeaders(request.headers.get("Origin")));
     }
 
