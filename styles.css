@@ -1446,3 +1446,6 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 #viewAi .apex-service-footer {display:flex;align-items:center;gap:.5rem;}
 #viewAi .apex-service-footer p {flex:1;margin:0;}
 #viewAi .apex-service-footer button:disabled {opacity:.55;cursor:default;}
+
+#viewAi #aiAccessReason,#viewAi #aiAccessHelp,#viewAi .apex-access-help {font-size:.78rem;line-height:1.45;overflow-wrap:anywhere;}
+#viewAi .apex-access-help summary {cursor:pointer;padding:.35rem 0;}

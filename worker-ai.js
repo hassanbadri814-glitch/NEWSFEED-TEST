@@ -206,7 +206,7 @@ async function handleAi(request, env) {
 
   if (!env) return jsonResponse({ error: "AI tijdelijk niet beschikbaar" }, 503, corsHeaders);
   if (env.AUTH_TOKEN && request.headers.get("X-Auth-Token") !== env.AUTH_TOKEN) {
-    return jsonResponse({ error: "Er is een geldige AI-toegangscode nodig." }, 401, corsHeaders);
+    return jsonResponse({ error: "Er is een geldige Wardesk AI-toegangscode nodig.", code: "AI_ACCESS_REQUIRED" }, 401, corsHeaders);
   }
 
   if (env.AI_RATE_LIMITER) {
@@ -295,6 +295,12 @@ async function handleAi(request, env) {
       },
       body: JSON.stringify(payload)
     });
+
+    // A provider authentication error must never be treated as a rejected Wardesk code.
+    if (aiResponse.status === 401 || aiResponse.status === 403) {
+      try { await aiResponse.body?.cancel(); } catch {}
+      return jsonResponse({ error: "De achterliggende AI-dienst weigert toegang. Controleer de serverconfiguratie.", code: "AI_BACKEND_AUTH" }, 502, corsHeaders);
+    }
 
     /* Stream doorgeven aan de client */
     var responseHeaders = Object.assign({}, corsHeaders);

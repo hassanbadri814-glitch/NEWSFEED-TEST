@@ -73,3 +73,22 @@ test('does not persist a code when the Worker fails', async () => {
     new Response(null, { status: options.headers['X-Auth-Token'] ? 503 : 401 }), storage);
   assert.equal((await send({}, signal)).status, 503);
 });
+
+test('prompt distinguishes missing and previously rejected credentials',async()=>{
+  let saved='old-code';const contexts=[];
+  const storage={read:async()=>saved,clear:()=>{saved='';},save:code=>{saved=code;}};
+  const request=createAiRequest(endpoint,async(_signal,context)=>{contexts.push(context);return 'new-code';},async(_,opts)=>
+    new Response(null,{status:opts.headers['X-Auth-Token']==='new-code'?200:401}),storage);
+  assert.equal((await request({},signal)).status,200);
+  assert.deepEqual(contexts,[{rejected:true}]);
+  assert.equal(saved,'new-code');
+});
+test('aborting during the access prompt prevents a second request',async()=>{
+  const controller=new AbortController();let calls=0,started;
+  const waiting=new Promise(resolve=>{started=resolve;});
+  const request=createAiRequest(endpoint,async()=>{started();return new Promise(()=>{});},async()=>{calls++;return new Response(null,{status:401});});
+  const result=request({},controller.signal);
+  await waiting;controller.abort();
+  await assert.rejects(result,{name:'AbortError'});
+  assert.equal(calls,1);
+});

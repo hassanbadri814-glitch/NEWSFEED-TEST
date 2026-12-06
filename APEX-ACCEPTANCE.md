@@ -43,3 +43,7 @@ First CI run 47637444789: backend 6/6 and Android staging 91 files passed. Root 
 Offline acceptance run 47637564722 at f0ede793f97d09d440b76d39b557409cb288907f: 122/122 root web tests, 6/6 backend tests and 91 staged web assets passed. Subsequent commits require a fresh run.
 
 Service configuration UI: expand the compact service panel, verify old workers report newly introduced flags as unknown, refresh without calling an AI model, and verify an explicit web-disabled flag hides web mode. Failed health requests must show unknown status; the last confirmed mode is preserved on a transient connection error. Live AI quality still requires a separate authorized test. No production deployment performed.
+
+## AI access help
+
+The access dialog explains the separate AUTH_TOKEN configured in Worker newsfeed2, never the provider API key. Verify first access, rejected stored credentials, cancellation while the dialog is open, accepted Android secure storage when available, and provider 401/403 mapped to backend error 502 rather than a user access challenge. Secret rotation is an administrator action; never place an actual code in the repository or APK. No live secret changed in this revision.

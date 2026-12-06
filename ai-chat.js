@@ -1010,12 +1010,16 @@
     return meta;
   }
 
-  function askForAccessCode(signal){
+  function askForAccessCode(signal, context){
     var dialog = $("aiAccessDialog");
     var form = $("aiAccessForm");
     var input = $("aiAccessCode");
     var cancel = $("aiAccessCancel");
     if (!dialog?.showModal || dialog.open || signal.aborted) return Promise.resolve("");
+    var explanation=$("aiAccessReason");
+    if(explanation)explanation.textContent=context?.rejected
+      ?"De eerder gebruikte toegangscode is geweigerd. Voer de huidige Wardesk-code in."
+      :"De Wardesk-server is beveiligd. Voer de ingestelde toegangscode in.";
     return new Promise(function(resolve){
       function submit(event){
         event.preventDefault();
@@ -1052,7 +1056,7 @@
       } catch(e){
         if (signal.aborted) throw e;
       }
-      if (r.status === 401) friendly = "Er is een geldige AI-toegangscode nodig.";
+      if (r.status === 401) friendly = "Wardesk-toegangscode ontbreekt of is geweigerd. Gebruik de AUTH_TOKEN van de Worker newsfeed2.";
       var httpErr = new Error(friendly);
       httpErr._httpStatus = r.status;
       throw httpErr;
@@ -1701,7 +1705,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.43",
+    version: "v1.44",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

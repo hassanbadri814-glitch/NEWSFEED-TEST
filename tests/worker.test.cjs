@@ -128,3 +128,21 @@ test('health reports configured capabilities without invoking providers or retur
   assert.equal(invalid.features.webSearch,true);
   assert.equal(invalid.features.researchReview,false);
 });
+
+test('provider authentication failure is not an end-user access challenge',async()=>{
+  for(const status of [401,403]){
+    let calls=0;
+    const app=worker(()=>{calls++;return new Response('provider-only secret error',{status});});
+    const env={AI_BACKEND_URL:backend,AI_RATE_LIMITER:limiter,AUTH_TOKEN:'fixture-token'};
+    const wrong=await app.fetch(request('/ai',{method:'POST',body:'{"message":"Hallo"}'}),env);
+    assert.equal(wrong.status,401);
+    assert.equal((await wrong.json()).code,'AI_ACCESS_REQUIRED');
+    assert.equal(calls,0);
+    const valid=await app.fetch(request('/ai',{method:'POST',headers:{'X-Auth-Token':'fixture-token'},body:'{"message":"Hallo"}'}),env);
+    assert.equal(valid.status,502);
+    const text=await valid.text();
+    assert.equal(JSON.parse(text).code,'AI_BACKEND_AUTH');
+    assert.ok(!text.includes('provider-only secret error'));
+    assert.equal(calls,1);
+  }
+});

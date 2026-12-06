@@ -49,10 +49,12 @@
         rememberAccepted(first);
         return first;
       }
+      const rejected = Boolean(accessCode);
       accessCode = "";
       pendingSave = false;
       storage?.clear();
-      const code = await ask(signal);
+      const code = await withAbort(ask(signal, { rejected }), signal);
+      if (signal?.aborted) throw signal.reason || new DOMException("Gestopt", "AbortError");
       if (!code) return first;
       await first.body?.cancel().catch(() => {});
       accessCode = code;

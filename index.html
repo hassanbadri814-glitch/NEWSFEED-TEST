@@ -132,7 +132,7 @@ if (androidAppVersion) {
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=17.0">
+<link rel="stylesheet" href="styles.css?v=17.1">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -435,9 +435,12 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     </header>
     <dialog class="ai-access" id="aiAccessDialog" aria-labelledby="aiAccessTitle">
       <form id="aiAccessForm">
-        <h2 id="aiAccessTitle">AI ontgrendelen</h2>
-        <label for="aiAccessCode">Toegangscode</label>
-        <input id="aiAccessCode" type="password" required maxlength="1024" autocomplete="off" autofocus>
+        <h2 id="aiAccessTitle">APEX · AI ontgrendelen</h2>
+        <p id="aiAccessReason" role="status">De Wardesk-server is beveiligd.</p>
+        <label for="aiAccessCode">Wardesk-toegangscode</label>
+        <input id="aiAccessCode" type="password" required maxlength="1024" autocomplete="off" aria-describedby="aiAccessHelp" autofocus>
+        <p id="aiAccessHelp">Gebruik de waarde van AUTH_TOKEN bij Cloudflare Worker newsfeed2. Geen Gemini API-sleutel of Android-pincode. Op Android wordt een geaccepteerde code beveiligd opgeslagen wanneer de opslagbridge beschikbaar is.</p>
+        <details class="apex-access-help"><summary>Code vergeten?</summary><p>Open Cloudflare, Workers &amp; Pages, newsfeed2, Settings, Variables and Secrets. Stel daar zo nodig AUTH_TOKEN opnieuw in. De oude code vervalt na activering. Deel de code niet.</p></details>
         <div class="ai-access-actions">
           <button type="button" id="aiAccessCancel">Annuleren</button>
           <button type="submit">Verder</button>
@@ -1072,11 +1075,11 @@ document.addEventListener("DOMContentLoaded", function(){
 <script src="vod-v24.js?v=14.32" defer></script>
 <script src="ai-stream.js?v=1.0" defer></script>
 <script src="ai-context.js?v=1.3" defer></script>
-<script src="ai-access.js?v=1.2" defer></script>
+<script src="ai-access.js?v=1.3" defer></script>
 <script src="ai-memory.js?v=1.7" defer></script>
 <script src="ai-history.js?v=1.0" defer></script>
 <script src="ai-library-view.js?v=1.0" defer></script>
-<script src="ai-chat.js?v=1.43" defer></script>
+<script src="ai-chat.js?v=1.44" defer></script>
 
 <script src="ai-ui.js?v=2.2" defer></script>
 <script src="enhancements.js?v=1.4" defer></script>
