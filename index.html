@@ -132,7 +132,7 @@ if (androidAppVersion) {
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=16.5">
+<link rel="stylesheet" href="styles.css?v=16.6">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -406,9 +406,22 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
   </section>
 
   <section class="view" id="viewAi" role="tabpanel" aria-labelledby="tabAi" hidden>
-    <div class="section-head">
-      <h2>AI Assistent</h2><button type="button" id="apexLibraryOpen" class="ai-action-btn">APEX kennisbank</button>
-    </div>
+    <header class="apex-command">
+      <div class="apex-command-top">
+        <div class="apex-emblem" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 3 35 12v16L20 37 5 28V12Z"/><path d="m11 27 9-17 9 17M15 21h10"/><circle cx="20" cy="20" r="13" stroke-dasharray="2 5"/></svg></div>
+        <div class="apex-brand"><span class="apex-kicker">WAR DESK / INTELLIGENCE</span><h2>APEX<span> / </span>AI</h2></div>
+        <button type="button" id="apexLibraryOpen" class="apex-control" aria-label="Open APEX kennisbank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg><span>Kennisbank</span></button>
+      </div>
+      <div class="apex-statusbar">
+        <span id="apexRequestStatus" role="status" aria-live="polite" data-state="idle">Geen actief onderzoek</span>
+        <span id="apexModeStatus">Nieuwscontext</span>
+      </div>
+      <details class="apex-capabilities">
+        <summary>Onderzoeksmethoden</summary>
+        <div class="apex-methods"><span>Bronkritiek</span><span>Diplomatie</span><span>Economie</span><span>Geschiedenis</span><span>Humanitaire context</span><span>Alternatieve verklaringen</span></div>
+        <p>Internetonderzoek en modelreviews zijn afhankelijk van de geconfigureerde dienst. Geen onafhankelijke feitenverificatie.</p>
+      </details>
+    </header>
     <dialog class="ai-access" id="aiAccessDialog" aria-labelledby="aiAccessTitle">
       <form id="aiAccessForm">
         <h2 id="aiAccessTitle">AI ontgrendelen</h2>
@@ -422,17 +435,17 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     </dialog>
     <dialog class="ai-access" id="apexLibraryDialog" aria-labelledby="apexLibraryTitle">
       <h2 id="apexLibraryTitle">APEX kennisbank</h2>
-      <p>Alleen handmatig bewaarde onderzoeken. Lokaal opgeslagen, niet opnieuw geverifieerd en niet automatisch naar AI verzonden.</p>
+      <p class="apex-library-intro">Handmatig opgeslagen onderzoeken · lokaal · niet opnieuw geverifieerd.</p><p id="apexLibraryCount" role="status" aria-live="polite"></p>
       <label for="apexLibraryQuery">Zoek in onderzoeken (ook Engelse, Duitse, Franse en Spaanse beleidstermen)</label>
       <input id="apexLibraryQuery" type="search" maxlength="200" autocomplete="off">
-      <div id="apexLibraryResults" style="max-height:50vh;overflow:auto"></div>
+      <div id="apexLibraryResults" class="apex-library-results"></div>
       <div class="ai-access-actions"><button type="button" id="apexLibraryClear">Wis kennisbank</button><button type="button" id="apexLibraryClose">Sluiten</button></div>
     </dialog>
     <div class="ai-chat">
       <div class="ai-messages" id="aiMessages"></div>
-      <label class="ai-web-search" id="aiWebSearchControl" hidden><input type="checkbox" id="aiWebSearch"> Zoek op internet</label>
+      <label class="ai-web-search apex-mode-control" id="aiWebSearchControl" hidden><input type="checkbox" id="aiWebSearch"><span><strong>Internetonderzoek</strong><small>Actuele publieke bronnen · extra modelkosten mogelijk</small></span></label>
       <div class="ai-input-wrap">
-        <textarea id="aiInput" placeholder="Stel een vraag..." rows="1"></textarea>
+        <textarea id="aiInput" placeholder="Stel je onderzoeksvraag…" aria-label="Onderzoeksvraag" rows="1"></textarea>
         <button class="ai-send-btn" id="aiSendBtn" aria-label="Versturen">➤</button>
         <button class="ai-clear-btn" id="aiClearBtn" aria-label="Gesprek wissen">🗑</button>
       </div>
@@ -1047,7 +1060,7 @@ document.addEventListener("DOMContentLoaded", function(){
 <script src="ai-context.js?v=1.2" defer></script>
 <script src="ai-access.js?v=1.2" defer></script>
 <script src="ai-memory.js?v=1.3" defer></script>
-<script src="ai-chat.js?v=1.34" defer></script>
+<script src="ai-chat.js?v=1.35" defer></script>
 
 <script src="ai-ui.js?v=2.2" defer></script>
 <script src="enhancements.js?v=1.4" defer></script>

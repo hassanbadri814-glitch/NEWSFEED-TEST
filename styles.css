@@ -1365,3 +1365,64 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 .card-evidence summary, .territory-results summary { cursor: pointer; }
 .card-evidence a, .territory-results details a { display: block; color: var(--ink); margin-block: .3rem; }
 .territory-results details strong { display: block; margin-top: .5rem; }
+
+/* APEX research workspace: isolated from other WAR DESK tabs. */
+#viewAi .apex-command { --apex-edge:#527b9c; --apex-accent:#a8d7f4; padding:.75rem; margin-bottom:.65rem; border:1px solid var(--line-2); border-top:2px solid var(--apex-edge); border-radius:14px; background:linear-gradient(125deg,#142335 0%,#0b1422 68%,#172839 100%); color:#e4f0ff; }
+#viewAi .apex-command-top { display:flex; align-items:center; gap:.65rem; min-width:0; }
+#viewAi .apex-emblem { width:42px; height:42px; flex:none; display:grid; place-items:center; color:var(--apex-accent); border:1px solid #50708e; background:#0b1522; border-radius:10px; }
+#viewAi .apex-emblem svg { width:32px; height:32px; }
+#viewAi .apex-brand { flex:1; min-width:0; }
+#viewAi .apex-kicker { font:600 .61rem/1.3 system-ui,sans-serif; letter-spacing:.12em; color:#9fbad1; }
+#viewAi .apex-brand h2 { font:750 1.4rem/1.15 system-ui,sans-serif; letter-spacing:.065em; margin:.12rem 0 0; color:#ecf5ff; }
+#viewAi .apex-brand h2 span { color:#6b95b6; }
+#viewAi .apex-control { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; min-height:44px; padding:.4rem .6rem; color:#d5e9ff; background:#192d42; border:1px solid #456581; border-radius:8px; font:600 .75rem system-ui,sans-serif; cursor:pointer; }
+#viewAi .apex-control svg { width:18px; height:18px; flex:none; }
+#viewAi .apex-statusbar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem .6rem; font-size:.72rem; color:#bcd1e5; border-top:1px solid #31465c; margin-top:.65rem; padding-top:.5rem; }
+#viewAi #apexRequestStatus::before { content:""; display:inline-block; width:7px; height:7px; margin-right:.4rem; border-radius:50%; background:#8aa3b8; }
+#viewAi #apexRequestStatus[data-state="busy"]::before { background:#e9ba73; box-shadow:0 0 6px #e9ba73; }
+#viewAi .apex-capabilities { margin-top:.35rem; font-size:.72rem; }
+#viewAi .apex-capabilities summary { cursor:pointer; padding:.4rem 0; color:#c9e0f3; }
+#viewAi .apex-methods { display:flex; flex-wrap:wrap; gap:.3rem; padding:.25rem 0; }
+#viewAi .apex-methods span { border:1px solid #36516a; border-radius:5px; padding:.22rem .4rem; color:#c7dded; }
+#viewAi .apex-capabilities p { margin:.4rem 0 0; color:#b4c9d9; }
+#viewAi .ai-messages { padding:.75rem; }
+#viewAi .ai-welcome { text-align:left; padding:1.15rem .35rem; max-width:42rem; width:100%; align-self:center; }
+#viewAi .ai-welcome-title { font:700 clamp(1.05rem,3vw,1.4rem)/1.3 system-ui,sans-serif; margin:.4rem 0; }
+#viewAi .ai-welcome-text { margin:0 0 1rem; max-width:none; }
+#viewAi .ai-suggestions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:none; gap:.45rem; }
+#viewAi .ai-sugg { min-height:64px; display:flex; flex-direction:column; gap:.25rem; padding:.65rem; overflow-wrap:anywhere; }
+#viewAi .ai-sugg strong { font-size:.73rem; color:var(--ink); }
+#viewAi .ai-sugg span { font-size:.72rem; }
+#viewAi .ai-msg-ai { max-width:min(100%,48rem); width:fit-content; min-width:0; }
+#viewAi .ai-msg-actions { opacity:1; }
+#viewAi .ai-msg-actions .ai-action-btn { min-width:40px; min-height:40px; }
+#viewAi .apex-mode-control { padding:.45rem .75rem; border-top:1px solid var(--line); }
+#viewAi .apex-mode-control[hidden] { display:none; }
+#viewAi .apex-mode-control span { display:flex; flex-direction:column; gap:.12rem; font-size:.78rem; }
+#viewAi .apex-mode-control small { font-size:.68rem; color:var(--ink-2); }
+#viewAi .apex-mode-control input { width:18px; height:18px; flex:none; }
+#viewAi .apex-research .ai-source-title { display:block; overflow:visible; white-space:normal; overflow-wrap:anywhere; }
+#viewAi .apex-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; padding:.25rem 0; }
+#viewAi .apex-metrics div { display:flex; flex-direction:column; border:1px solid var(--line-2); padding:.45rem .6rem; border-radius:8px; color:var(--ink-2); font-size:.7rem; }
+#viewAi .apex-metrics strong { font:700 1.25rem/1.2 system-ui,sans-serif; color:var(--ink); font-variant-numeric:tabular-nums; }
+#viewAi .apex-mini-count { font-weight:400; font-size:.68rem; color:var(--ink-2); margin-left:.3rem; }
+#viewAi .apex-specialist { border:1px solid var(--line-2); border-radius:8px; overflow:hidden; }
+#viewAi .apex-specialist summary { padding:.65rem; color:var(--ink); cursor:pointer; font-size:.78rem; font-weight:650; }
+#viewAi #apexLibraryDialog { width:min(46rem,94vw); max-height:85dvh; overflow:auto; }
+#viewAi .apex-library-intro,#viewAi #apexLibraryCount { font-size:.76rem; color:var(--ink-2); margin:.4rem 0; }
+#viewAi #apexLibraryQuery { width:100%; box-sizing:border-box; margin:.35rem 0; }
+#viewAi .apex-library-results { max-height:50vh; overflow:auto; overscroll-behavior:contain; }
+#viewAi .apex-library-results .ai-action-btn { display:inline-flex; width:auto; height:auto; padding:.4rem .6rem; min-height:44px; font-size:.75rem; }
+#viewAi :is(button,input,textarea,summary):focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+@media (max-width:360px) {
+  #viewAi .apex-command { padding:.6rem; }
+  #viewAi .apex-brand h2 { font-size:1.15rem; }
+  #viewAi .apex-control { padding:.35rem; font-size:.68rem; }
+  #viewAi .apex-emblem { width:34px;height:34px; }
+  #viewAi .apex-emblem svg { width:26px;height:26px; }
+  #viewAi .ai-suggestions { grid-template-columns:1fr; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #viewAi .ai-sugg,#viewAi .ai-action-btn,#viewAi .ai-send-btn { transition:none; }
+  #viewAi .ai-typing span,#viewAi .ai-cursor { animation:none; }
+}

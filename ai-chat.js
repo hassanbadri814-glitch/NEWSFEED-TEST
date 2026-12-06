@@ -419,7 +419,20 @@
     });
   }
 
+  function updateApexStatus(){
+    var request=$("apexRequestStatus"),mode=$("apexModeStatus");
+    if(request){
+      request.textContent=AI.sending?"Onderzoek wordt verwerkt":"Geen actief onderzoek";
+      request.dataset.state=AI.sending?"busy":"idle";
+    }
+    if(mode){
+      var enabled=$("aiWebSearchControl")?.hidden===false && $("aiWebSearch")?.checked===true;
+      mode.textContent=enabled?"Internetonderzoek":"Nieuwscontext";
+    }
+  }
+
   function updateSendButtonState(){
+    updateApexStatus();
     var sendBtn = $("aiSendBtn");
     if (!sendBtn) return;
     if (AI.sending) {
@@ -450,15 +463,14 @@
       container.innerHTML =
         dayHtml +
         '<div class="ai-welcome">' +
-          '<div class="ai-welcome-icon">🤖</div>' +
-          '<div class="ai-welcome-title">WAR DESK AI</div>' +
-          '<div class="ai-welcome-text">Stel een vraag over het nieuws, militaire conflicten of vraag om uitleg.</div>' +
+          '<div class="apex-kicker">RESEARCH WORKSPACE</div>' +
+          '<div class="ai-welcome-title">Analyse begint met een vraag.</div>' +
+          '<div class="ai-welcome-text">Vergelijk publieke bronnen, onderzoek historische context en beoordeel onzekere berichtgeving.</div>' +
           '<div class="ai-suggestions">' +
-            '<button class="ai-sugg" data-q="Wat is het belangrijkste nieuws vandaag?">Belangrijkste nieuws</button>' +
-            '<button class="ai-sugg" data-q="Geef een militaire overzicht">⚔️ Militair overzicht</button>' +
-            '<button class="ai-sugg" data-q="Wat gebeurt er in Oekraïne?">Wat gebeurt in Oekraïne?</button>' +
-            '<button class="ai-sugg" data-q="Toon alle aanvallen van vandaag">Toon alle aanvallen</button>' +
-            '<button class="ai-sugg" data-q="Wat gebeurt er in Gaza en waarom?">Gaza — wat en waarom?</button>' +
+            '<button class="ai-sugg" data-q="Wat is het belangrijkste nieuws vandaag?"><strong>01 / Actualiteit</strong><span>Belangrijkste nieuws</span></button>' +
+            '<button class="ai-sugg" data-q="Analyseer de historische achtergrond van internationale diplomatie"><strong>02 / Historie</strong><span>Historische context</span></button>' +
+            '<button class="ai-sugg" data-q="Analyseer de economische gevolgen van sancties"><strong>03 / Economie</strong><span>Sancties en wereldhandel</span></button>' +
+            '<button class="ai-sugg" data-q="Hoe kan ik tegenstrijdige publieke nieuwsbronnen kritisch beoordelen?"><strong>04 / Bronkritiek</strong><span>Bewijs en onzekerheid</span></button>' +
           '</div>' +
         '</div>';
       bindSuggestions();
@@ -614,9 +626,11 @@
     };
     var description = descriptions[report.status] || descriptions.review_incomplete;
     var count = Number.isInteger(report.attributedPassageCount) ? Math.min(32,Math.max(0,report.attributedPassageCount)) : 0;
-    var html = '<details class="ai-sources"><summary class="ai-sources-toggle">APEX · Onderzoekscontrole</summary>';
-    html += '<div class="ai-sources-list"><div class="ai-source-item"><strong>' + esc(description) + '</strong>';
-    html += '<span class="ai-source-title">' + count + ' gekoppelde passages · Geen onafhankelijke feitenverificatie.</span></div>';
+    var specialists=Array.isArray(report.specialists)?report.specialists.slice(0,2):[];
+    var html = '<details class="ai-sources apex-research"><summary class="ai-sources-toggle">APEX · Onderzoekscontrole <span class="apex-mini-count">' + report.findings.slice(0,12).length + ' reviewpunten</span></summary>';
+    html += '<div class="ai-sources-list"><div class="apex-metrics"><div><strong>' + count + '</strong><span>Passages</span></div><div><strong>' + specialists.length + '</strong><span>Specialisten</span></div></div>';
+    html += '<div class="ai-source-item"><strong>' + esc(description) + '</strong>';
+    html += '<span class="ai-source-title">Geen onafhankelijke feitenverificatie.</span></div>';
     report.findings.slice(0,12).forEach(function(issue){
       if(!issue || typeof issue.note !== "string") return;
       html += '<div class="ai-source-item"><strong>' + esc(String(issue.label || "").slice(0,100)) + '</strong>';
@@ -633,7 +647,7 @@
     (Array.isArray(report.specialists) ? report.specialists.slice(0,2) : []).forEach(function(specialist){
       if(!specialist || typeof specialist.lens !== "string") return;
       var description=descriptions[specialist.status] || descriptions.review_incomplete;
-      html += '<div class="ai-source-item"><strong>' + esc(specialist.lens.slice(0,100)) + '</strong>';
+      html += '<details class="apex-specialist"><summary>' + esc(specialist.lens.slice(0,100)) + '</summary><div class="ai-source-item">';
       html += '<span class="ai-source-title">' + esc(description) + '</span>';
       (Array.isArray(specialist.findings) ? specialist.findings.slice(0,12) : []).forEach(function(issue){
         if(!issue || typeof issue.note!=="string")return;
@@ -646,7 +660,7 @@
           }catch(e){}
         });
       });
-      html += '</div>';
+      html += '</div></details>';
     });
     return html + '</div></details>';
   }
@@ -711,7 +725,7 @@
   }
 
   function bindMessageActions(){
-    document.querySelectorAll(".ai-action-btn").forEach(function(btn){
+    document.querySelectorAll("#aiMessages .ai-action-btn[data-action]").forEach(function(btn){
       btn.addEventListener("click", function(e){
         e.preventDefault();
         e.stopPropagation();
@@ -742,6 +756,7 @@
     if(!container)return;
     try{
       var records=researchLibrary().search($("apexLibraryQuery")?.value||"");
+      if($("apexLibraryCount")) $("apexLibraryCount").textContent=records.length+" gevonden onderzoeken";
       container.innerHTML=records.length?records.map(function(record){
         var date=new Date(record.researchedAt).toLocaleString("nl-NL");
         return '<details class="ai-sources"><summary class="ai-sources-toggle">'+esc(record.question)+'</summary>'+
@@ -766,7 +781,7 @@
           catch(e){if(window.showToast)window.showToast("Verwijderen mislukt");}
         });
       });
-    }catch(e){container.textContent="Lokaal archief niet beschikbaar.";}
+    }catch(e){container.textContent="Lokaal archief niet beschikbaar.";if($("apexLibraryCount")) $("apexLibraryCount").textContent="";}
   }
   function bindLibrary(){
     var dialog=$("apexLibraryDialog");
@@ -1258,7 +1273,7 @@
     lastRequestTime = now;
 
     var message = text.trim().slice(0, 4000);
-    var webSearch = $("aiWebSearch")?.checked === true;
+    var webSearch = $("aiWebSearchControl")?.hidden === false && $("aiWebSearch")?.checked === true;
     var history = AI.history.slice(-6).map(function(turn){
       return { role: turn.role, text: String(turn.text || "").slice(0, 4000) };
     });
@@ -1469,6 +1484,7 @@
     }
 
     if (clearBtn) clearBtn.addEventListener("click", clearChat);
+    $("aiWebSearch")?.addEventListener("change",updateApexStatus);
 
     initVoiceInput();
     bindDayButton();
@@ -1489,6 +1505,7 @@
       LOG("Internetzoeken kon niet worden geverifieerd");
     } finally {
       clearTimeout(timer);
+      updateApexStatus();
     }
   }
 
@@ -1515,7 +1532,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.34",
+    version: "v1.35",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,
