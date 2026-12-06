@@ -1,0 +1,22 @@
+name: Wardesk disabled preview HTTP smoke
+on:
+  push:
+    branches:
+      - codex/wardesk-audit-hardening
+    paths:
+      - scripts/check-apex-preview.mjs
+      - .github/workflows/wardesk-preview-smoke.yml
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node scripts/check-apex-preview.mjs 332fac3c287829ae783e8b2dc85a11c9f0bd2b0f

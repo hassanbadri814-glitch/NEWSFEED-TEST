@@ -53,3 +53,5 @@ Run 47638107621 on e73c546101346cb3ae95cf42a7b475ada9519544 passed 128/128 web t
 Legacy bridge acceptance: verify independent server credential, fixed target, no redirect, no recursive request, SSE forwarding, provider-auth error separation and preservation of normal chat payload. Run only on an isolated configured preview for live testing. No deployment or provider calls were made by the source changes.
 
 Isolated preview gate: test route isolation, disabled-state rejection, configuration-only health, absence of secret values and enforced preview auth/limiter. Deploy only the dedicated preview entry point under wardesk-apex-preview after offline tests pass. Do not deploy the production worker or enable AI without separate credentials and explicit configuration.
+
+Disabled preview network acceptance: execute `node scripts/check-apex-preview.mjs <deployed SHA>` on a network-enabled runner. Verify revision, disabled state, 503 rejection and five excluded routes. The separate limiter configuration must be verified via Cloudflare bindings; this disabled smoke does not exercise the limiter under traffic or call a model.

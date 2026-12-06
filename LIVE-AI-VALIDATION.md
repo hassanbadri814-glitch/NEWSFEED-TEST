@@ -41,3 +41,7 @@ The optional legacy adapter also fails closed if the preview access token is abs
 ## Isolated preview bootstrap
 
 The dedicated `wrangler.apex-preview.toml` and `worker-apex-preview.mjs` use the existing protected core only for `/health` and `/ai`. All proxy, news and other paths are excluded. The initial deployment is deliberately AI-disabled with no provider credentials or server secrets; its health response is configuration-only and includes the deployed source revision when supplied. Explicit activation, independent client authentication and a dedicated limiter are mandatory before forwarding AI requests. No production credential is copied, no provider request is made, and the current APK continues to use its existing endpoint. Live model evaluation remains a separate gate.
+
+## Disabled preview network acceptance
+
+The isolated configuration reserves rate limiter namespace 2601201 (3 requests/minute per location/key). It is not a global spending cap. The disabled-only HTTP smoke script tests the exact deployed revision, disabled AI, no-store health and excluded routes against the dedicated preview URL. The workflow is scoped to changes in the smoke script/workflow and is not a model benchmark. It sends no credential or question, and aborts if the preview is enabled or the revision differs. The deployment remains disabled until independent provider credentials and an access secret are configured. Do not copy production keys.

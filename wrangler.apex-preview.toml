@@ -11,6 +11,11 @@ AI_BACKEND_URL = ""
 AI_REVIEW_ENABLED = "false"
 AI_SPECIALISTS_ENABLED = "false"
 
+# Dedicated, low-volume burst limit, independent of production.
+[[ratelimits]]
+name = "AI_RATE_LIMITER"
+namespace_id = "2601201"
+simple = { limit = 3, period = 60 }
+
 # Intentionally no provider credentials, service bindings or proxy routes.
-# Enable AI only after configuring separate secrets, a dedicated limiter,
-# and the selected provider model in this isolated worker.
+# AI remains disabled until independent secrets and model configuration exist.
