@@ -121,6 +121,26 @@ export async function reviewResearch(question, text, grounding, env, signal, tra
   } catch { return unavailable; }
 }
 
+// Deterministic synthesis: retain the original attributed text and expose review limitations.
+export function fuseResearch(grounding, review) {
+  const valid = review.status === "model_reviewed" ? validateReview(review, grounding.passages) : null;
+  const findings = (valid?.issues || []).map(issue => ({
+    category: issue.category,
+    note: issue.note,
+    passages: issue.passageIds.map(id => ({
+      id, sourceIds: grounding.passages[id-1].sourceIds
+    }))
+  }));
+  const status = valid ? (findings.length ? "review_findings" : "review_no_findings")
+    : "review_incomplete";
+  return {
+    status, reviewStatus: valid ? "model_reviewed" : review.status,
+    sourceCount: grounding.sources.length,
+    attributedPassageCount: grounding.passages.length,
+    findings, independentlyVerified: false
+  };
+}
+
 export async function searchWeb(question, env, signal, transport = fetch) {
   const model = env.GEMINI_WEB_MODEL;
   if (!env.GEMINI_API_KEY || !/^gemini-[a-z0-9.-]+$/.test(model || "")) return null;
@@ -167,5 +187,6 @@ export async function searchWeb(question, env, signal, transport = fetch) {
     : { status: "not_requested", issues: [], independentlyVerified: false };
   return { response: text, sources: grounding.sources, provider: "Gemini · internet", model, webGrounded: true,
     research: { mode: research.mode, lenses: research.lenses, attributionStatus: grounding.attributionStatus,
-      passages: grounding.passages, independentlyVerified: false, review } };
+      passages: grounding.passages, independentlyVerified: false, review,
+      fusion: fuseResearch(grounding, review) } };
 }

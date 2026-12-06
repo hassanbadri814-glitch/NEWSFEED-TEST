@@ -13,3 +13,7 @@ The existing grounded web-search route now selects up to three deterministic pub
 ## Critical review pass
 
 An opt-in second model call reviews the initial draft and provider-attributed passages for six quality issue categories. It has no search tools, is limited to 8 seconds inside the original request deadline, and returns validated issue metadata, never a factual verification verdict. Failed, disabled, oversized or unattributed reviews are explicitly distinguished. The initial answer is preserved; review metadata is not yet surfaced in the client. Preview enables AI_REVIEW_ENABLED; production stays disabled until latency, costs and output quality have been evaluated. GEMINI_REVIEW_MODEL can optionally select a different configured model. This does not constitute independent fact-checking, contradiction detection against actual source texts, or a full multi-agent runtime.
+
+## Deterministic fusion and chat integration
+
+The fusion stage preserves the original grounded answer and attaches validated review findings, their passage IDs and source IDs, and a distinct incomplete-review status. It does not rewrite the model's answer or certify claims. The chat stores a compact normalized report in history and renders a collapsible APEX review panel, escaping model notes and allowing HTTPS links only. Live web queries bypass the response cache to avoid hiding changed research results. Existing normal chat and streaming paths remain in place. The panel still requires live Android/WebView validation. No deployment or APK build.

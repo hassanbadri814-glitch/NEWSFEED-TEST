@@ -485,6 +485,7 @@
       if (msg.role === "ai" && msg.sources && msg.sources.length){
         html += renderSources(msg.sources);
       }
+      if (msg.role === "ai" && msg.research) html += renderResearch(msg.research);
       if (msg.role === "ai" && !msg.error){
         html += '<div class="ai-msg-actions">';
         html += '<button class="ai-action-btn" data-action="copy" data-idx="' + idx + '" title="Kopieer">📋</button>';
@@ -554,6 +555,70 @@
         }
       });
     });
+  }
+
+  // Keep the report compact and treat model notes as plain text, never HTML.
+  function normalizeResearch(data, rawSources){
+    if (!data || data.mode !== "research" || !data.fusion) return null;
+    var report = data.fusion;
+    var status = ["review_findings","review_no_findings","review_incomplete"].includes(report.status)
+      ? report.status : "review_incomplete";
+    var sourceList = Array.isArray(rawSources) ? rawSources.slice(0,8) : [];
+    var labels = {missing_evidence:"Ontbrekende onderbouwing",conflicting_accounts:"Mogelijke tegenstrijdigheid",
+      date_uncertainty:"Onzekere datering",source_dependence:"Bronafhankelijkheid",
+      overconfidence:"Te stellige conclusie",alternative_explanation:"Alternatieve verklaring"};
+    var findings = [];
+    if(status === "review_findings" && Array.isArray(report.findings)){
+      report.findings.slice(0,12).forEach(function(issue){
+        if(!Object.prototype.hasOwnProperty.call(labels,issue?.category) || typeof issue.note !== "string" || !issue.note.trim()) return;
+        var ids = new Set();
+        (Array.isArray(issue.passages) ? issue.passages.slice(0,8) : []).forEach(function(p){
+          (Array.isArray(p?.sourceIds) ? p.sourceIds.slice(0,8) : []).forEach(function(id){
+            if(Number.isInteger(id) && id>=1 && id<=sourceList.length) ids.add(id);
+          });
+        });
+        var refs = [...ids].map(function(id){
+          var source = sourceList[id-1];
+          try {
+            var url = new URL(source.link);
+            if(url.protocol !== "https:" || url.username || url.password) return null;
+            return {title:String(source.title || url.hostname).slice(0,200),link:url.href};
+          } catch(e){ return null; }
+        }).filter(Boolean);
+        findings.push({label:labels[issue.category],note:issue.note.trim().slice(0,600),sources:refs});
+      });
+    }
+    if(status === "review_findings" && !findings.length) status = "review_incomplete";
+    return { status:status, attributedPassageCount:Number.isInteger(report.attributedPassageCount)
+      ? Math.min(32,Math.max(0,report.attributedPassageCount)) : 0, findings:findings };
+  }
+
+  function renderResearch(report){
+    if(!report || !Array.isArray(report.findings)) return "";
+    var descriptions = {
+      review_findings:"AI-review signaleert aandachtspunten.",
+      review_no_findings:"De AI-review rapporteerde geen aandachtspunten.",
+      review_incomplete:"Geen volledige AI-review beschikbaar."
+    };
+    var description = descriptions[report.status] || descriptions.review_incomplete;
+    var count = Number.isInteger(report.attributedPassageCount) ? Math.min(32,Math.max(0,report.attributedPassageCount)) : 0;
+    var html = '<details class="ai-sources"><summary class="ai-sources-toggle">APEX · Onderzoekscontrole</summary>';
+    html += '<div class="ai-sources-list"><div class="ai-source-item"><strong>' + esc(description) + '</strong>';
+    html += '<span class="ai-source-title">' + count + ' gekoppelde passages · Geen onafhankelijke feitenverificatie.</span></div>';
+    report.findings.slice(0,12).forEach(function(issue){
+      if(!issue || typeof issue.note !== "string") return;
+      html += '<div class="ai-source-item"><strong>' + esc(String(issue.label || "").slice(0,100)) + '</strong>';
+      html += '<span class="ai-source-title">' + esc(issue.note.slice(0,600)) + '</span>';
+      (Array.isArray(issue.sources) ? issue.sources.slice(0,8) : []).forEach(function(source){
+        try {
+          var url = new URL(source.link);
+          if(url.protocol !== "https:" || url.username || url.password) return;
+          html += '<a class="ai-source-name" href="' + esc(url.href) + '" target="_blank" rel="noopener noreferrer">' + esc(String(source.title || url.hostname).slice(0,200)) + '</a>';
+        } catch(e){}
+      });
+      html += '</div>';
+    });
+    return html + '</div></details>';
   }
 
   function renderSources(sources){
@@ -1128,9 +1193,9 @@
 
     try {
       if (!webSearch) articles = await WDAIAccess.withAbort(buildArticleContext(message, MAX_ARTICLES, history), signal);
-      var cacheKey = hashMessage(JSON.stringify([message, history, articles, webSearch]));
+      var cacheKey = hashMessage(JSON.stringify([message, history, articles, webSearch, "research-v1"]));
       var cached = responseCache[cacheKey];
-      if (cached && (Date.now() - cached.t) < CACHE_MAX_AGE && cacheKey.indexOf(DAYOVERVIEW_CACHE_PREFIX) !== 0){
+      if (!webSearch && cached && (Date.now() - cached.t) < CACHE_MAX_AGE && cacheKey.indexOf(DAYOVERVIEW_CACHE_PREFIX) !== 0){
         LOG("Antwoord uit cache");
         AI.streaming.text = cached.text;
         updateStreamingDom(cached.text);
@@ -1195,17 +1260,19 @@
         } catch(e){ return false; }
       }).slice(0, 8) : WDAIContext.matchCitations(AI.streaming.sources, articles);
 
+      var research = webSearch ? normalizeResearch(result.data?.research, result.data?.sources) : null;
       AI.history.push({
         role: "ai",
         text: finalText,
         sources: sources,
+        ...(research ? { research: research } : {}),
         provider: AI.streaming.provider || "",
         model: AI.streaming.model || ""
       });
       if (AI.history.length > 80) AI.history = AI.history.slice(-80);
       saveHistory();
 
-      responseCache[cacheKey] = {
+      if (!webSearch) responseCache[cacheKey] = {
         text: finalText,
         sources: sources,
         provider: AI.streaming.provider || "",

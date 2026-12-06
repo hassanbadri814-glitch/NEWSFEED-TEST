@@ -120,3 +120,15 @@ test('review failure preserves initial answer with explicit unavailable status',
   assert.equal((await reviewResearch('Vraag','Voorbeeld',grounding,env,signal,noCall)).status,'disabled');
   assert.equal((await reviewResearch('Vraag','Voorbeeld',{sources:[],passages:[]},enabled,signal,noCall)).status,'insufficient_attribution');
 });
+
+test('fusion retains review findings and their exact passage/source associations', async () => {
+  const { fuseResearch } = await import('../worker-web-search.mjs');
+  const g={sources:[{},{}],passages:[{passage:'Een bewering',sourceIds:[2]}]};
+  const review={status:'model_reviewed',issues:[{category:'overconfidence',passageIds:[1],note:'Te stellig'}]};
+  const report=fuseResearch(g,review);
+  assert.equal(report.status,'review_findings');
+  assert.deepEqual(report.findings[0].passages,[{id:1,sourceIds:[2]}]);
+  assert.equal(report.independentlyVerified,false);
+  assert.equal(fuseResearch(g,{status:'model_reviewed',issues:[]}).status,'review_no_findings');
+  assert.equal(fuseResearch(g,{status:'unavailable',issues:[]}).status,'review_incomplete');
+});
