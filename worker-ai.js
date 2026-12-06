@@ -489,6 +489,9 @@ async function handleProxy(request, env) {
 async function handleHealth(request, env) {
   var hasKv = !!(env && env.RATE_LIMIT_KV);
   var hasBackend = !!(env && env.AI_BACKEND_URL);
+  var webConfigured = Boolean(env?.AI_RATE_LIMITER && env?.AUTH_TOKEN && env?.GEMINI_API_KEY &&
+    /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || ""));
+  var reviewModelConfigured = /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_REVIEW_MODEL || env?.GEMINI_WEB_MODEL || "");
 
   return jsonResponse({
     status: "ok",
@@ -499,8 +502,9 @@ async function handleHealth(request, env) {
       aiRateLimiter: !!env?.AI_RATE_LIMITER,
       proxyRateLimiter: !!env?.PROXY_RATE_LIMITER,
       newsBackend: !!env?.NEWS_BACKEND,
-      webSearch: Boolean(env?.AI_RATE_LIMITER && env?.AUTH_TOKEN && env?.GEMINI_API_KEY &&
-        /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || "")),
+      webSearch: webConfigured,
+      researchReview: webConfigured && reviewModelConfigured && env?.AI_REVIEW_ENABLED === "true",
+      researchSpecialists: webConfigured && reviewModelConfigured && env?.AI_SPECIALISTS_ENABLED === "true",
       proxyHostAllowlist: !!env?.PROXY_ALLOWED_HOSTS?.trim(),
       aiBackend: hasBackend,
       originWhitelist: ALLOWED_ORIGINS.length

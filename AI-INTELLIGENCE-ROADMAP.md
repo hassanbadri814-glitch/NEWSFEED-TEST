@@ -69,3 +69,7 @@ Apex keeps one local library instance and reuses normalized searchable fields on
 ## Deferred archive report rendering
 
 The library initially creates only summary rows, not full answer, source and specialist DOM trees. Expanding a record mounts its body and actions once; closing removes the body and opening again reconstructs it. Search replacement and closing the library release the report DOM. The local archive and its storage limits remain unchanged. Actual Node 22 tests exercise the lazy rendering module with fixture DOM objects; a physical WebView benchmark and full-suite run remain pending.
+
+## Service configuration visibility
+
+APEX adds a collapsed service panel and a bounded manual health refresh. The worker reports boolean configuration presence for review and specialists, without returning secrets or invoking models. Older health contracts remain supported and unreported features display unknown. This is not a service uptime or model-quality guarantee. Neural embeddings remain deferred pending a model, privacy and resource evaluation; no new model dependency or external service is introduced by this change.

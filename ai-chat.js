@@ -1622,26 +1622,58 @@
     if (clearBtn) clearBtn.addEventListener("click", clearChat);
     $("aiWebSearch")?.addEventListener("change",updateApexStatus);
     $("apexFollowContext")?.addEventListener("change",updateApexStatus);
+    $("apexCheckServices")?.addEventListener("click",revealSupportedWebSearch);
 
     initVoiceInput();
     bindDayButton();
     bindLibrary();
   }
 
+  function serviceSnapshot(data){
+    const features=data?.status==="ok"&&data.features&&typeof data.features==="object"?data.features:null;
+    const state=key=>typeof features?.[key]==="boolean"?features[key]:null;
+    return {chat:state("aiBackend"),web:state("webSearch"),review:state("researchReview"),specialists:state("researchSpecialists")};
+  }
+
+  var serviceCheckRunning=false;
   async function revealSupportedWebSearch(){
-    var control = $("aiWebSearchControl");
-    if (!control) return;
-    var controller = new AbortController();
-    var timer = setTimeout(function(){ controller.abort(); }, 5000);
-    try {
-      var response = await fetch(new URL("/health", WORKER_URL), {
-        credentials: "omit", redirect: "error", signal: controller.signal
+    if(serviceCheckRunning)return;
+    var control=$("aiWebSearchControl"),button=$("apexCheckServices"),status=$("apexServiceStatus");
+    if(!control)return;
+    serviceCheckRunning=true;
+    if(button)button.disabled=true;
+    if(status)status.textContent="Configuratie controleren…";
+    var controller=new AbortController();
+    var timer=setTimeout(()=>controller.abort(),5000);
+    var snapshot=serviceSnapshot(null),received=false;
+    try{
+      var response=await fetch(new URL("/health",WORKER_URL),{
+        credentials:"omit",redirect:"error",cache:"no-store",signal:controller.signal
       });
-      if (response.ok && (await response.json()).features?.webSearch === true) control.hidden = false;
-    } catch(e) {
-      LOG("Internetzoeken kon niet worden geverifieerd");
-    } finally {
+      if(response.ok){
+        var data=await response.json();
+        if(data?.status==="ok"&&data.features&&typeof data.features==="object"){
+          snapshot=serviceSnapshot(data);
+          received=true;
+        }
+      }
+    }catch(e){LOG("Dienstconfiguratie niet bereikbaar");}
+    finally{
       clearTimeout(timer);
+      serviceCheckRunning=false;
+      if(button)button.disabled=false;
+      // Preserve a previously confirmed mode on a transient connection error.
+      // An explicit false from the worker overrides the previous result.
+      if(snapshot.web!==null){
+        control.hidden=!snapshot.web;
+        if(!snapshot.web&&$("aiWebSearch"))$("aiWebSearch").checked=false;
+      }
+      var label=value=>value===true?"Gemeld als ingesteld":value===false?"Niet ingesteld":"Onbekend";
+      for(var [key,id] of [["chat","apexServiceChat"],["web","apexServiceWeb"],["review","apexServiceReview"],["specialists","apexServiceSpecialists"]]){
+        var item=$(id);
+        if(item){item.textContent=label(snapshot[key]);item.dataset.state=snapshot[key]===true?"configured":snapshot[key]===false?"missing":"unknown";}
+      }
+      if(status)status.textContent=received?"Configuratie gemeld om "+new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})+". Geen live modeltest.":"Dienstcontrole niet beschikbaar. Probeer opnieuw.";
       updateApexStatus();
     }
   }
@@ -1669,7 +1701,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.42",
+    version: "v1.43",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

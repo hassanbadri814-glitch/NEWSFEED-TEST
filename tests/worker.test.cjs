@@ -108,3 +108,23 @@ test('proxy and X refuse traffic without a working burst limiter', async () => {
     assert.equal(denied.headers.get('Retry-After'), '60');
   }
 });
+
+test('health reports configured capabilities without invoking providers or returning secrets',async()=>{
+  const app=worker(()=>assert.fail('No upstream request'));
+  const ready={AI_RATE_LIMITER:limiter,AUTH_TOKEN:'fixture-secret',GEMINI_API_KEY:'fixture-key',GEMINI_WEB_MODEL:'gemini-test'};
+  const off=await (await app.fetch(request('/health'),{})).json();
+  assert.equal(off.features.webSearch,false);
+  assert.equal(off.features.researchReview,false);
+  assert.equal(off.features.researchSpecialists,false);
+  const response=await app.fetch(request('/health'),{...ready,AI_REVIEW_ENABLED:'true',AI_SPECIALISTS_ENABLED:'true'});
+  assert.equal(response.headers.get('Cache-Control'),'no-store');
+  const raw=await response.text();
+  assert.ok(!raw.includes('fixture-secret')&&!raw.includes('fixture-key'));
+  const status=JSON.parse(raw);
+  assert.equal(status.features.webSearch,true);
+  assert.equal(status.features.researchReview,true);
+  assert.equal(status.features.researchSpecialists,true);
+  const invalid=await (await app.fetch(request('/health'),{...ready,AI_REVIEW_ENABLED:'true',GEMINI_REVIEW_MODEL:'invalid'})).json();
+  assert.equal(invalid.features.webSearch,true);
+  assert.equal(invalid.features.researchReview,false);
+});
