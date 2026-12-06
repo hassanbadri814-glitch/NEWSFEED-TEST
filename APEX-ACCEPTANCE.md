@@ -23,3 +23,5 @@ This does not deploy, call Gemini, sign or build an APK. It checks the full Node
 - No production promotion if a mandatory gate fails. No deployment or APK build is performed by preflight.
 
 Historical archive acceptance: verify that reviewed dates and declared source origins appear in the evidence panel, ambiguous duplicate dates are excluded, and historical geographic generalization is explicitly distinguished from precise historical boundaries. Do not treat archive metadata as fresh verification.
+
+Research continuity: verify that 'Onderzoek actualiseren' prepares an editable draft only, keeps the archived answer unchanged, warns before replacing an existing draft, requires available web mode and a separate send action, and never attaches previous answer or review text. Verify local search with exact and related results and delayed input rendering.

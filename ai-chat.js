@@ -756,8 +756,8 @@
     if(!container)return;
     try{
       var library=researchLibrary(),query=$("apexLibraryQuery")?.value||"";
-      var records=library.search(query);
-      var related=$("apexRelatedToggle")?.checked===true?library.related(query):[];
+      var matches=library.lookup(query,$("apexRelatedToggle")?.checked===true);
+      var records=matches.exact,related=matches.related;
       if($("apexLibraryCount")) $("apexLibraryCount").textContent=records.length+" gevonden onderzoeken"+(related.length?" · "+related.length+" verwante suggesties":"");
       function card(record,reasons){
         var date=new Date(record.researchedAt).toLocaleString("nl-NL");
@@ -765,11 +765,32 @@
           '<div class="ai-sources-list"><p>'+esc(date)+' · Historisch AI-onderzoek, niet opnieuw geverifieerd.</p>'+
           (reasons?.length?'<p class="apex-related-reason">Verwant thema: '+esc(reasons.join(", "))+' · geen bewijs voor je zoekvraag.</p>':'')+
           '<div class="ai-msg-text">'+renderMarkdown(record.answer)+'</div>'+renderSources(record.sources)+renderResearch(record.review)+
+          '<button type="button" class="ai-action-btn" data-apex-refresh="'+esc(record.id)+'">Onderzoek actualiseren</button> '+
           '<button type="button" class="ai-action-btn" data-apex-export="'+esc(record.id)+'">Kopieer rapport</button> '+
           '<button type="button" class="ai-action-btn" data-apex-remove="'+esc(record.id)+'">Verwijder onderzoek</button></div></details>';
       }
       container.innerHTML=(records.length?records.map(record=>card(record,[])).join(""):'<p>Geen exacte zoekresultaten.</p>')+
         (related.length?'<h3 class="apex-related-heading">Verwante onderzoeken</h3>'+related.map(item=>card(item.record,item.reasons)).join(""):"");
+      container.querySelectorAll("[data-apex-refresh]").forEach(function(btn){
+        btn.addEventListener("click",function(){
+          try{
+            if(AI.sending)throw Error("Stop eerst het lopende onderzoek.");
+            var record=researchLibrary().list().find(x=>x.id===btn.dataset.apexRefresh);
+            var input=$("aiInput"),control=$("aiWebSearchControl"),web=$("aiWebSearch");
+            if(!record||!input)throw Error("Onderzoek niet beschikbaar.");
+            if(!control||control.hidden||!web)throw Error("Internetonderzoek is nog niet beschikbaar.");
+            var draft=WDApexMemory.prepareRefresh(record);
+            if(input.value.trim()&&!confirm("Huidige conceptvraag vervangen?"))return;
+            input.value=draft;
+            input.dispatchEvent(new Event("input",{bubbles:true}));
+            web.checked=true;
+            updateApexStatus();
+            $("apexLibraryDialog")?.close();
+            input.focus();
+            if(window.showToast)window.showToast("Nieuwe onderzoeksvraag klaar. Controleer en verstuur zelf.");
+          }catch(e){if(window.showToast)window.showToast(e.message);}
+        });
+      });
       container.querySelectorAll("[data-apex-export]").forEach(function(btn){
         btn.addEventListener("click",function(){
           try{
@@ -791,7 +812,12 @@
   function bindLibrary(){
     var dialog=$("apexLibraryDialog");
     $("apexLibraryOpen")?.addEventListener("click",function(){if(dialog&&!dialog.open){renderLibrary();dialog.showModal();}});
-    $("apexLibraryQuery")?.addEventListener("input",renderLibrary);
+    var searchTimer=null;
+    $("apexLibraryQuery")?.addEventListener("input",function(){
+      clearTimeout(searchTimer);
+      searchTimer=setTimeout(function(){if(dialog?.open)renderLibrary();},160);
+    });
+    dialog?.addEventListener("close",function(){clearTimeout(searchTimer);});
     $("apexRelatedToggle")?.addEventListener("change",renderLibrary);
     $("apexLibraryClose")?.addEventListener("click",function(){dialog?.close();});
     $("apexLibraryClear")?.addEventListener("click",function(){
@@ -1538,7 +1564,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.36",
+    version: "v1.37",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

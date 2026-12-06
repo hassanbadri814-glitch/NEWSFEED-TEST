@@ -45,3 +45,7 @@ Archive search retains strict lexical matches and offers opt-in, separate relate
 ## End-to-end acceptance gates
 
 Synthetic integration exercises grounded research, three parallel review paths, partial failure, client normalization, archive and report export. Offline preflight runs all Node tests, the backend suite and Android staging without deployment or APK signing. Real model quality and actual device performance remain separate gates; see APEX-ACCEPTANCE.md.
+
+## User-controlled research continuity
+
+Archived reports can prepare a new editable research question using the original question and research date only. No prior answer or review is injected, no automatic network request is made, and the original snapshot is retained. Web mode must be available; the user explicitly sends the new draft. Long questions are preserved without adding a prefix that would exceed the existing 4,000-character limit. Combined local lookup reads the archive once for exact and related results; input rendering is debounced by 160 ms. These are bounded continuity and local workload improvements, not semantic embeddings or measured speedups.

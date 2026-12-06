@@ -140,6 +140,15 @@
     return ranked.sort((a,b)=>b.score-a.score||b.record.researchedAt-a.record.researchedAt).slice(0,5)
       .map(({record,reasons})=>({record,reasons}));
   }
+  function prepareRefresh(input){
+    const record=clean(input);
+    if(!record)throw Error("Ongeldig onderzoeksrapport");
+    const prefix="Onderzoek opnieuw met actuele publieke bronnen. Onderscheid historische context en nieuwe ontwikkelingen sinds "+new Date(record.researchedAt).toISOString().slice(0,10)+". Controleer de oorspronkelijke vraag opnieuw; neem geen eerdere AI-conclusies als feiten over.\n\n";
+    // Preserve the full original question; never silently truncate it.
+    if(prefix.length+record.question.length>4000) return record.question;
+    return prefix+record.question;
+  }
+
   function formatReport(input){
     const record=clean(input);
     if(!record)throw Error("Ongeldig onderzoeksrapport");
@@ -197,9 +206,13 @@
       return rankRecords(list(),query);
     }
     function related(query){return relatedRecords(list(),query);}
-    return {list,save,remove,clear,search,related};
+    function lookup(query="",includeRelated=false){
+      const records=list();
+      return {exact:rankRecords(records,query),related:includeRelated?relatedRecords(records,query):[]};
+    }
+    return {list,save,remove,clear,search,related,lookup};
   }
-  const api={createLibrary,formatReport};
+  const api={createLibrary,formatReport,prepareRefresh};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else window.WDApexMemory=api;
 })();

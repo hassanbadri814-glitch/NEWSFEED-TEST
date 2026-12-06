@@ -89,3 +89,28 @@ test('related policy topics are opt-in, explainable and distinct from exact matc
   assert.equal(items[0].reasons[0],'handel');
   assert.equal(library.related('onbekend').length,0);
 });
+
+test('refresh draft uses the original question and date, never prior answer or review text',()=>{
+  const {prepareRefresh}=require('../ai-memory.js');
+  const {library,report}=fixture();
+  const record=library.save({...report,question:'Onderzoek sancties',answer:'Oude onbetrouwbare conclusie',review:{status:'review_findings',findings:[{label:'Review',note:'Geheime fixturetekst'}]}});
+  const draft=prepareRefresh(record);
+  assert.ok(draft.includes('1970-01-01'));
+  assert.ok(draft.endsWith(record.question));
+  assert.ok(!draft.includes(record.answer));
+  assert.ok(!draft.includes('Geheime fixturetekst'));
+  const long=library.save({...report,question:'x'.repeat(4000)});
+  assert.equal(prepareRefresh(long),long.question);
+});
+test('combined search uses a single archive read and keeps related results separate',()=>{
+  const {library,report,storage}=fixture();
+  const exact=library.save({...report,question:'Sancties'});
+  const related=library.save({...report,question:'Handel'});
+  const read=storage.getItem;let reads=0;
+  storage.getItem=k=>{reads++;return read(k);};
+  const results=library.lookup('sanctions',true);
+  assert.equal(reads,1);
+  assert.equal(results.exact[0].id,exact.id);
+  assert.equal(results.related[0].record.id,related.id);
+  assert.equal(library.lookup('sanctions',false).related.length,0);
+});
