@@ -102,7 +102,9 @@ test('keeps the map runtime and country data available without external requests
     'vendor/leaflet/leaflet.markercluster.js',
     'vendor/leaflet/MarkerCluster.css',
     'vendor/leaflet/MarkerCluster.Default.css',
-    'map-data/countries.geojson'
+    'map-data/countries.geojson',
+    'map-data/atlas-places.json',
+    'map-data/atlas-towns.json'
   ]) {
     const response = await worker.dispatch('fetch', {
       request: { url: new URL(path, scope).href, method: 'GET' }

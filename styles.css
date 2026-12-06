@@ -795,6 +795,9 @@ html[data-oled="true"] .atlas-frame { --atlas-water: #000; --atlas-land: #122831
 .atlas-label--hoofdstad::before { width: 7px; height: 7px; border: 1px solid var(--atlas-dot); background: var(--atlas-halo); }
 .atlas-label--land { color: var(--atlas-country); font-size: .66rem; font-weight: 780; letter-spacing: .06em; text-transform: uppercase; }
 .atlas-label--land span { left: 0; transform: translate(-50%, -50%); }
+.atlas-label--left span { left: auto; right: .58rem; }
+.atlas-label--selected { color: var(--atlas-dot); font-weight: 800; }
+.atlas-label--selected::before { width: 8px; height: 8px; border: 1px solid var(--atlas-halo); }
 .atlas-frame .leaflet-control-attribution,
 .atlas-frame .leaflet-control-scale-line {
   color: var(--atlas-name); background: var(--atlas-water);

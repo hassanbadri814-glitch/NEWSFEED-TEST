@@ -6,11 +6,21 @@
 
   function normalize(value) {
     return value.normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
+      .replace(/['’`]/g, "")
       .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   }
 
   function indexPlaces(places) {
-    return places.map(place => ({ ...place, terms: [place.name, ...place.aliases].map(normalize) }));
+    const indexed = places.map(place => ({ ...place, terms: [place.name, ...place.aliases].map(normalize) }));
+    const countries = new Map(indexed.filter(place => place.kind === "land").map(place => [place.name, place.terms]));
+    for (const place of indexed) {
+      if (!place.country) continue;
+      const countryTerms = countries.get(place.country) || [normalize(place.country)];
+      const combinations = place.terms.flatMap(term => countryTerms.flatMap(country =>
+        [term + " " + country, country + " " + term]));
+      place.terms.push(...combinations);
+    }
+    return indexed;
   }
 
   function searchPlaces(index, value) {
@@ -25,29 +35,31 @@
       .slice(0, 7).map(result => result.place);
   }
 
-  function visibleLabels(places, zoom, size, project) {
+  function visibleLabels(places, zoom, size, project, selectedId) {
     const used = [];
     const selected = [];
-    const candidates = places.filter(place => place.zoom <= zoom && (place.kind !== "land" || zoom < 7))
-      .sort((a, b) => b.priority - a.priority);
+    const candidates = places.filter(place => place.id === selectedId ||
+      (place.zoom <= zoom && (place.kind !== "land" || zoom < 7)))
+      .sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId) || b.priority - a.priority);
 
     for (const place of candidates) {
       const { x, y } = project([place.lat, place.lng]);
       const width = Math.min(150, place.name.length * 7 + 16);
       const land = place.kind === "land";
-      const left = land ? x - width / 2 : x - 5;
-      const box = { left, right: left + width, top: y - 10, bottom: y + 10 };
-      if (box.left < 8 || box.right > size.x - 8 || box.top < 10 || box.bottom > size.y - 22 ||
-          used.some(other => other.left < box.right && box.left < other.right &&
-            other.top < box.bottom && box.top < other.bottom)) continue;
-      used.push(box);
-      selected.push(place);
+      if (y < 20 || y > size.y - 32) continue;
+      const lefts = land ? [x - width / 2] : [x - 5, x - width + 5];
+      const left = lefts.find(candidate => candidate >= 8 && candidate + width <= size.x - 8 &&
+        !used.some(other => other.left < candidate + width && candidate < other.right &&
+          other.top < y + 10 && y - 10 < other.bottom));
+      if (left === undefined) continue;
+      used.push({ left, right: left + width, top: y - 10, bottom: y + 10 });
+      selected.push({ ...place, labelLeft: !land && left !== lefts[0] });
       if (selected.length >= 110) break;
     }
     return selected;
   }
 
-  function mountSearch(map, places) {
+  function mountSearch(map, places, countryBounds, highlight) {
     const form = document.getElementById("atlasSearchForm");
     const field = document.getElementById("atlasSearch");
     const results = document.getElementById("atlasResults");
@@ -62,7 +74,13 @@
 
     function go(place) {
       const zoom = place.kind === "land" ? Math.min(7, Math.max(3, place.zoom + 1)) : 7;
-      map.setView([place.lat, place.lng], zoom, { animate: false });
+      const bounds = countryBounds.get(place.code);
+      highlight(place.kind === "land" ? null : place.id);
+      if (bounds?.isValid() && bounds.getEast() - bounds.getWest() < 180) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 7, animate: false });
+      } else {
+        map.setView([place.lat, place.lng], zoom, { animate: false });
+      }
       field.value = place.name;
       close();
       status.textContent = place.name + " op de kaart.";
@@ -126,10 +144,12 @@
     for (let lat = -60; lat <= 80; lat += 20) grid.push([[lat, -180], [lat, 180]]);
     for (let lng = -160; lng <= 160; lng += 20) grid.push([[-80, lng], [84, lng]]);
     leaflet.polyline(grid, { renderer, pane: "atlasLand", className: "atlas-gridline", interactive: false }).addTo(map);
-    leaflet.geoJSON(geo, {
+    const countryLayer = leaflet.geoJSON(geo, {
       renderer, pane: "atlasLand", interactive: false,
       style: { className: "atlas-land-shape", weight: 1, fillOpacity: 1 }
     }).addTo(map);
+    const countryBounds = new Map();
+    countryLayer.eachLayer(layer => countryBounds.set(layer.feature.properties.ADM0_A3, layer.getBounds()));
     map.attributionControl.addAttribution('<a href="https://www.naturalearthdata.com/">Natural Earth</a>');
 
     const field = document.getElementById("atlasSearch");
@@ -137,10 +157,18 @@
     const deadline = setTimeout(() => controller.abort(), 8000);
     let places;
     try {
-      const response = await fetch("./map-data/atlas-places.json", { signal: controller.signal });
-      if (!response.ok) throw new Error("Plaatsnamen: HTTP " + response.status);
-      places = await response.json();
-      if (!Array.isArray(places) || !places.length) throw new Error("Plaatsnamen ontbreken");
+      async function loadPlaces(path) {
+        const response = await fetch(path, { signal: controller.signal });
+        if (!response.ok) throw new Error("Plaatsnamen: HTTP " + response.status);
+        const data = await response.json();
+        if (!Array.isArray(data) || !data.length) throw new Error("Plaatsnamen ontbreken");
+        return data;
+      }
+      const [primary, towns] = await Promise.all([
+        loadPlaces("./map-data/atlas-places.json"),
+        loadPlaces("./map-data/atlas-towns.json").catch(() => [])
+      ]);
+      places = primary.concat(towns);
     } catch (error) {
       if (field) field.placeholder = "Plaatsnamen tijdelijk niet beschikbaar";
       return;
@@ -154,9 +182,11 @@
     pane.style.pointerEvents = "none";
     pane.setAttribute("aria-hidden", "true");
     const labels = leaflet.layerGroup().addTo(map);
+    let selectedId;
+    let updateFrame;
     function drawLabels() {
       labels.clearLayers();
-      const draw = visibleLabels(places, map.getZoom(), map.getSize(), point => map.latLngToContainerPoint(point));
+      const draw = visibleLabels(places, map.getZoom(), map.getSize(), point => map.latLngToContainerPoint(point), selectedId);
       for (const place of draw) {
         const name = document.createElement("span");
         name.dir = "auto";
@@ -164,13 +194,21 @@
         leaflet.marker([place.lat, place.lng], {
           pane: "atlasLabels", interactive: false, keyboard: false,
           icon: leaflet.divIcon({
-            html: name, iconSize: [0, 0], className: "atlas-label atlas-label--" + place.kind
+            html: name, iconSize: [0, 0], className: "atlas-label atlas-label--" + place.kind +
+              (place.labelLeft ? " atlas-label--left" : "") + (place.id === selectedId ? " atlas-label--selected" : "")
           })
         }).addTo(labels);
       }
     }
-    map.on("moveend resize", drawLabels);
-    mountSearch(map, places);
+    function scheduleLabels() {
+      if (updateFrame) return;
+      updateFrame = requestAnimationFrame(() => { updateFrame = undefined; drawLabels(); });
+    }
+    map.on("moveend resize", scheduleLabels);
+    mountSearch(map, places, countryBounds, id => {
+      selectedId = id;
+      scheduleLabels();
+    });
     drawLabels();
   }
 
