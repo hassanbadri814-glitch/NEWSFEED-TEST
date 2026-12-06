@@ -489,6 +489,9 @@
       if (msg.role === "ai" && !msg.error){
         html += '<div class="ai-msg-actions">';
         html += '<button class="ai-action-btn" data-action="copy" data-idx="' + idx + '" title="Kopieer">📋</button>';
+        if (msg.research && Number.isSafeInteger(msg.researchedAt) && msg.sources?.length){
+          html += '<button class="ai-action-btn" data-action="archive" data-idx="' + idx + '" title="Onderzoek bewaren" aria-label="Onderzoek bewaren">☆</button>';
+        }
         if (idx === lastAiIndex && !AI.sending){
           html += '<button class="ai-action-btn" data-action="regenerate" data-idx="' + idx + '" title="Opnieuw">🔄</button>';
         }
@@ -690,7 +693,53 @@
         if (isNaN(idx)) return;
         if (action === "copy") copyMessage(idx, btn);
         else if (action === "regenerate") regenerateMessage(idx);
+        else if (action === "archive") archiveResearch(idx);
       });
+    });
+  }
+
+  function researchLibrary(){
+    return WDApexMemory.createLibrary(localStorage);
+  }
+  function archiveResearch(idx){
+    var msg=AI.history[idx];
+    if(!msg?.research || !Number.isSafeInteger(msg.researchedAt) || msg.role!=="ai" || msg.error) return;
+    var question=AI.history.slice(0,idx).reverse().find(x=>x.role==="user")?.text;
+    try{
+      researchLibrary().save({question:question,answer:msg.text,researchedAt:msg.researchedAt,sources:msg.sources,review:msg.research});
+      if(window.showToast) window.showToast("Onderzoek lokaal bewaard");
+    }catch(e){if(window.showToast)window.showToast("Onderzoek niet bewaard: "+e.message);}
+  }
+  function renderLibrary(){
+    var container=$("apexLibraryResults");
+    if(!container)return;
+    try{
+      var records=researchLibrary().search($("apexLibraryQuery")?.value||"");
+      container.innerHTML=records.length?records.map(function(record){
+        var date=new Date(record.researchedAt).toLocaleString("nl-NL");
+        return '<details class="ai-sources"><summary class="ai-sources-toggle">'+esc(record.question)+'</summary>'+
+          '<div class="ai-sources-list"><p>'+esc(date)+' · Historisch AI-onderzoek, niet opnieuw geverifieerd.</p>'+
+          '<div class="ai-msg-text">'+renderMarkdown(record.answer)+'</div>'+renderSources(record.sources)+renderResearch(record.review)+
+          '<button type="button" class="ai-action-btn" data-apex-remove="'+esc(record.id)+'">Verwijder onderzoek</button></div></details>';
+      }).join(""):'<p>Geen bewaarde onderzoeken gevonden.</p>';
+      container.querySelectorAll("[data-apex-remove]").forEach(function(btn){
+        btn.addEventListener("click",function(){
+          if(!confirm("Dit onderzoek verwijderen?"))return;
+          try{researchLibrary().remove(btn.dataset.apexRemove);renderLibrary();}
+          catch(e){if(window.showToast)window.showToast("Verwijderen mislukt");}
+        });
+      });
+    }catch(e){container.textContent="Lokaal archief niet beschikbaar.";}
+  }
+  function bindLibrary(){
+    var dialog=$("apexLibraryDialog");
+    $("apexLibraryOpen")?.addEventListener("click",function(){if(dialog&&!dialog.open){renderLibrary();dialog.showModal();}});
+    $("apexLibraryQuery")?.addEventListener("input",renderLibrary);
+    $("apexLibraryClose")?.addEventListener("click",function(){dialog?.close();});
+    $("apexLibraryClear")?.addEventListener("click",function(){
+      if(!confirm("Alle lokaal bewaarde APEX-onderzoeken wissen?"))return;
+      try{researchLibrary().clear();renderLibrary();}
+      catch(e){if(window.showToast)window.showToast("Wissen mislukt");}
     });
   }
 
@@ -1265,7 +1314,7 @@
         role: "ai",
         text: finalText,
         sources: sources,
-        ...(research ? { research: research } : {}),
+        ...(research ? { research: research, researchedAt: Date.now() } : {}),
         provider: AI.streaming.provider || "",
         model: AI.streaming.model || ""
       });
@@ -1344,7 +1393,7 @@
 
   function clearChat(){
     if (!AI.history.length) return;
-    if (!confirm("Gesprek wissen?")) return;
+    if (!confirm("Gesprek wissen? Bewaarde APEX-onderzoeken blijven in de kennisbank totdat je die afzonderlijk wist.")) return;
     AI.history = [];
     clearHistoryStorage();
     renderMessages();
@@ -1380,6 +1429,7 @@
 
     initVoiceInput();
     bindDayButton();
+    bindLibrary();
   }
 
   async function revealSupportedWebSearch(){
@@ -1422,7 +1472,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.29",
+    version: "v1.31",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

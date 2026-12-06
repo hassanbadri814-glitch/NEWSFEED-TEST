@@ -17,3 +17,7 @@ An opt-in second model call reviews the initial draft and provider-attributed pa
 ## Deterministic fusion and chat integration
 
 The fusion stage preserves the original grounded answer and attaches validated review findings, their passage IDs and source IDs, and a distinct incomplete-review status. It does not rewrite the model's answer or certify claims. The chat stores a compact normalized report in history and renders a collapsible APEX review panel, escaping model notes and allowing HTTPS links only. Live web queries bypass the response cache to avoid hiding changed research results. Existing normal chat and streaming paths remain in place. The panel still requires live Android/WebView validation. No deployment or APK build.
+
+## Local research knowledge archive
+
+An explicit save action archives a completed APEX web-research result with its question, original answer, timestamp, source links and normalized review findings. Search is local keyword search, not vector retrieval. Up to 30 records and one million serialized characters; no silent eviction. Records are individually removable or clearable as a group. Chat deletion explicitly explains separate archive retention. Research snapshots are not automatically inserted into model prompts or represented as current fact. Storage is WebView/PWA localStorage, not encrypted storage; avoid saving sensitive content. No account sync, independent fact-checking, semantic retrieval or APK deployment is claimed.
