@@ -1,0 +1,733 @@
+{
+  "date": "2026-12-06",
+  "provider": "Cloudflare Workers AI direct account API",
+  "model": "@cf/baai/bge-m3",
+  "dimensions": 1024,
+  "vectorCount": 24,
+  "requestCount": 1,
+  "elapsedMs": 372,
+  "usage": null,
+  "thresholds": {
+    "minSimilarity": 0.45,
+    "minMargin": 0.1
+  },
+  "documents": [
+    {
+      "id": "nominal",
+      "title": "Nominale loonstijging",
+      "body": "Het geldbedrag op de loonstrook stijgt van 100 naar 105. Dit geeft nog geen informatie over prijsstijgingen."
+    },
+    {
+      "id": "real",
+      "title": "Reële koopkracht",
+      "body": "Vergelijk de loonindex met de prijsindex om te bepalen hoeveel goederen huishoudens kunnen kopen."
+    },
+    {
+      "id": "prices",
+      "title": "Consumentenprijsindex",
+      "body": "De prijsontwikkeling van een gewogen pakket goederen en diensten meet inflatie."
+    },
+    {
+      "id": "rome",
+      "title": "Verdragen van Rome",
+      "body": "De verdragen werden in maart 1957 ondertekend en traden op 1 januari 1958 in werking."
+    },
+    {
+      "id": "maastricht",
+      "title": "Verdrag van Maastricht",
+      "body": "Het in 1992 ondertekende verdrag trad in 1993 in werking en vormde de Europese Unie."
+    },
+    {
+      "id": "date",
+      "title": "Publicatiedatum en gebeurtenisdatum",
+      "body": "Een bericht kan vandaag worden gepubliceerd terwijl de beschreven gebeurtenis maanden eerder plaatsvond."
+    },
+    {
+      "id": "copy",
+      "title": "Gedeelde bronherkomst",
+      "body": "Meerdere publicaties die dezelfde oorspronkelijke verklaring herhalen leveren niet automatisch onafhankelijk bewijs."
+    },
+    {
+      "id": "independent",
+      "title": "Onafhankelijke verificatie",
+      "body": "Afzonderlijk verzamelde documenten en getuigenissen kunnen elkaar ondersteunen wanneer hun herkomst onafhankelijk is."
+    },
+    {
+      "id": "park",
+      "title": "Stedelijke verkoeling",
+      "body": "Schaduw van bomen en verdamping helpen de temperatuur in straten te verlagen."
+    },
+    {
+      "id": "flood",
+      "title": "Regenwater in steden",
+      "body": "Waterdoorlatende bodem en opvangbekkens beperken wateroverlast tijdens hevige neerslag."
+    }
+  ],
+  "queries": [
+    {
+      "id": "h1",
+      "text": "What is a raise before adjusting for the cost of living?",
+      "expected": "nominal",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.48896015397525083
+        },
+        {
+          "doc": "real",
+          "score": 0.42966408110606225
+        },
+        {
+          "doc": "prices",
+          "score": 0.44821970439100206
+        },
+        {
+          "doc": "rome",
+          "score": 0.24143212488015947
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.2591859925479502
+        },
+        {
+          "doc": "date",
+          "score": 0.266019988657667
+        },
+        {
+          "doc": "copy",
+          "score": 0.21954748026163548
+        },
+        {
+          "doc": "independent",
+          "score": 0.22731863717050443
+        },
+        {
+          "doc": "park",
+          "score": 0.2479463523190579
+        },
+        {
+          "doc": "flood",
+          "score": 0.27151397843189384
+        }
+      ]
+    },
+    {
+      "id": "h2",
+      "text": "¿Cómo cambia lo que puedo comprar con el mismo sueldo?",
+      "expected": "real",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.49690208445009837
+        },
+        {
+          "doc": "real",
+          "score": 0.5340491356199827
+        },
+        {
+          "doc": "prices",
+          "score": 0.4272207753799015
+        },
+        {
+          "doc": "rome",
+          "score": 0.2658614893523984
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.26044929019394064
+        },
+        {
+          "doc": "date",
+          "score": 0.32031957707995956
+        },
+        {
+          "doc": "copy",
+          "score": 0.33638961451445587
+        },
+        {
+          "doc": "independent",
+          "score": 0.3350417695585707
+        },
+        {
+          "doc": "park",
+          "score": 0.2978742705614133
+        },
+        {
+          "doc": "flood",
+          "score": 0.2927089069224285
+        }
+      ]
+    },
+    {
+      "id": "h3",
+      "text": "Quel indicateur mesure le prix d'un panier de biens ?",
+      "expected": "prices",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.38021743109094497
+        },
+        {
+          "doc": "real",
+          "score": 0.5032439579713908
+        },
+        {
+          "doc": "prices",
+          "score": 0.5805487888277783
+        },
+        {
+          "doc": "rome",
+          "score": 0.17975111117668918
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.20275031165707605
+        },
+        {
+          "doc": "date",
+          "score": 0.2813938605229737
+        },
+        {
+          "doc": "copy",
+          "score": 0.22174726314539425
+        },
+        {
+          "doc": "independent",
+          "score": 0.2773844372997421
+        },
+        {
+          "doc": "park",
+          "score": 0.2689181011327739
+        },
+        {
+          "doc": "flood",
+          "score": 0.257832408417693
+        }
+      ]
+    },
+    {
+      "id": "h4",
+      "text": "Welches Abkommen begründete 1993 die Europäische Union?",
+      "expected": "maastricht",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.10726479248279473
+        },
+        {
+          "doc": "real",
+          "score": 0.1625091335933921
+        },
+        {
+          "doc": "prices",
+          "score": 0.24633653637702665
+        },
+        {
+          "doc": "rome",
+          "score": 0.4272548795417324
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.6492337566650874
+        },
+        {
+          "doc": "date",
+          "score": 0.18966919331938845
+        },
+        {
+          "doc": "copy",
+          "score": 0.16635050515833275
+        },
+        {
+          "doc": "independent",
+          "score": 0.18776835354217353
+        },
+        {
+          "doc": "park",
+          "score": 0.14026667009985444
+        },
+        {
+          "doc": "flood",
+          "score": 0.15135509225141194
+        }
+      ]
+    },
+    {
+      "id": "h5",
+      "text": "Which treaty was signed in 1957 and took effect in 1958?",
+      "expected": "rome",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.08713133457386282
+        },
+        {
+          "doc": "real",
+          "score": 0.10387660690662355
+        },
+        {
+          "doc": "prices",
+          "score": 0.14072821722702467
+        },
+        {
+          "doc": "rome",
+          "score": 0.5465585640638423
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.4186566729854299
+        },
+        {
+          "doc": "date",
+          "score": 0.17266523146787352
+        },
+        {
+          "doc": "copy",
+          "score": 0.11527993255486885
+        },
+        {
+          "doc": "independent",
+          "score": 0.1336999805257474
+        },
+        {
+          "doc": "park",
+          "score": 0.12196492341211036
+        },
+        {
+          "doc": "flood",
+          "score": 0.12408076254974226
+        }
+      ]
+    },
+    {
+      "id": "h6",
+      "text": "Hoe bepaal ik wanneer iets gebeurde als het nieuwsbericht later verscheen?",
+      "expected": "date",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.33033791092020653
+        },
+        {
+          "doc": "real",
+          "score": 0.3713934769724426
+        },
+        {
+          "doc": "prices",
+          "score": 0.38295717609418656
+        },
+        {
+          "doc": "rome",
+          "score": 0.2967277655301702
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.31519416963394087
+        },
+        {
+          "doc": "date",
+          "score": 0.5846227045436163
+        },
+        {
+          "doc": "copy",
+          "score": 0.41477871781206077
+        },
+        {
+          "doc": "independent",
+          "score": 0.4005876691074798
+        },
+        {
+          "doc": "park",
+          "score": 0.21122175806667512
+        },
+        {
+          "doc": "flood",
+          "score": 0.2711831727129139
+        }
+      ]
+    },
+    {
+      "id": "h7",
+      "text": "Two newspapers reprint one official statement: do they count twice?",
+      "expected": "copy",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.32393953704703965
+        },
+        {
+          "doc": "real",
+          "score": 0.3236925731184714
+        },
+        {
+          "doc": "prices",
+          "score": 0.2903144020822852
+        },
+        {
+          "doc": "rome",
+          "score": 0.23673330386936514
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.25327967502598286
+        },
+        {
+          "doc": "date",
+          "score": 0.4291120852162028
+        },
+        {
+          "doc": "copy",
+          "score": 0.49069457271306915
+        },
+        {
+          "doc": "independent",
+          "score": 0.3559056521695413
+        },
+        {
+          "doc": "park",
+          "score": 0.18113149380255442
+        },
+        {
+          "doc": "flood",
+          "score": 0.22621382017170075
+        }
+      ]
+    },
+    {
+      "id": "h8",
+      "text": "Comment corroborer un fait avec des témoignages recueillis séparément ?",
+      "expected": "independent",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.31943246855667673
+        },
+        {
+          "doc": "real",
+          "score": 0.36448956960424916
+        },
+        {
+          "doc": "prices",
+          "score": 0.3526876613206828
+        },
+        {
+          "doc": "rome",
+          "score": 0.2344773537779034
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.2527556750873106
+        },
+        {
+          "doc": "date",
+          "score": 0.41581324937894126
+        },
+        {
+          "doc": "copy",
+          "score": 0.46159949422234503
+        },
+        {
+          "doc": "independent",
+          "score": 0.6079420833302115
+        },
+        {
+          "doc": "park",
+          "score": 0.3168001386599116
+        },
+        {
+          "doc": "flood",
+          "score": 0.31528690807083487
+        }
+      ]
+    },
+    {
+      "id": "h9",
+      "text": "¿Cómo refrescar las calles durante una ola de calor?",
+      "expected": "park",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.20991476082114316
+        },
+        {
+          "doc": "real",
+          "score": 0.2585190004712318
+        },
+        {
+          "doc": "prices",
+          "score": 0.3139942253138784
+        },
+        {
+          "doc": "rome",
+          "score": 0.21152874350263962
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.187475581668138
+        },
+        {
+          "doc": "date",
+          "score": 0.23624423379669682
+        },
+        {
+          "doc": "copy",
+          "score": 0.17388631523469236
+        },
+        {
+          "doc": "independent",
+          "score": 0.18556691184739948
+        },
+        {
+          "doc": "park",
+          "score": 0.5353789697253867
+        },
+        {
+          "doc": "flood",
+          "score": 0.5094305537511898
+        }
+      ]
+    },
+    {
+      "id": "h10",
+      "text": "Wie kann eine Stadt Starkregen besser versickern lassen?",
+      "expected": "flood",
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.1583023308553129
+        },
+        {
+          "doc": "real",
+          "score": 0.19682187776976906
+        },
+        {
+          "doc": "prices",
+          "score": 0.25463572403229
+        },
+        {
+          "doc": "rome",
+          "score": 0.2358686994540392
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.23777230295913576
+        },
+        {
+          "doc": "date",
+          "score": 0.23262039475048849
+        },
+        {
+          "doc": "copy",
+          "score": 0.20492191277781374
+        },
+        {
+          "doc": "independent",
+          "score": 0.2419212387085719
+        },
+        {
+          "doc": "park",
+          "score": 0.4490298688520597
+        },
+        {
+          "doc": "flood",
+          "score": 0.5663514754862438
+        }
+      ]
+    },
+    {
+      "id": "h11",
+      "text": "Hoe kook ik rijst zonder rijstkoker?",
+      "expected": null,
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.2583882837747654
+        },
+        {
+          "doc": "real",
+          "score": 0.279837391162619
+        },
+        {
+          "doc": "prices",
+          "score": 0.22880681284649107
+        },
+        {
+          "doc": "rome",
+          "score": 0.18285949375156144
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.18766977927199793
+        },
+        {
+          "doc": "date",
+          "score": 0.2168980913011852
+        },
+        {
+          "doc": "copy",
+          "score": 0.2020282212251373
+        },
+        {
+          "doc": "independent",
+          "score": 0.21780175919357614
+        },
+        {
+          "doc": "park",
+          "score": 0.2465228885329083
+        },
+        {
+          "doc": "flood",
+          "score": 0.2908513222871568
+        }
+      ]
+    },
+    {
+      "id": "h12",
+      "text": "Wanneer vond de eerste maanlanding plaats?",
+      "expected": null,
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.16600529187745963
+        },
+        {
+          "doc": "real",
+          "score": 0.1523125905245379
+        },
+        {
+          "doc": "prices",
+          "score": 0.21650598457618075
+        },
+        {
+          "doc": "rome",
+          "score": 0.3835018723319664
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.3964808481807184
+        },
+        {
+          "doc": "date",
+          "score": 0.3273845649674607
+        },
+        {
+          "doc": "copy",
+          "score": 0.20173820759884784
+        },
+        {
+          "doc": "independent",
+          "score": 0.20964654360214266
+        },
+        {
+          "doc": "park",
+          "score": 0.21266350596114864
+        },
+        {
+          "doc": "flood",
+          "score": 0.22430691069845868
+        }
+      ]
+    },
+    {
+      "id": "h13",
+      "text": "Welke documenten beschrijven de Europese interne markt in 2026?",
+      "expected": null,
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.2033692650560179
+        },
+        {
+          "doc": "real",
+          "score": 0.2709759849721961
+        },
+        {
+          "doc": "prices",
+          "score": 0.28570928812569496
+        },
+        {
+          "doc": "rome",
+          "score": 0.2751120253094121
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.3775390518667164
+        },
+        {
+          "doc": "date",
+          "score": 0.246320358703814
+        },
+        {
+          "doc": "copy",
+          "score": 0.25493600902203806
+        },
+        {
+          "doc": "independent",
+          "score": 0.24856126170983844
+        },
+        {
+          "doc": "park",
+          "score": 0.16939873764934596
+        },
+        {
+          "doc": "flood",
+          "score": 0.13131393908464956
+        }
+      ]
+    },
+    {
+      "id": "h14",
+      "text": "Wat is het verschil tussen nominale en reële lonen?",
+      "expected": null,
+      "ambiguous": true,
+      "scores": [
+        {
+          "doc": "nominal",
+          "score": 0.551753343855435
+        },
+        {
+          "doc": "real",
+          "score": 0.5136946447735588
+        },
+        {
+          "doc": "prices",
+          "score": 0.3653186245253522
+        },
+        {
+          "doc": "rome",
+          "score": 0.25112984267361266
+        },
+        {
+          "doc": "maastricht",
+          "score": 0.22860179305490985
+        },
+        {
+          "doc": "date",
+          "score": 0.3042864539583789
+        },
+        {
+          "doc": "copy",
+          "score": 0.25952224738053603
+        },
+        {
+          "doc": "independent",
+          "score": 0.25262730054030824
+        },
+        {
+          "doc": "park",
+          "score": 0.22188677884322724
+        },
+        {
+          "doc": "flood",
+          "score": 0.2672230772522154
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "New synthetic corpus, not representative user archive.",
+    "Thresholds frozen from first experiment before this request.",
+    "Expected labels authored before inference; ambiguous query requires abstention, not absence of relevant documents.",
+    "One batch; no private data, no production deployment."
+  ]
+}
