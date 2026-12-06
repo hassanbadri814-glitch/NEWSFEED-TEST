@@ -72,7 +72,7 @@
   function getCountryName(feature){
     if (!feature || !feature.properties) return "?";
     var p = feature.properties;
-    return p.NAME_NL || p.name_nl || p.NAME || p.name || p.ADMIN || p.admin || "?";
+    return window.WDAtlas?.countryName(p.ADM0_A3) || p.NAME_NL || p.name_nl || p.NAME || p.name || p.ADMIN || p.admin || "?";
   }
 
   function isRenderedByConflictAreas(iso3){
@@ -973,7 +973,8 @@
     WM.map = map;
     injectStyles();
 
-    return loadGeoJSON().then(function(geo){
+    return loadGeoJSON().then(async function(geo){
+      await window.WDAtlas?.mount(map, geo);
       WM.layer = L.geoJSON(geo, {
         style: styleCountry,
         onEachFeature: onEachCountry,

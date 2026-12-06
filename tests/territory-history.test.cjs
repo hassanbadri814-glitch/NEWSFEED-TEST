@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { availableSnapshots, compare, changeType } = require('../territory-history.js');
+const { availableSnapshots, reviewedSnapshots, compare, changeType } = require('../territory-history.js');
 
 function snapshot(date, byGid = { region: {} }, time = '12:00:00') {
   return { date, byGid, timestamp: Date.parse(date + 'T' + time + 'Z') };
@@ -41,6 +41,25 @@ test('counts a documented estimate as gain or loss for the selected party', () =
   assert.equal(changeType(change, 'B'), 'gain');
   assert.equal(changeType(change, ''), 'switch');
   assert.equal(compare(before, snapshot('2026-10-05', {}), provinces).documented, 0);
+});
+
+test('shares only reviewed regional snapshots with independent origin records', () => {
+  const now = Date.parse('2026-12-06T00:00:00Z');
+  const old = '2025-08-03';
+  const source = estimate('Gemeente A', 'archive', old);
+  const evidence = source.evidence.map((ref, index) => ({ ...ref, origin: 'redactie ' + index }));
+  const admitted = { ...snapshot(old, { 'ZZZ|Voorbeeldregio': { ...source, evidence } }),
+    reviewedOn: '2025-12-01', periodClosed: true };
+  const rejected = [
+    { ...admitted, periodClosed: false },
+    { ...admitted, reviewedOn: '2027-01-01' },
+    { ...admitted, byGid: { 'ZZZ|Voorbeeldregio': {
+      ...source, evidence: evidence.map(ref => ({ ...ref, origin: 'dezelfde uitgever' }))
+    } } },
+    { ...admitted, ...snapshot('2026-10-01', admitted.byGid), reviewedOn: '2026-10-02' }
+  ];
+  assert.deepEqual(reviewedSnapshots({ version: 1, snapshots: [admitted, ...rejected] }, now), [admitted]);
+  assert.deepEqual(reviewedSnapshots({ version: 2, snapshots: [admitted] }, now), []);
 });
 
 test('does not classify a contested estimate as a territorial gain', () => {

@@ -1,7 +1,7 @@
 /* ============================================================
    WAR DESK v14.6.0 — Conflictkaart + Wereldkaart-integratie
    - v14.6.0: MapLibre GL verwijderd (~230KB bespaard)
-              Rastertegels via OpenStreetMap
+              Lokale wereldatlas met optionele OpenStreetMap-tegels
    - v14.5.4: renderLiveList 200 → 100 items (DOM-perf)
    - v14.5.3: translation:added debounce 3s + renderMarkers
    - v14.5.2: Live-list + detail halen vertaling bij render-tijd
@@ -17,12 +17,12 @@
     try{ wdLog.info.apply(null, ["[MAP]"].concat(Array.prototype.slice.call(arguments))); }catch(e){}
   };
 
-  LOG("v14.6.0 geladen — wereldkaart + live-filters + vertaling (OpenStreetMap)");
+  LOG("Wereldatlas geladen — Nederlandstalige plaatsnamen en lokale landsgrenzen");
 
   var CATEGORIES = {
     all:      { label: "Alles",    color: "#e0a857", icon: "ph-globe-hemisphere-west" },
     militair: { label: "Militair", color: "#e63950", icon: "ph-crosshair" },
-    crime:    { label: "Crime",    color: "#a855f7", icon: "ph-handcuffs" },
+    crime:    { label: "Misdaad",  color: "#a855f7", icon: "ph-handcuffs" },
     politiek: { label: "Politiek", color: "#3b82f6", icon: "ph-bank" },
     protest:  { label: "Protest",  color: "#f59e0b", icon: "ph-megaphone" },
     civiel:   { label: "Civiel",   color: "#6b7a93", icon: "ph-warning" }
@@ -73,7 +73,6 @@
     currentTheme: "dark", themeObserver: null, _timeModeInterval: null,
     currentDetailEvent: null, _lastNewsCount: 0, _busBound: false,
     _lastRenderTime: 0,
-    _lastZoomHash: "",
     _counters: { militair:0, crime:0, politiek:0, protest:0, civiel:0 },
     _worldMapEnabled: true,
     liveSearchQuery: "",
@@ -94,18 +93,8 @@
     meta.setAttribute("content", oled ? "#000000" : (light ? "#f6f4ee" : "#070c16"));
   }
 
-  function applyMapBgColor(theme){
-    var container = document.querySelector(".leaflet-container");
-    if (container){
-      var oled = document.documentElement.getAttribute("data-oled") === "true";
-      if (oled) container.style.background = "#000000";
-      else container.style.background = theme === "light" ? "#f5f5f5" : "#05080f";
-      container.classList.toggle("wd-basemap-dark", theme !== "light");
-    }
-  }
-
   var tileTimer;
-  var tileHealth = "loading";
+  var tileHealth = "idle";
   var baseHealth = "idle";
   var mapStartFailed = false;
   var activeTile;
@@ -121,15 +110,14 @@
     if (mapStartFailed){
       message = "De kaartmotor kon niet starten.";
       canRetry = true;
-    } else if (tileHealth === "unavailable"){
-      message = baseHealth === "ready" ? "Kaarttegels niet beschikbaar. De lokale landsgrenzen blijven zichtbaar."
-        : "Kaarttegels niet beschikbaar.";
-      canRetry = true;
     } else if (baseHealth === "error"){
       message = "De lokale landsgrenzen konden niet worden geladen.";
       canRetry = true;
-    } else if (tileHealth === "loading" && baseHealth !== "ready"){
-      message = "Kaart laden…";
+    } else if (tileHealth === "unavailable"){
+      message = "Straatdetail tijdelijk niet beschikbaar.";
+      canRetry = true;
+    } else if (baseHealth !== "ready" || tileHealth === "loading"){
+      message = baseHealth !== "ready" ? "Kaart laden…" : "Straatdetail laden…";
     }
 
     status.hidden = !message;
@@ -139,7 +127,17 @@
 
   function switchTile(theme, retry){
     if (!MAP.instance) return;
-    applyMapBgColor(theme);
+    const showStreets = $("atlasStreets")?.checked === true;
+    MAP.instance.getContainer().classList.toggle("atlas-tile-dark", theme === "dark");
+    if (!showStreets) {
+      clearTimeout(tileTimer);
+      if (activeTile) MAP.instance.removeLayer(activeTile);
+      activeTile = null;
+      tileHealth = "idle";
+      MAP.instance.getContainer().classList.remove("atlas-streets");
+      renderAvailability();
+      return;
+    }
     if (!retry && activeTile) return;
 
     clearTimeout(tileTimer);
@@ -155,6 +153,7 @@
       if (activeTile !== layer) return;
       successes++;
       clearTimeout(tileTimer);
+      MAP.instance.getContainer().classList.add("atlas-streets");
       if (tileHealth !== "ready"){
         tileHealth = "ready";
         renderAvailability();
@@ -164,19 +163,21 @@
       if (activeTile !== layer) return;
       clearTimeout(tileTimer);
       tileHealth = successes ? "ready" : "unavailable";
+      MAP.instance.getContainer().classList.toggle("atlas-streets", successes > 0);
       renderAvailability();
     });
     activeTile = layer;
+    MAP.instance.getContainer().classList.remove("atlas-streets");
     tileHealth = "loading";
     activeTile.addTo(MAP.instance);
     if (tileHealth === "loading"){
       tileTimer = setTimeout(function(){
         if (tileHealth !== "loading") return;
         tileHealth = "unavailable";
+        MAP.instance.getContainer().classList.remove("atlas-streets");
         renderAvailability();
       }, 8000);
     }
-    applyMapBgColor(theme);
     renderAvailability();
   }
 
@@ -230,10 +231,6 @@
     var s = document.createElement("style");
     s.id = "wdMapStyles";
     s.textContent =
-      ".leaflet-control-attribution{display:none!important}" +
-      ".leaflet-container{background:#05080f!important}" +
-      "body.light .leaflet-container{background:#f5f5f5!important}" +
-      "html[data-oled='true'] .leaflet-container{background:#000000!important}" +
       ".wd-marker{background:transparent!important;border:none!important}" +
       ".wd-marker-inner{position:relative;width:12px;height:12px;display:grid;place-items:center}" +
       ".wd-marker-icon{width:10px;height:10px;display:grid;place-items:center;position:relative;z-index:2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85)) drop-shadow(0 0 3px currentColor);}" +
@@ -266,10 +263,6 @@
       ".live-filter[data-cat='all'].active{background:rgba(224,168,87,.15);color:#e0a857;border-color:#e0a857}" +
       ".pop-sources-list{margin-top:.4rem;font-size:.72rem;color:var(--ink-3);line-height:1.5}" +
       ".pop-sources-list strong{color:var(--ink);font-weight:700}" +
-      ".wm-toggle{position:absolute;top:.7rem;left:.7rem;z-index:500;background:rgba(13,21,34,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(226,168,87,.4);color:#e0a857;font-size:.72rem;font-weight:700;padding:.5rem .75rem;border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem;box-shadow:0 4px 14px rgba(0,0,0,.45);font-family:inherit;transition:all .18s}" +
-      ".wm-toggle:hover{background:rgba(226,168,87,.2);box-shadow:0 0 14px rgba(224,168,87,.4)}" +
-      ".wm-toggle.off{opacity:.55;color:#8a94a8;border-color:rgba(255,255,255,.15)}" +
-      ".wm-toggle svg{width:14px;height:14px}" +
       ".live-search-row{display:flex;gap:.4rem;padding:.4rem .6rem;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap;}" +
       ".live-search-wrap{flex:1;min-width:140px;position:relative;}" +
       ".live-search-wrap input{width:100%;padding:.4rem .7rem .4rem 1.9rem;background:var(--bg-3);border:1px solid var(--line-2);color:var(--ink);border-radius:7px;font-size:.72rem;outline:none;font-family:inherit;}" +
@@ -313,15 +306,17 @@
   }
 
   function ensureWorldMapToggle(){
-    var wrap = document.querySelector(".map-wrap");
+    var wrap = $("atlasLayers");
     if(!wrap || wrap.querySelector(".wm-toggle")) return;
     var btn = document.createElement("button");
     btn.className = "wm-toggle" + (MAP._worldMapEnabled ? "" : " off");
-    btn.setAttribute("aria-label", "Wereldkaart aan/uit");
-    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Wereldkaart</span>';
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", String(MAP._worldMapEnabled));
+    btn.textContent = "Landanalyse";
     btn.addEventListener("click", function(){
       MAP._worldMapEnabled = !MAP._worldMapEnabled;
       btn.classList.toggle("off", !MAP._worldMapEnabled);
+      btn.setAttribute("aria-pressed", String(MAP._worldMapEnabled));
       try {
         if(window.WorldMap && window.WorldMap.setEnabled) window.WorldMap.setEnabled(MAP._worldMapEnabled);
       } catch(e){}
@@ -624,7 +619,6 @@
       var statEl = $("statEvents");
       if(statEl) statEl.textContent = "0";
       renderMarkers(); renderLiveList(); updateCounters();
-      if (MAP.instance) MAP.instance.setView([29.5, 42.0], 3);
       return true;
     }
 
@@ -644,11 +638,6 @@
       LOG("WorldMap.refresh faalde: " + (e.message || "?"));
     }
 
-    var zoomHash = MAP.events.map(function(e){ return e.id; }).join("|").slice(0, 200);
-    if (zoomHash !== MAP._lastZoomHash) {
-      MAP._lastZoomHash = zoomHash;
-      setTimeout(fitToMarkers, 200);
-    }
     LOG("✅ " + events.length + " events geladen (filter: " + MAP.currentFilter + ")");
     return true;
   }
@@ -967,11 +956,14 @@
     try {
       if (typeof L === "undefined") throw new Error("Leaflet ontbreekt");
       MAP.instance = L.map(mapEl, {
-        center: [29.5, 42.0], zoom: 4, minZoom: 2, maxZoom: 18,
-        worldCopyJump: true, zoomControl: false,
+        center: [32, 16], zoom: 3, minZoom: 2, maxZoom: 18,
+        maxBounds: [[-84, -180], [84, 180]], maxBoundsViscosity: 0.9,
+        zoomControl: false, scrollWheelZoom: false,
         preferCanvas: true
       });
       MAP.instance.attributionControl.setPrefix(false);
+      MAP.instance.attributionControl.setPosition("bottomleft");
+      L.control.scale({ position: "bottomleft", imperial: false, maxWidth: 105 }).addTo(MAP.instance);
       MAP.cluster = typeof L.markerClusterGroup === "function" ? L.markerClusterGroup({
         maxClusterRadius: 28,
         spiderfyOnMaxZoom: true,
@@ -1008,6 +1000,8 @@
     var zi = $("mapZoomIn"), zo = $("mapZoomOut"), loc = $("mapLocate"), full = $("mapFull");
     if(zi) zi.addEventListener("click", function(){ MAP.instance && MAP.instance.zoomIn(); });
     if(zo) zo.addEventListener("click", function(){ MAP.instance && MAP.instance.zoomOut(); });
+    $("mapReset")?.addEventListener("click", function(){ MAP.instance?.setView([30, 12], 2); });
+    $("atlasStreets")?.addEventListener("change", function(){ switchTile(MAP.currentTheme); });
     if(full){
       full.setAttribute("data-role", "full");
       full.addEventListener("click", function(){
@@ -1083,7 +1077,6 @@
 
   window.__mapRefresh = function(){
     MAP._lastNewsCount = 0;
-    MAP._lastZoomHash = "";
     MAP._translationCache = {};
     if (window.MapAI) {
       if (window.MapAI.forceRun) window.MapAI.forceRun();
@@ -1164,5 +1157,5 @@
   }, true);
 
   window.MAPAPI = { refresh: refreshFromNews, state: MAP };
-  wdLog.info("[WAR DESK] map-v11.10.js v14.6.0 geladen (OpenStreetMap)");
+  wdLog.info("[WAR DESK] wereldatlas geladen");
 })();

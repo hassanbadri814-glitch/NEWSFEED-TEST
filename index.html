@@ -126,7 +126,7 @@ if (androidAppVersion) {
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=16.1">
+<link rel="stylesheet" href="styles.css?v=16.2">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -260,6 +260,36 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
 
   <section class="view" id="viewMap" role="tabpanel" aria-labelledby="tabMap" hidden>
     <div class="map-page">
+      <header class="atlas-header">
+        <h2>Wereldatlas</h2>
+        <form class="atlas-search" id="atlasSearchForm" role="search" aria-label="Plaatsen zoeken">
+          <label for="atlasSearch" class="atlas-sr-only">Zoek een land of stad</label>
+          <span class="atlas-search-icon" aria-hidden="true">⌕</span>
+          <input id="atlasSearch" type="search" placeholder="Zoek een land of stad" aria-controls="atlasResults" autocomplete="off" disabled>
+          <ul id="atlasResults" class="atlas-results" aria-label="Gevonden plaatsen" hidden></ul>
+          <span id="atlasSearchStatus" class="atlas-sr-only" role="status"></span>
+        </form>
+      </header>
+      <div class="map-wrap atlas-frame">
+        <div id="map" aria-label="Interactieve wereldkaart"></div>
+        <details class="atlas-layers">
+          <summary>Kaartlagen</summary>
+          <div class="atlas-layer-options" id="atlasLayers">
+            <label><input id="atlasStreets" type="checkbox"> Straatdetail</label>
+          </div>
+        </details>
+        <div id="mapAvailability" class="map-availability">
+          <span id="mapAvailabilityText" role="status">Kaart wordt geopend…</span>
+          <button type="button" id="mapRetry" hidden>Opnieuw proberen</button>
+        </div>
+        <div class="map-controls">
+          <button type="button" class="map-ctrl" id="mapZoomIn" aria-label="Inzoomen" title="Inzoomen">＋</button>
+          <button type="button" class="map-ctrl" id="mapZoomOut" aria-label="Uitzoomen" title="Uitzoomen">－</button>
+          <button type="button" class="map-ctrl" id="mapReset" aria-label="Wereldoverzicht" title="Wereldoverzicht">▣</button>
+          <button type="button" class="map-ctrl" id="mapLocate" aria-label="Mijn locatie" title="Mijn locatie">◎</button>
+          <button type="button" class="map-ctrl" id="mapFull" aria-label="Volledig scherm" title="Volledig scherm">⛶</button>
+        </div>
+      </div>
       <section class="territory-card" aria-labelledby="territoryTitle">
         <div class="territory-heading">
           <h2 id="territoryTitle">Terreinwinst en -verlies</h2>
@@ -267,11 +297,13 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         </div>
         <div id="territoryPanel" hidden>
           <div class="territory-filters">
+            <label>Gegevens <select id="territoryDataset" disabled></select></label>
             <label>Van <select id="territoryFrom" disabled></select></label>
             <label>Tot <select id="territoryTo" disabled></select></label>
             <label>Partij <select id="territoryActor" disabled></select></label>
           </div>
-          <p class="territory-note">Historische provincieschattingen op basis van lokale nieuwsmomentopnamen, minimaal zeven dagen oud. Kaartkleuren tonen geschatte veranderingen. Open bij een provincie de publicaties waarop de schatting steunt.</p>
+          <p class="territory-note">Vergelijk provincies per peildatum. Bij elke wijziging staan de publicaties uit beide perioden.</p>
+          <p id="territoryArchiveStatus" class="territory-note"></p>
           <p id="territoryStatus" class="territory-note" role="status"></p>
           <ul id="territoryLegend" class="territory-legend" hidden>
             <li data-change="gain">Winst</li>
@@ -282,22 +314,15 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
           <ul id="territoryResults" class="territory-results"></ul>
         </div>
       </section>
-      <div class="map-wrap">
-        <div id="map" aria-label="Interactieve wereldkaart"></div>
-        <div id="mapAvailability" class="map-availability">
-          <span id="mapAvailabilityText" role="status">Kaart wordt geopend…</span>
-          <button type="button" id="mapRetry" hidden>Opnieuw proberen</button>
-        </div>
-        <div class="map-controls">
-          <button class="map-ctrl" id="mapZoomIn" aria-label="Inzoomen">＋</button>
-          <button class="map-ctrl" id="mapZoomOut" aria-label="Uitzoomen">－</button>
-          <button class="map-ctrl" id="mapLocate" aria-label="Mijn locatie">◎</button>
-          <button class="map-ctrl" id="mapFull" aria-label="Volledig scherm">⛶</button>
-        </div>
-      </div>
+      <section class="atlas-news" aria-labelledby="mapSourceTitle">
+        <h2 id="mapSourceTitle">Arabischtalig nieuws</h2>
+        <ul id="mapSourceList" class="atlas-source-list">
+          <li class="atlas-source-empty">Berichten worden geladen…</li>
+        </ul>
+      </section>
       <div class="live-feed">
         <div class="live-head">
-          <div class="live-title"><span class="live-dot"></span>MILITAIRE EVENTS</div>
+          <h2 class="live-title">Kaartmeldingen</h2>
           <div class="live-count" id="liveCount">0</div>
         </div>
         <div class="live-filters" id="liveFilters">
@@ -308,7 +333,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
           </button>
           <button class="live-filter" data-cat="crime">
             <i class="ph ph-bold ph-handcuffs lf-icon"></i>
-            <span class="lf-label">Crime</span>
+            <span class="lf-label">Misdaad</span>
             <span class="lf-count">0</span>
           </button>
           <button class="live-filter" data-cat="politiek">
@@ -327,7 +352,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
             <span class="lf-count">0</span>
           </button>
         </div>
-        <div class="live-list" id="liveList"><div class="live-empty">Events worden geladen...</div></div>
+        <div class="live-list" id="liveList"><div class="live-empty">Meldingen worden geladen…</div></div>
       </div>
     </div>
   </section>
@@ -955,7 +980,8 @@ document.addEventListener("DOMContentLoaded", function(){
 <!-- ============================================================
      WORLDMAP
      ============================================================ -->
-<script src="worldmap.js?v=5.2" defer></script>
+<script src="map-atlas.js?v=1.0" defer></script>
+<script src="worldmap.js?v=5.3" defer></script>
 <script src="province-mapper.js?v=1.1" defer></script>
 
 <!-- ============================================================
@@ -1000,8 +1026,9 @@ document.addEventListener("DOMContentLoaded", function(){
      ============================================================ -->
 <script src="media-support.js?v=1.0" defer></script>
 <script src="iptv-v8.js?v=14.33" defer></script>
-<script src="map-v11.10.js?v=14.9" defer></script>
-<script src="territory-history.js?v=1.2" defer></script>
+<script src="map-v11.10.js?v=14.10" defer></script>
+<script src="map-sources.js?v=1.0" defer></script>
+<script src="territory-history.js?v=1.3" defer></script>
 <script src="vod-v24.js?v=14.31" defer></script>
 <script src="ai-stream.js?v=1.0" defer></script>
 <script src="ai-context.js?v=1.1" defer></script>

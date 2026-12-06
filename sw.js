@@ -1,6 +1,6 @@
 /* WAR DESK service worker */
 
-const CACHE_VERSION = 'v4.58';
+const CACHE_VERSION = 'v4.59';
 const CACHE_PREFIX = 'wardesk:' + new URL(self.registration.scope).pathname + ':';
 const STATIC_CACHE = CACHE_PREFIX + 'static-' + CACHE_VERSION;
 const MEDIA_CACHE = CACHE_PREFIX + 'media-v1';
@@ -85,7 +85,11 @@ const PRECACHE_ASSETS = [
   './vendor/leaflet/MarkerCluster.css',
   './vendor/leaflet/MarkerCluster.Default.css',
   './map-data/countries.geojson',
+  './map-data/atlas-places.json',
+  './map-data/territory-archive.json',
+  './map-atlas.js',
   './map-v11.10.js',
+  './map-sources.js',
   './territory-history.js',
   './news-network.js',
   './news-provenance.js',
@@ -190,7 +194,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (url.href === new URL('./map-data/countries.geojson', self.registration.scope).href) {
+  if (['./map-data/countries.geojson', './map-data/atlas-places.json', './map-data/territory-archive.json']
+      .some(path => url.href === new URL(path, self.registration.scope).href)) {
     event.respondWith(caches.open(STATIC_CACHE).then(async cache =>
       await cache.match(req) || fetchWithTimeout(req)
     ));

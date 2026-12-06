@@ -2,6 +2,7 @@
   "use strict";
 
   const DAY_MS = 86400000;
+  const MIN_ARCHIVE_AGE = 180 * DAY_MS;
   const MIN_CONFIDENCE = 0.70;
   const changeColors = { gain: "#168247", loss: "#c43155", switch: "#6358cf", disputed: "#a86400" };
 
@@ -24,6 +25,7 @@
     if (!estimate?.dominantActor || !Number.isFinite(estimate.confidence) ||
         estimate.confidence < MIN_CONFIDENCE || estimate.confidence > 1) return [];
     const publishers = new Set();
+    const origins = new Set();
     const hosts = new Set();
     const evidence = [];
     for (const reference of Array.isArray(estimate.evidence) ? estimate.evidence : []) {
@@ -35,12 +37,33 @@
       if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) continue;
       const name = normalize(publisher);
       const host = url.hostname.replace(/^(www|m)\./, "");
-      if (publishers.has(name) || hosts.has(host)) continue;
+      const origin = normalize(reference.origin);
+      if (publishers.has(name) || hosts.has(host) || (origin && origins.has(origin))) continue;
       publishers.add(name);
       hosts.add(host);
+      if (origin) origins.add(origin);
       evidence.push({ publisher, link: url.href, date });
     }
     return evidence.length >= 2 ? evidence : [];
+  }
+
+  function reviewedSnapshots(archive, now = Date.now()) {
+    if (archive?.version !== 1 || !Array.isArray(archive.snapshots)) return [];
+    const byDate = new Map();
+    for (const record of availableSnapshots(archive.snapshots, now)) {
+      const reviewDate = Date.parse(record.reviewedOn);
+      if (record.periodClosed !== true || record.timestamp > now - MIN_ARCHIVE_AGE ||
+          !Number.isFinite(reviewDate) || reviewDate <= record.timestamp || reviewDate > now) continue;
+
+      const verified = Object.fromEntries(Object.entries(record.byGid).filter(([id, estimate]) => {
+        if (!/^[A-Z]{3}\|[^|]+$/.test(id) || !Array.isArray(estimate?.evidence)) return false;
+        const evidence = estimate.evidence.filter(ref => typeof ref?.origin === "string" && ref.origin.trim());
+        return documentedEvidence({ ...estimate, evidence }, record.timestamp).length >= 2 &&
+          evidence.length === estimate.evidence.length;
+      }));
+      if (Object.keys(verified).length) byDate.set(record.date, { ...record, byGid: verified });
+    }
+    return [...byDate.values()];
   }
 
   function compare(before, after, provinces) {
@@ -80,7 +103,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { availableSnapshots, compare, changeType };
+    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType };
     return;
   }
 
@@ -93,10 +116,14 @@
   const to = byId("territoryTo");
   const actor = byId("territoryActor");
   const status = byId("territoryStatus");
+  const archiveStatus = byId("territoryArchiveStatus");
+  const dataset = byId("territoryDataset");
   const list = byId("territoryResults");
   const legend = byId("territoryLegend");
   const dateFormat = new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeZone: "UTC" });
   let snapshots = [];
+  let localSnapshots = [];
+  let archiveSnapshots = [];
   let overlay;
   let loadGeneration = 0;
 
@@ -217,6 +244,24 @@
     }
   }
 
+  function chooseSnapshots() {
+    snapshots = dataset.value === "reviewed" ? archiveSnapshots : localSnapshots;
+    const dates = snapshots.map(record => [record.date, dateFormat.format(new Date(record.date))]);
+    fill(from, dates);
+    fill(to, dates);
+    if (snapshots.length > 1 && from.value >= to.value) {
+      from.value = snapshots[snapshots.length - 2].date;
+      to.value = snapshots[snapshots.length - 1].date;
+    }
+    render();
+  }
+
+  async function loadArchive() {
+    const response = await fetch("./map-data/territory-archive.json");
+    if (!response.ok) throw new Error("Kaartenarchief onbereikbaar");
+    return reviewedSnapshots(await response.json());
+  }
+
   toggle.addEventListener("click", async () => {
     const generation = ++loadGeneration;
     panel.hidden = !panel.hidden;
@@ -227,24 +272,19 @@
       return;
     }
     status.textContent = "Momentopnamen laden…";
-    try {
-      const records = await window.ConsensusHistory.listSnapshots();
-      if (generation !== loadGeneration) return;
-      const firstLoad = snapshots.length === 0;
-      snapshots = availableSnapshots(records);
-      const dates = snapshots.map(record => [record.date, dateFormat.format(new Date(record.date))]);
-      fill(from, dates);
-      fill(to, dates);
-      if (firstLoad && snapshots.length > 1) {
-        from.value = snapshots[snapshots.length - 2].date;
-        to.value = snapshots[snapshots.length - 1].date;
-      }
-      render();
-    } catch {
-      if (generation === loadGeneration) status.textContent = "De opgeslagen momentopnamen konden niet worden geladen.";
-    }
+    const [archive, local] = await Promise.allSettled([loadArchive(), window.ConsensusHistory?.listSnapshots() || []]);
+    if (generation !== loadGeneration) return;
+    localSnapshots = local.status === "fulfilled" ? availableSnapshots(local.value) : [];
+    archiveSnapshots = archive.status === "fulfilled" ? archive.value : [];
+    const options = [["local", "Lokale momentopnamen"]];
+    if (archiveSnapshots.length >= 2) options.unshift(["reviewed", "Beoordeeld kaartenarchief"]);
+    fill(dataset, options);
+    archiveStatus.textContent = archive.status === "rejected" ? "Het gedeelde kaartenarchief is tijdelijk onbereikbaar."
+      : archiveSnapshots.length < 2 ? "Het gedeelde archief heeft nog geen twee beoordeelde peildatums." : "";
+    chooseSnapshots();
   });
 
+  dataset.addEventListener("change", chooseSnapshots);
   for (const select of [from, to, actor]) select.addEventListener("change", render);
   for (const event of ["map:ready", "conflictareas:ready"]) {
     window.WarDesk?.events?.on(event, () => { if (!panel.hidden) render(); });
