@@ -77,3 +77,7 @@ APEX adds a collapsed service panel and a bounded manual health refresh. The wor
 ## Release candidate measurement
 
 Completed network and cache answers record separate end-to-end client durations and provider/model labels if reported by the service. No latency is fabricated for old or failed answers. The current live worker is a different implementation; see LIVE-AI-VALIDATION.md. Preserve it until compatible preview validation. Version 1.2.0 is a source candidate, not an installed APK. The signing script requires explicit permission to create a new test key and can enforce the installed certificate fingerprint.
+
+## Neural semantic retrieval evaluation
+
+A real multilingual embedding model was evaluated on a small synthetic public corpus. A reproducible offline evaluator now compares cosine ranking to the existing lexical archive, with explicit exploratory abstention thresholds and malformed score checks. See LIVE-AI-VALIDATION.md. This is measured feasibility, not integrated semantic search, source verification or general model intelligence. Private records remain local.

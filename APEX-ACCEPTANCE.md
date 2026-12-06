@@ -59,3 +59,5 @@ Disabled preview network acceptance: execute `node scripts/check-apex-preview.mj
 Live benchmark harness: verify offline default, fixed preview endpoint, exact revision gate, explicitly disabled additional reviews, single-case default, three-case maximum, no retries, output redaction and manual scoring. Unit fixtures are not real model results.
 
 First direct provider baseline: two bounded Workers AI calls completed, with raw public answers preserved in benchmarks/workers-ai-baseline-2026-12-06.json. This does not satisfy preview-grounding, independent model quality or device acceptance gates. Verify output collision protection offline before using the live benchmark runner.
+
+Semantic baseline: one real BGE-M3 batch, 14 public synthetic vectors. Offline evaluation compares the measured score matrix against the actual curated lexical archive search, checks low similarity/ambiguous-match rejection and malformed data. Held-out validation, private-data consent and device resource tests remain open. No embedding endpoint is enabled.

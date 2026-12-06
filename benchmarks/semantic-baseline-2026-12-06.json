@@ -1,0 +1,299 @@
+{
+  "date": "2026-12-06",
+  "provider": "Cloudflare Workers AI direct account API",
+  "model": "@cf/baai/bge-m3",
+  "dimensions": 1024,
+  "vectorCount": 14,
+  "requestCount": 1,
+  "elapsedMs": 457,
+  "usage": null,
+  "documents": [
+    {
+      "id": "prices",
+      "title": "Inflatie en koopkracht",
+      "body": "Als prijzen sneller stijgen dan het nominale loon, daalt het reële inkomen van huishoudens."
+    },
+    {
+      "id": "education",
+      "title": "Recht op onderwijs",
+      "body": "Kinderen hebben recht op toegankelijk en kosteloos basisonderwijs."
+    },
+    {
+      "id": "water",
+      "title": "Drinkwater en volksgezondheid",
+      "body": "Veilig drinkwater en sanitaire voorzieningen helpen infectieziekten voorkomen."
+    },
+    {
+      "id": "history",
+      "title": "Verdragen van Rome",
+      "body": "De Europese Economische Gemeenschap werd in 1957 opgericht door zes landen; de verdragen traden in 1958 in werking."
+    },
+    {
+      "id": "sources",
+      "title": "Onafhankelijke bronverificatie",
+      "body": "Twee kranten die hetzelfde persbericht overnemen, zijn niet automatisch onafhankelijke bevestigingen."
+    },
+    {
+      "id": "climate",
+      "title": "Klimaat en stedelijk groen",
+      "body": "Bomen en schaduw kunnen hitte in steden verminderen en regenwater helpen opvangen."
+    }
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "text": "inflation",
+      "expected": "prices",
+      "scores": [
+        {
+          "doc": "prices",
+          "score": 0.5463408958
+        },
+        {
+          "doc": "education",
+          "score": 0.3219015872
+        },
+        {
+          "doc": "water",
+          "score": 0.3420728252
+        },
+        {
+          "doc": "history",
+          "score": 0.3390097052
+        },
+        {
+          "doc": "sources",
+          "score": 0.2717336387
+        },
+        {
+          "doc": "climate",
+          "score": 0.3155700003
+        }
+      ]
+    },
+    {
+      "id": "q2",
+      "text": "Why can a pay rise leave families worse off?",
+      "expected": "prices",
+      "scores": [
+        {
+          "doc": "prices",
+          "score": 0.5668229305
+        },
+        {
+          "doc": "education",
+          "score": 0.3123462509
+        },
+        {
+          "doc": "water",
+          "score": 0.2390305943
+        },
+        {
+          "doc": "history",
+          "score": 0.2406705997
+        },
+        {
+          "doc": "sources",
+          "score": 0.2439045476
+        },
+        {
+          "doc": "climate",
+          "score": 0.2853233199
+        }
+      ]
+    },
+    {
+      "id": "q3",
+      "text": "Kinder sollen kostenlos die Grundschule besuchen können.",
+      "expected": "education",
+      "scores": [
+        {
+          "doc": "prices",
+          "score": 0.3272079474
+        },
+        {
+          "doc": "education",
+          "score": 0.6756490622
+        },
+        {
+          "doc": "water",
+          "score": 0.368961571
+        },
+        {
+          "doc": "history",
+          "score": 0.3143545706
+        },
+        {
+          "doc": "sources",
+          "score": 0.2345014589
+        },
+        {
+          "doc": "climate",
+          "score": 0.3015922245
+        }
+      ]
+    },
+    {
+      "id": "q4",
+      "text": "Comment l'eau potable réduit-elle les maladies infectieuses ?",
+      "expected": "water",
+      "scores": [
+        {
+          "doc": "prices",
+          "score": 0.3095018921
+        },
+        {
+          "doc": "education",
+          "score": 0.2817113372
+        },
+        {
+          "doc": "water",
+          "score": 0.6175471236
+        },
+        {
+          "doc": "history",
+          "score": 0.2297128325
+        },
+        {
+          "doc": "sources",
+          "score": 0.1717665305
+        },
+        {
+          "doc": "climate",
+          "score": 0.4180987093
+        }
+      ]
+    },
+    {
+      "id": "q5",
+      "text": "Which agreements created the predecessor of the European Union in the 1950s?",
+      "expected": "history",
+      "scores": [
+        {
+          "doc": "prices",
+          "score": 0.1864071638
+        },
+        {
+          "doc": "education",
+          "score": 0.2142387008
+        },
+        {
+          "doc": "water",
+          "score": 0.2026082448
+        },
+        {
+          "doc": "history",
+          "score": 0.5213246326
+        },
+        {
+          "doc": "sources",
+          "score": 0.1998398443
+        },
+        {
+          "doc": "climate",
+          "score": 0.1829323078
+        }
+      ]
+    },
+    {
+      "id": "q6",
+      "text": "Do two outlets repeating one press release count as independent evidence?",
+      "expected": "sources",
+      "scores": [
+        {
+          "doc": "prices",
+          "score": 0.2165980487
+        },
+        {
+          "doc": "education",
+          "score": 0.2159794767
+        },
+        {
+          "doc": "water",
+          "score": 0.2339660208
+        },
+        {
+          "doc": "history",
+          "score": 0.1961691666
+        },
+        {
+          "doc": "sources",
+          "score": 0.6574145212
+        },
+        {
+          "doc": "climate",
+          "score": 0.1727442981
+        }
+      ]
+    },
+    {
+      "id": "q7",
+      "text": "¿Cómo pueden los árboles reducir el calor urbano?",
+      "expected": "climate",
+      "scores": [
+        {
+          "doc": "prices",
+          "score": 0.3103480819
+        },
+        {
+          "doc": "education",
+          "score": 0.1923005155
+        },
+        {
+          "doc": "water",
+          "score": 0.2690470964
+        },
+        {
+          "doc": "history",
+          "score": 0.2029118226
+        },
+        {
+          "doc": "sources",
+          "score": 0.1715267796
+        },
+        {
+          "doc": "climate",
+          "score": 0.665619352
+        }
+      ]
+    },
+    {
+      "id": "q8",
+      "text": "Hoe vervang ik een lekke fietsband?",
+      "expected": null,
+      "scores": [
+        {
+          "doc": "prices",
+          "score": 0.2614065118
+        },
+        {
+          "doc": "education",
+          "score": 0.2359333182
+        },
+        {
+          "doc": "water",
+          "score": 0.3129550334
+        },
+        {
+          "doc": "history",
+          "score": 0.2173283056
+        },
+        {
+          "doc": "sources",
+          "score": 0.2909324406
+        },
+        {
+          "doc": "climate",
+          "score": 0.3131155501
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Six deliberately distinct synthetic Dutch documents and eight hand-selected queries; no real user archive.",
+    "Cosine similarities rounded to ten decimal places; not calibrated probabilities.",
+    "One batch measurement includes API overhead; no mobile timing.",
+    "Threshold and margin selected after observing this corpus; not a validated production cutoff.",
+    "No vectors persisted; no private data submitted; no production model or network integration."
+  ]
+}
