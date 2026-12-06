@@ -57,3 +57,7 @@ The web-mode composer offers an opt-in preview of the immediately previous user 
 ## Inspectable attribution trail
 
 The client and archive retain up to 32 provider-attributed answer passages, validating that the exact passage occurs in the answer and resolving only allowed source references. The evidence panel and copied report distinguish answer excerpts from original source quotations. Duplicate or unsupported passages are discarded; older records retain their reported counts but show an unavailable-details notice. The existing archive size limit still applies. No independent factual verification is claimed.
+
+## Chat history workload and non-destructive repeat
+
+The initial conversation render shows the latest 12 messages (13 when needed to include the first answer's question). Older messages can be opened in groups of 12 without deleting them or changing their action indices. Repeat prepares an editable question rather than truncating the conversation and automatically sending; recorded web mode is restored if available and older unknown modes are not guessed. Restored malformed rows are skipped with a warning and failed history saves are visible. Ordinary archive persistence and its existing retention limits are unchanged. Actual Node 22 unit tests cover the new pure history module; browser/Android interaction and full regression suite remain unverified.

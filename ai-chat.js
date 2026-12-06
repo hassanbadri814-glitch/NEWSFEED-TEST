@@ -460,7 +460,8 @@
     }
   }
 
-  function renderMessages(){
+  var visibleHistoryCount=WDAIHistory.PAGE_SIZE;
+  function renderMessages(preserveOlderScroll=false){
     var container = $("aiMessages");
     if (!container) return;
 
@@ -492,6 +493,9 @@
     }
 
     var html = dayHtml;
+    var previousHeight=container.scrollHeight, previousTop=container.scrollTop;
+    var firstVisible=WDAIHistory.pageStart(AI.history,visibleHistoryCount);
+    if(firstVisible>0)html+='<button type="button" class="apex-older-messages" id="apexOlderMessages">Toon eerdere berichten ('+firstVisible+')</button>';
     var lastAiIndex = -1;
     for (var i = AI.history.length - 1; i >= 0; i--){
       if (AI.history[i].role === "ai" && !AI.history[i].error){
@@ -500,7 +504,8 @@
       }
     }
 
-    AI.history.forEach(function(msg, idx){
+    AI.history.slice(firstVisible).forEach(function(msg, offset){
+      var idx=firstVisible+offset;
       var roleClass = msg.role === "user" ? "ai-msg-user" : "ai-msg-ai";
       var roleLabel = msg.role === "user" ? "Jij" : (msg.provider === "local-military" ? "⚔️ Militair" : "AI");
       html += '<div class="ai-msg ' + roleClass + '" data-idx="' + idx + '">';
@@ -517,7 +522,7 @@
           html += '<button class="ai-action-btn" data-action="archive" data-idx="' + idx + '" title="Onderzoek bewaren" aria-label="Onderzoek bewaren">☆</button>';
         }
         if (idx === lastAiIndex && !AI.sending){
-          html += '<button class="ai-action-btn" data-action="regenerate" data-idx="' + idx + '" title="Opnieuw">🔄</button>';
+          html += '<button class="ai-action-btn" data-action="regenerate" data-idx="' + idx + '" title="Vraag opnieuw klaarzetten" aria-label="Vraag opnieuw klaarzetten">🔄</button>';
         }
         html += '</div>';
       }
@@ -537,7 +542,12 @@
     bindMessageActions();
     bindDayCardActions();
     updateSendButtonState();
-    scrollToBottom();
+    $("apexOlderMessages")?.addEventListener("click",function(){
+      visibleHistoryCount+=WDAIHistory.PAGE_SIZE;
+      renderMessages(true);
+    });
+    if(preserveOlderScroll)container.scrollTop=previousTop+container.scrollHeight-previousHeight;
+    else scrollToBottom();
   }
 
   function renderDayCard(data){
@@ -723,8 +733,14 @@
   function renderSources(sources){
     var seen = {};
     var unique = [];
-    sources.forEach(function(s){
-      var link = safeUrl(s.link);
+    (Array.isArray(sources)?sources:[]).forEach(function(s){
+      if(!s||typeof s.link!=="string")return;
+      var link;
+      try{
+        var url=new URL(s.link);
+        if(!["https:","http:"].includes(url.protocol)||url.username||url.password)return;
+        link=esc(url.href);
+      }catch(e){return;}
       if (!link || seen[link]) return;
       seen[link] = 1;
       unique.push({ title: s.title, source: s.publisher || s.source, link: link, date: s.date });
@@ -912,34 +928,45 @@
   }
 
   function regenerateMessage(aiIdx){
-    if (AI.sending) return;
-    var userIdx = -1;
-    for (var i = aiIdx - 1; i >= 0; i--){
-      if (AI.history[i].role === "user"){ userIdx = i; break; }
+    if(AI.sending)return;
+    var draft=WDAIHistory.repeatDraft(AI.history,aiIdx);
+    var input=$("aiInput"),control=$("aiWebSearchControl"),web=$("aiWebSearch");
+    if(!draft||!input)return;
+    if(draft.webSearch===true&&(!control||control.hidden||!web)){
+      if(window.showToast)window.showToast("Internetonderzoek is nog niet beschikbaar.");
+      return;
     }
-    if (userIdx < 0) return;
-    var userText = AI.history[userIdx].text;
-    AI.history = AI.history.slice(0, userIdx);
-    renderMessages();
-    setTimeout(function(){ sendMessage(userText); }, 50);
+    if(input.value.trim()&&!confirm("Huidige conceptvraag vervangen?"))return;
+    if(web&&draft.webSearch!==null)web.checked=draft.webSearch;
+    if($("apexFollowContext"))$("apexFollowContext").checked=false;
+    input.value=draft.text;
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    updateApexStatus();
+    input.focus();
+    if(window.showToast)window.showToast("Vraag klaargezet. Controleer de modus en verstuur zelf.");
   }
 
   function saveHistory(){
     try {
       var toSave = AI.history.slice(-STORAGE_MAX_MSGS);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
-    } catch(e){ LOG("Kon geschiedenis niet opslaan:", e.message); }
+    } catch(e){
+      LOG("Kon geschiedenis niet opslaan:",e.message);
+      if(window.showToast)window.showToast("Chatgeschiedenis kon niet worden opgeslagen. Bewaar belangrijke onderzoeken apart.");
+    }
   }
 
   function loadHistory(){
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
-      var parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length){
-        AI.history = parsed.slice(-STORAGE_MAX_MSGS);
-        LOG("Geschiedenis hersteld:", AI.history.length, "berichten");
+      var restored=WDAIHistory.restoreHistory(JSON.parse(raw),STORAGE_MAX_MSGS);
+      AI.history=restored.messages;
+      if(restored.invalid){
+        LOG("Ongeldige chatberichten overgeslagen:",restored.invalid);
+        if(window.showToast)window.showToast("Enkele opgeslagen chatberichten waren beschadigd.");
       }
+      LOG("Geschiedenis hersteld:",AI.history.length,"berichten");
     } catch(e){ LOG("Kon geschiedenis niet laden:", e.message); }
   }
 
@@ -1375,7 +1402,7 @@
       return { role: turn.role, text: String(turn.text || "").slice(0, 4000) };
     });
     var articles = [];
-    AI.history.push({ role: "user", text: message, ...(composed.usedContext?{originalQuestion:originalQuestion}: {}) });
+    AI.history.push({ role: "user", text: message, webSearch:webSearch, ...(composed.usedContext?{originalQuestion:originalQuestion}: {}) });
     if (AI.history.length > 80) AI.history = AI.history.slice(-80);
     saveHistory();
 
@@ -1550,6 +1577,7 @@
     if (!AI.history.length) return;
     if (!confirm("Gesprek wissen? Bewaarde APEX-onderzoeken blijven in de kennisbank totdat je die afzonderlijk wist.")) return;
     AI.history = [];
+    visibleHistoryCount=WDAIHistory.PAGE_SIZE;
     clearHistoryStorage();
     renderMessages();
   }
@@ -1630,7 +1658,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.39",
+    version: "v1.40",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

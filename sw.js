@@ -1,6 +1,6 @@
 /* WAR DESK service worker */
 
-const CACHE_VERSION = 'v4.78';
+const CACHE_VERSION = 'v4.79';
 const CACHE_PREFIX = 'wardesk:' + new URL(self.registration.scope).pathname + ':';
 const STATIC_CACHE = CACHE_PREFIX + 'static-' + CACHE_VERSION;
 const MEDIA_CACHE = CACHE_PREFIX + 'media-v1';
@@ -58,6 +58,7 @@ const PRECACHE_ASSETS = [
   './ai-context.js',
   './ai-access.js',
   './ai-memory.js',
+  './ai-history.js',
   './ai-chat.js',
   './ai-ui.js',
 

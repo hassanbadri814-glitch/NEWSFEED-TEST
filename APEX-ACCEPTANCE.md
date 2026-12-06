@@ -27,3 +27,5 @@ Historical archive acceptance: verify that reviewed dates and declared source or
 Research continuity: verify that 'Onderzoek actualiseren' prepares an editable draft only, keeps the archived answer unchanged, warns before replacing an existing draft, requires available web mode and a separate send action, and never attaches previous answer or review text. Verify local search with exact and related results and delayed input rendering.
 
 Web follow-up acceptance: enable internet mode, choose previous-question context, inspect the preview, send, confirm the prior user question (not AI answers) is included, then confirm the toggle resets. Verify that over-limit combinations are blocked and the original draft is retained. Verify archive refresh does not automatically attach follow-up context.
+
+Chat workload: verify latest-message window, older-message expansion and scroll anchoring, action indices after expansion, non-destructive repeat in each mode, corrupted history warning, and archive retention. Measure Android render latency and memory rather than inferring performance from the smaller initial DOM.
