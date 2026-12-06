@@ -22,6 +22,7 @@ PROXY_ALLOWED_HOSTS = ""
 # An existing RATE_LIMIT_KV binding can be configured in Cloudflare or in
 # environment-specific deployment config to retain the hourly limits.
 [env.preview.vars]
+AI_REVIEW_ENABLED = "true"
 AI_BACKEND_URL = ""
 PROXY_ALLOWED_HOSTS = ""
 

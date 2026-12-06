@@ -74,3 +74,49 @@ test('source links alone are never treated as passage verification', async () =>
   assert.equal(result.research.independentlyVerified,false);
   assert.deepEqual(result.research.passages,[]);
 });
+
+test('review validates categories and passage IDs, never marks claims independently verified', async () => {
+  const { validateReview } = await import('../worker-web-search.mjs');
+  const passages = [{passage:'Een publieke bewering.',sourceIds:[1]}];
+  const issue = {category:'overconfidence',passageIds:[1,1],note:'De conclusie is te stellig.'};
+  assert.deepEqual(validateReview({issues:[issue,issue],independentlyVerified:true},passages),
+    {status:'model_reviewed',issues:[{...issue,passageIds:[1]}],independentlyVerified:false});
+  assert.equal(validateReview({issues:[{...issue,passageIds:[2]}]},passages),null);
+  assert.equal(validateReview({issues:[{...issue,category:'verified'}]},passages),null);
+  assert.equal(validateReview({issues:[{...issue,passageIds:[]}]},passages),null);
+});
+test('enabled complex research invokes a separate review pass without web tools', async () => {
+  const { searchWeb } = await import('../worker-web-search.mjs');
+  let calls = 0;
+  const result = await searchWeb('Analyseer historische sancties', {...env,AI_REVIEW_ENABLED:'true'},signal,async (_url,opts)=>{
+    const payload = JSON.parse(opts.body);
+    if (++calls === 1) return Response.json({candidates:[{
+      content:{parts:[{text:'Een publieke bewering.'}]},groundingMetadata:{
+        groundingChunks:[{web:{uri:'https://one.example/',title:'One'}}],
+        groundingSupports:[{segment:{text:'Een publieke bewering.'},groundingChunkIndices:[0]}]
+      }
+    }]});
+    assert.equal(payload.tools,undefined);
+    assert.equal(payload.generationConfig.responseMimeType,'application/json');
+    const input=JSON.parse(payload.contents[0].parts[0].text);
+    assert.equal(input.passages[0].id,1);
+    return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({
+      issues:[{category:'source_dependence',passageIds:[1],note:'Onafhankelijkheid onbekend.'}]
+    })}]}}]});
+  });
+  assert.equal(calls,2);
+  assert.equal(result.response,'Een publieke bewering.');
+  assert.equal(result.research.review.status,'model_reviewed');
+  assert.equal(result.research.review.independentlyVerified,false);
+});
+test('review failure preserves initial answer with explicit unavailable status', async () => {
+  const { reviewResearch } = await import('../worker-web-search.mjs');
+  const grounding={sources:[],passages:[{passage:'Voorbeeld',sourceIds:[1]}]};
+  const enabled={...env,AI_REVIEW_ENABLED:'true'};
+  const noCall=async()=>assert.fail();
+  const result=await reviewResearch('Vraag','Voorbeeld',grounding,enabled,signal,async()=>{throw Error('offline');});
+  assert.equal(result.status,'unavailable');
+  assert.equal(result.independentlyVerified,false);
+  assert.equal((await reviewResearch('Vraag','Voorbeeld',grounding,env,signal,noCall)).status,'disabled');
+  assert.equal((await reviewResearch('Vraag','Voorbeeld',{sources:[],passages:[]},enabled,signal,noCall)).status,'insufficient_attribution');
+});
