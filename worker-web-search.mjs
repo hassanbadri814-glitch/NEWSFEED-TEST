@@ -174,6 +174,7 @@ export async function searchWeb(question, env, signal, transport = fetch) {
           "Onderzoek de vraag vanuit relevante invalshoeken: feitelijke tijdlijn, internationaal recht en diplomatie, economie, historische achtergrond en humanitaire gevolgen.",
           "Geef voor actuele of betwiste beweringen de datum van de gebeurtenis én waar mogelijk de publicatiedatum. Verwar deze niet.",
           "Zoek bij belangrijke betwiste beweringen zo mogelijk onafhankelijke berichtgeving en primaire documenten. Twee publicaties die dezelfde oorspronkelijke bron herhalen vormen geen onafhankelijke bevestiging.",
+          ...(research.mode === "research" ? ["Raadpleeg waar relevant publieke bronnen in de oorspronkelijke taal en onafhankelijke internationale berichtgeving. Geef de herkomst van vertaalde claims aan, behoud onzekerheden in vertaling en verzin geen taal- of broncontrole die niet is uitgevoerd."] : []),
           "Onderscheid gedocumenteerde feiten, toegeschreven claims, analyses en onbekende gegevens. Bespreek wezenlijke tegenstrijdigheden en beperkingen; benoem ook wat niet kon worden bevestigd.",
           "Geef geen verzonnen bronnen, precieze kanspercentages zonder methode of schijnzekerheid. Een officiële verklaring is een bronclaim, niet automatisch bewijs.",
           "Lever bij complexe vragen een kernconclusie, onderbouwing met bronnen, alternatieve verklaringen en onzekerheden. Houd eenvoudige antwoorden kort.",

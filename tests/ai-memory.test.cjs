@@ -42,3 +42,26 @@ test('storage failure does not report a successful save',()=>{
   assert.throws(()=>library.save(report),/quota/);
   assert.equal(library.list().length,0);
 });
+test('cross-language terms rank question matches above body matches',()=>{
+  const {library,report}=fixture();
+  const exact=library.save({...report,question:'Sancties en énergie'});
+  library.save({...report,question:'Algemene politiek',answer:'Sanctions and energy'});
+  assert.equal(library.search('sanctions energy')[0].id,exact.id);
+  assert.equal(library.search('sancties energie')[0].id,exact.id);
+  assert.equal(library.search('sanktionen energia').length,2);
+  assert.equal(library.search('onbekend energy').length,0);
+});
+test('report retains original sources, review findings and honest verification status',()=>{
+  const {formatReport}=require('../ai-memory.js');
+  const {library,report}=fixture();
+  const record=library.save({...report,review:{status:'review_findings',attributedPassageCount:2,
+    findings:[{label:'Bronafhankelijkheid',note:'Herkomst onbekend',sources:[{link:'https://example.org/',title:'Bron'}]}],
+    specialists:[{lens:'Economie',status:'review_incomplete',findings:[]}]}});
+  const output=formatReport(record);
+  assert.ok(output.includes('1970-01-01T00:00:09.000Z'));
+  assert.ok(output.includes('https://example.org/'));
+  assert.ok(output.includes('Herkomst onbekend (bron [1])'));
+  assert.ok(output.includes('SPECIALIST — Economie'));
+  assert.ok(output.includes('niet onafhankelijk geverifieerd'));
+  assert.ok(!output.includes('javascript:'));
+});

@@ -42,6 +42,86 @@
       sources,review:{status,findings,specialists,attributedPassageCount:Number.isInteger(raw.attributedPassageCount)?Math.min(32,Math.max(0,raw.attributedPassageCount)):0},
       independentlyVerified:false};
   }
+  // Curated public-policy terminology, not embeddings or machine translation.
+  const concepts = [
+    ["sanctie","sancties","sanction","sanctions","sanktion","sanktionen","sanciones"],
+    ["diplomatie","diplomacy","diplomatie","diplomacia"],
+    ["verdrag","verdragen","treaty","treaties","vertrag","vertrage","traite","tratado","tratados"],
+    ["vluchteling","vluchtelingen","refugee","refugees","fluchtling","fluchtlinge","refugie","refugies","refugiados"],
+    ["economie","economy","wirtschaft","economia","economic","economisch","economische"],
+    ["energie","energy","energia","energiepolitiek","energy policy"],
+    ["geschiedenis","history","historique","geschichte","historia","historische","historical"],
+    ["verkiezing","verkiezingen","election","elections","wahl","wahlen","elecciones"],
+    ["mensenrechten","human rights","menschenrechte","droits humains","derechos humanos"],
+    ["klimaat","climate","klima","climat","clima"],
+    ["handel","trade","commerce","comercio"],
+    ["inflatie","inflation","inflacion"]
+  ];
+  const stop = new Set("de het een van voor over en in op te met naar wat hoe the a an of for and in on to with le la les des de et el los las y der die das und".split(" "));
+  function normalize(value){
+    return String(value || "").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  }
+  function contains(hay,term){
+    return (" "+hay+" ").includes(" "+term+" ");
+  }
+  function queryGroups(query){
+    const words=normalize(String(query).slice(0,200)).split(" ").filter(t=>t&&!stop.has(t));
+    const groups=[];
+    for(let i=0;i<words.length&&groups.length<12;i++){
+      const pair=words.slice(i,i+2).join(" ");
+      const multi=concepts.find(group=>group.includes(pair)&&pair.includes(" "));
+      const term=multi?pair:words[i];
+      if(multi)i++;
+      const alternatives=multi||concepts.find(group=>group.includes(term))||[term];
+      groups.push({term,alternatives:[...new Set(alternatives)]});
+    }
+    return groups;
+  }
+  function rankRecords(records,query){
+    const groups=queryGroups(query);
+    if(!groups.length)return records;
+    const ranked=[];
+    for(const record of records){
+      const fields=[normalize(record.question),normalize(record.answer),normalize(record.sources.map(s=>s.title).join(" "))];
+      let total=0,matched=0;
+      for(const {term,alternatives} of groups){
+        let best=0;
+        for(const [i,field] of fields.entries()){
+          const weight=[8,3,2][i];
+          for(const candidate of alternatives){
+            if(contains(field,candidate))best=Math.max(best,weight*(candidate===term?2:1));
+          }
+        }
+        if(best){matched++;total+=best;}
+      }
+      if(matched===groups.length)ranked.push({record,total});
+    }
+    return ranked.sort((a,b)=>b.total-a.total||b.record.researchedAt-a.record.researchedAt).map(x=>x.record);
+  }
+  function formatReport(input){
+    const record=clean(input);
+    if(!record)throw Error("Ongeldig onderzoeksrapport");
+    const labels={review_findings:"AI-review signaleert aandachtspunten",review_no_findings:"AI-review rapporteerde geen aandachtspunten",review_incomplete:"Geen volledige AI-review beschikbaar"};
+    const lines=["WAR DESK APEX — ONDERZOEKSRAPPORT","Onderzoeksvraag: "+record.question,
+      "Onderzoeksdatum (UTC): "+new Date(record.researchedAt).toISOString(),
+      "Status: historische AI-analyse; niet onafhankelijk geverifieerd. Bronlinks kunnen inmiddels gewijzigd zijn.",
+      "","ANALYSE (originele tekst)",record.answer,"","BRONVERWIJZINGEN"];
+    const ids=new Map(record.sources.map((s,i)=>[s.link,i+1]));
+    for(const [i,source] of record.sources.entries())lines.push("["+(i+1)+"] "+source.title+" — "+source.link);
+    function section(title,review){
+      lines.push("",title,labels[review.status]||labels.review_incomplete);
+      for(const issue of review.findings){
+        const refs=issue.sources.map(s=>ids.get(s.link)).filter(Boolean);
+        lines.push("- "+issue.label+": "+issue.note+(refs.length?" (bron "+refs.map(id=>"["+id+"]").join(", ")+")":""));
+      }
+    }
+    section("KRITISCHE AI-BEOORDELING",record.review);
+    lines.push("Aan bronnen gekoppelde passages: "+record.review.attributedPassageCount);
+    for(const specialist of record.review.specialists)section("SPECIALIST — "+specialist.lens,specialist);
+    lines.push("","BEPERKINGEN","Meerdere publicaties zijn niet noodzakelijk onafhankelijke bevestigingen. Een AI-review is geen onafhankelijke feitencontrole. Controleer actualiteit en originele bronnen voor hergebruik.");
+    return lines.join("\n");
+  }
   function createLibrary(storage, clock=Date.now, makeId=()=>crypto.randomUUID()) {
     function list(){
       const raw=storage.getItem(KEY);
@@ -68,13 +148,11 @@
     function remove(id){write(list().filter(r=>r.id!==id));}
     function clear(){storage.removeItem(KEY);}
     function search(query=""){
-      const terms=String(query).toLowerCase().trim().slice(0,200).split(/\s+/).filter(Boolean);
-      return list().filter(r=>{const hay=[r.question,r.answer,...r.sources.map(s=>s.title)].join(" ").toLowerCase();
-        return terms.every(t=>hay.includes(t));});
+      return rankRecords(list(),query);
     }
     return {list,save,remove,clear,search};
   }
-  const api={createLibrary};
+  const api={createLibrary,formatReport};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else window.WDApexMemory=api;
 })();

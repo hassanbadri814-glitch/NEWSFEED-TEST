@@ -747,8 +747,18 @@
         return '<details class="ai-sources"><summary class="ai-sources-toggle">'+esc(record.question)+'</summary>'+
           '<div class="ai-sources-list"><p>'+esc(date)+' · Historisch AI-onderzoek, niet opnieuw geverifieerd.</p>'+
           '<div class="ai-msg-text">'+renderMarkdown(record.answer)+'</div>'+renderSources(record.sources)+renderResearch(record.review)+
+          '<button type="button" class="ai-action-btn" data-apex-export="'+esc(record.id)+'">Kopieer rapport</button> '+
           '<button type="button" class="ai-action-btn" data-apex-remove="'+esc(record.id)+'">Verwijder onderzoek</button></div></details>';
       }).join(""):'<p>Geen bewaarde onderzoeken gevonden.</p>';
+      container.querySelectorAll("[data-apex-export]").forEach(function(btn){
+        btn.addEventListener("click",function(){
+          try{
+            var record=researchLibrary().list().find(x=>x.id===btn.dataset.apexExport);
+            if(!record)throw Error("Onderzoek niet gevonden");
+            copyText(WDApexMemory.formatReport(record));
+          }catch(e){if(window.showToast)window.showToast("Rapport niet gekopieerd");}
+        });
+      });
       container.querySelectorAll("[data-apex-remove]").forEach(function(btn){
         btn.addEventListener("click",function(){
           if(!confirm("Dit onderzoek verwijderen?"))return;
@@ -1499,7 +1509,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.32",
+    version: "v1.33",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,
