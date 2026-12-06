@@ -61,3 +61,5 @@ Live benchmark harness: verify offline default, fixed preview endpoint, exact re
 First direct provider baseline: two bounded Workers AI calls completed, with raw public answers preserved in benchmarks/workers-ai-baseline-2026-12-06.json. This does not satisfy preview-grounding, independent model quality or device acceptance gates. Verify output collision protection offline before using the live benchmark runner.
 
 Semantic baseline: one real BGE-M3 batch, 14 public synthetic vectors. Offline evaluation compares the measured score matrix against the actual curated lexical archive search, checks low similarity/ambiguous-match rejection and malformed data. Held-out validation, private-data consent and device resource tests remain open. No embedding endpoint is enabled.
+
+Semantic holdout: frozen thresholds on 10 documents/14 queries; raw top-1 10/10, accepted 5/10, 4/4 abstention cases rejected, zero wrong accepted selections. The offline candidate-review rule must never turn an ambiguous match into an automatic result. Larger held-out evaluation and on-device integration remain open.

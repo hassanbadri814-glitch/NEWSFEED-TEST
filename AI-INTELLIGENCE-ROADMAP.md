@@ -81,3 +81,7 @@ Completed network and cache answers record separate end-to-end client durations 
 ## Neural semantic retrieval evaluation
 
 A real multilingual embedding model was evaluated on a small synthetic public corpus. A reproducible offline evaluator now compares cosine ranking to the existing lexical archive, with explicit exploratory abstention thresholds and malformed score checks. See LIVE-AI-VALIDATION.md. This is measured feasibility, not integrated semantic search, source verification or general model intelligence. Private records remain local.
+
+## Semantic holdout and abstention
+
+A second measured synthetic corpus reveals that conservative cutoffs reject half of answerable queries despite correct first-place ranking. Keep automatic acceptance conservative; distinguish ambiguous candidates for manual review from no reliable match. This evaluator-only capability does not enable external processing of personal archive records. No threshold relaxation or production integration based on the holdout.

@@ -16,8 +16,10 @@ export function rankCosineRows(rows,ids,{minSimilarity,minMargin}){
   const ranked=rows.map(r=>({doc:r.doc,score:r.score})).sort((a,b)=>b.score-a.score||(a.doc<b.doc?-1:a.doc>b.doc?1:0));
   const top=ranked[0],margin=ranked.length>1?top.score-ranked[1].score:null;
   // A low score or an ambiguous first place is not a relevant result.
-  const accepted=top.score>=minSimilarity&&(margin===null||margin>=minMargin);
-  return {top:top.doc,score:top.score,margin,accepted:accepted?top.doc:null};
+  const disposition=top.score<minSimilarity?"low_similarity":margin!==null&&margin<minMargin?"ambiguous":"accepted";
+  // A review candidate is only a suggested document, not verified evidence.
+  const reviewCandidates=disposition==="ambiguous"?ranked.filter(r=>r.score>=minSimilarity&&top.score-r.score<minMargin).slice(0,3):[];
+  return {top:top.doc,score:top.score,margin,accepted:disposition==="accepted"?top.doc:null,disposition,reviewCandidates};
 }
 export function evaluateCorpus(data,thresholds){
   if(!Array.isArray(data?.documents)||!Array.isArray(data.queries)||!data.queries.length)throw Error("Invalid corpus");
@@ -32,7 +34,7 @@ export function evaluateCorpus(data,thresholds){
     const result=rankCosineRows(q.scores,ids,thresholds);
     const local=library.lookup(q.text,true);
     const exact=local.exact.map(r=>r.id),related=local.related.map(r=>r.record.id);
-    return {id:q.id,expected:q.expected,...result,lexicalTop:exact[0]??null,lexicalRelated:related};
+    return {id:q.id,expected:q.expected,ambiguous:q.ambiguous===true,...result,lexicalTop:exact[0]??null,lexicalRelated:related};
   });
   const relevant=cases.filter(x=>x.expected!==null);
   const unrelated=cases.filter(x=>x.expected===null);
@@ -40,14 +42,21 @@ export function evaluateCorpus(data,thresholds){
     rawTop1Correct:relevant.filter(x=>x.top===x.expected).length,
     acceptedTop1Correct:relevant.filter(x=>x.accepted===x.expected).length,
     unrelatedRejected:unrelated.filter(x=>x.accepted===null).length,
+    wrongAccepted:cases.filter(x=>x.accepted!==null&&x.accepted!==x.expected).length,
+    relevantAbstained:relevant.filter(x=>x.accepted===null).length,
+    relevantReviewHit:relevant.filter(x=>x.accepted===null&&x.reviewCandidates.some(r=>r.doc===x.expected)).length,
+    ambiguousCount:cases.filter(x=>x.ambiguous).length,
     lexicalTop1Correct:relevant.filter(x=>x.lexicalTop===x.expected).length,
     lexicalRelatedHit:relevant.filter(x=>x.lexicalRelated.includes(x.expected)).length,
     lexicalUnrelatedRejected:unrelated.filter(x=>x.lexicalTop===null&&!x.lexicalRelated.length).length,
     cases};
 }
 async function main(){
-  const data=JSON.parse(await readFile(new URL("../benchmarks/semantic-baseline-2026-12-06.json",import.meta.url),"utf8"));
+  const name=process.argv[2]||"baseline";
+  const files={baseline:"semantic-baseline-2026-12-06.json",holdout:"semantic-holdout-2026-12-06.json"};
+  if(!Object.hasOwn(files,name))throw Error("Choose baseline or holdout");
+  const data=JSON.parse(await readFile(new URL("../benchmarks/"+files[name],import.meta.url),"utf8"));
   const result=evaluateCorpus(data,{minSimilarity:0.45,minMargin:0.10});
-  console.log(JSON.stringify({notice:"Exploratory thresholds fitted to the same corpus; no production acceptance",...result},null,2));
+  console.log(JSON.stringify({corpus:name,notice:name==="baseline"?"Exploratory thresholds fitted to baseline; no production acceptance":"Frozen thresholds tested on a new synthetic corpus; no production acceptance",...result},null,2));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error(e.message);process.exitCode=1;});
