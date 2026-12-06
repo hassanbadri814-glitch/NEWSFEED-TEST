@@ -812,7 +812,7 @@
       '<div class="wm-legend-title">Kaartlegenda</div>' +
       '<div class="wm-legend-row"><span class="wm-legend-swatch" style="background:var(--atlas-land)"></span>Neutrale ondergrond</div>' +
       '<div class="wm-legend-row wm-legend-row-ring"><span class="wm-legend-swatch wm-legend-swatch-ring"></span>Meldingen (rand)</div>' +
-      '<div class="wm-legend-hint">Historische gebiedskleuren: Vergelijk perioden</div>';
+      '<div class="wm-legend-hint">Historische gebiedskleuren onder Terreinvergelijking</div>';
     var wrap = document.querySelector(".map-wrap");
     if (wrap) wrap.appendChild(legend);
   }
@@ -955,6 +955,7 @@
       restorePeriodFilter();
       WM.isLoaded = true;
       LOG("Wereldkaart geladen — " + geo.features.length + " landgrenzen");
+      window.WarDesk?.events?.emit("map:atlas-ready");
 
       bindCityBus();
     });

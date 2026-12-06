@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
 const { availableSnapshots, reviewedSnapshots, compare, changeType } = require('../territory-history.js');
 
@@ -60,6 +62,25 @@ test('shares only reviewed regional snapshots with independent origin records', 
   ];
   assert.deepEqual(reviewedSnapshots({ version: 1, snapshots: [admitted, ...rejected] }, now), [admitted]);
   assert.deepEqual(reviewedSnapshots({ version: 2, snapshots: [admitted] }, now), []);
+});
+
+test('bundles a documented historical gain and loss that can be drawn on the offline atlas', () => {
+  const archive = require('../map-data/territory-archive.json');
+  const [before, after] = reviewedSnapshots(archive, Date.parse('2026-12-07T00:00:00Z'));
+  assert.equal(before.date, '1990-09-06');
+  assert.equal(after.date, '1991-04-03');
+  const geo = JSON.parse(fs.readFileSync(path.join(__dirname, '../map-data/countries.geojson'), 'utf8'));
+  const kuwait = geo.features.find(feature => feature.properties.ADM0_A3 === 'KWT');
+  assert.ok(['Polygon', 'MultiPolygon'].includes(kuwait.geometry.type));
+  const { changes, documented } = compare(before, after, new Map([['KWT|@country', kuwait]]));
+  assert.equal(documented, 1);
+  assert.equal(changes.length, 1);
+  const [change] = changes;
+  assert.equal(change.feature, kuwait);
+  assert.equal(changeType(change, 'Koeweitse regering'), 'gain');
+  assert.equal(changeType(change, 'Iraaks bezettingsbestuur'), 'loss');
+  assert.equal(change.fromEvidence.length, 2);
+  assert.equal(change.toEvidence.length, 2);
 });
 
 test('does not classify a contested estimate as a territorial gain', () => {

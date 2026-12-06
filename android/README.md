@@ -1,6 +1,6 @@
 # WAR DESK voor Android
 
-Android 6.0 (API 23) of nieuwer. Pakketnaam `nl.wardesk.app`, versie `1.1.5`, target SDK 35. De Activity draait de lokale WAR DESK-webapp in Android System WebView. De gebruikersinterface, nieuwslogica, kaartmotor, landgrenzen en classificatiebestanden zitten in de APK.
+Android 6.0 (API 23) of nieuwer. Pakketnaam `nl.wardesk.app`, versie `1.1.6`, target SDK 35. De Activity draait de lokale WAR DESK-webapp in Android System WebView. De gebruikersinterface, nieuwslogica, kaartmotor, landgrenzen en classificatiebestanden zitten in de APK.
 
 ## Bouwen
 
@@ -10,7 +10,7 @@ Vereist Bash, Python 3, zip, Java met JDK, Android SDK Platform 35 en Android SD
 ./android/build-apk.sh
 ```
 
-De build controleert of de ondertekende APK ieder verwacht webbestand exact bevat. De uitvoer staat standaard in `android/build/WAR-DESK-1.1.5-test.apk`. Geef een uitvoerpad als eerste argument voor een andere locatie. Zonder eigen ondertekening maakt de build een lokale testsleutel in `android/.local`. Bewaar dezelfde sleutel voor updates op een eerder geïnstalleerde testversie. De sleutel en de APK-uitvoer staan buiten versiebeheer.
+De build controleert of de ondertekende APK ieder verwacht webbestand exact bevat. De uitvoer staat standaard in `android/build/WAR-DESK-1.1.6-test.apk`. Geef een uitvoerpad als eerste argument voor een andere locatie. Zonder eigen ondertekening maakt de build een lokale testsleutel in `android/.local`. Bewaar dezelfde sleutel voor updates op een eerder geïnstalleerde testversie. De sleutel en de APK-uitvoer staan buiten versiebeheer.
 
 Gebruik voor een eigen ondertekening de omgevingsvariabelen `APK_KEYSTORE`, `APK_KEY_ALIAS`, `APK_KEYSTORE_PASS` en optioneel `APK_KEY_PASS`. Een Java-runtime zonder JDK kan Eclipse ECJ gebruiken via `ECJ_JAR`. Voor een niet-standaard SDK-installatie ondersteunen `ANDROID_PLATFORM_JAR` en `ANDROID_BUILD_TOOLS_DIR` expliciete paden.
 

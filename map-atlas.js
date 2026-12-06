@@ -2,6 +2,7 @@
   "use strict";
 
   const placeNames = new Map();
+  const countryFeatures = new Map();
   const compareNames = new Intl.Collator("nl", { sensitivity: "base" });
 
   function normalize(value) {
@@ -149,7 +150,12 @@
       style: { className: "atlas-land-shape", weight: 1, fillOpacity: 1 }
     }).addTo(map);
     const countryBounds = new Map();
-    countryLayer.eachLayer(layer => countryBounds.set(layer.feature.properties.ADM0_A3, layer.getBounds()));
+    countryFeatures.clear();
+    countryLayer.eachLayer(layer => {
+      const code = layer.feature.properties.ADM0_A3;
+      countryBounds.set(code, layer.getBounds());
+      countryFeatures.set(code, layer.feature);
+    });
     map.attributionControl.addAttribution('<a href="https://www.naturalearthdata.com/">Natural Earth</a>');
 
     const field = document.getElementById("atlasSearch");
@@ -212,7 +218,10 @@
     drawLabels();
   }
 
-  const api = { mount, countryName: code => placeNames.get(code), indexPlaces, searchPlaces, visibleLabels };
+  const api = {
+    mount, countryName: code => placeNames.get(code), countryFeature: code => countryFeatures.get(code),
+    indexPlaces, searchPlaces, visibleLabels
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.WDAtlas = api;
 })();

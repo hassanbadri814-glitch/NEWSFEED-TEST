@@ -111,9 +111,11 @@
 
   const byId = id => document.getElementById(id);
   const toggle = byId("territoryToggle");
+  const currentMode = byId("territoryCurrent");
   const panel = byId("territoryPanel");
-  if (!toggle || !panel) return;
+  if (!toggle || !currentMode || !panel) return;
 
+  const page = panel.closest(".map-page");
   const from = byId("territoryFrom");
   const to = byId("territoryTo");
   const actor = byId("territoryActor");
@@ -122,12 +124,19 @@
   const dataset = byId("territoryDataset");
   const list = byId("territoryResults");
   const legend = byId("territoryLegend");
+  const mapSummary = byId("territoryMapSummary");
+  const mapRegion = document.createElement("strong");
+  const mapDates = document.createElement("span");
+  mapSummary.append(mapRegion, mapDates);
   const dateFormat = new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeZone: "UTC" });
   let snapshots = [];
   let localSnapshots = [];
   let archiveSnapshots = [];
   let overlay;
   let loadGeneration = 0;
+  let loading = false;
+  let focusArchive = false;
+  let previousView;
 
   function fill(select, items) {
     const selected = select.value;
@@ -136,11 +145,11 @@
     select.disabled = items.length === 0;
   }
 
-  function collectProvinces(before, after) {
+  function collectRegions(before, after, reviewed) {
     const areas = window.ConflictAreas;
     const boundaries = new Map();
     for (const [iso, geojson] of Object.entries(areas?.state?.geojsons || {})) {
-      if (areas._conflicts[iso]?.level !== "ADM1") continue;
+      if (areas._conflicts?.[iso]?.level !== "ADM1") continue;
       for (const feature of geojson?.features || []) {
         const name = normalize(feature.properties?.name);
         if (!name || !["Polygon", "MultiPolygon"].includes(feature.geometry?.type)) continue;
@@ -154,17 +163,33 @@
     for (const gid of Object.keys(before.byGid)) {
       if (!Object.hasOwn(after.byGid, gid)) continue;
       const [iso, name] = gid.split("|");
+      if (reviewed && name === "@country") {
+        const feature = window.WDAtlas?.countryFeature(iso);
+        if (feature) matches.set({
+          ...feature,
+          properties: { ...feature.properties, name: window.WDAtlas.countryName(iso) || feature.properties.NAME }
+        }, gid);
+        continue;
+      }
       const feature = boundaries.get(iso + "|" + normalize(name));
       if (feature) matches.set(feature, matches.has(feature) ? null : gid);
     }
     return new Map([...matches].filter(([, gid]) => gid).map(([feature, gid]) => [gid, feature]));
   }
 
+  function focusMap(map, bounds) {
+    if (!bounds?.isValid()) return;
+    map.invalidateSize({ pan: false });
+    map.fitBounds(bounds, { maxZoom: 7, padding: [32, 32], animate: false });
+  }
+
   function render() {
+    if (panel.hidden || loading) return;
     overlay?.remove();
     overlay = undefined;
     list.replaceChildren();
     legend.hidden = true;
+    mapSummary.hidden = true;
     const before = snapshots.find(record => record.date === from.value);
     const after = snapshots.find(record => record.date === to.value);
     if (!before || !after || before.date >= after.date) {
@@ -175,8 +200,13 @@
       return;
     }
 
-    const provinces = collectProvinces(before, after);
-    const { changes, documented } = compare(before, after, provinces);
+    const reviewed = dataset.value === "reviewed";
+    const regions = collectRegions(before, after, reviewed);
+    const { changes, documented } = compare(before, after, regions);
+    mapRegion.textContent = reviewed && changes.length === 1
+      ? "Historisch · " + changes[0].feature.properties.name : "Historische vergelijking";
+    mapDates.textContent = dateFormat.format(new Date(before.date)) + " – " + dateFormat.format(new Date(after.date));
+    mapSummary.hidden = false;
     const actors = [...new Set(changes.flatMap(change => [change.from, change.to]))].sort((a, b) => a.localeCompare(b, "nl"));
     fill(actor, actors.length ? [["", "Alle partijen"], ...actors.map(name => [name, name])] : []);
 
@@ -194,18 +224,21 @@
         style(feature) {
           const type = types.get(feature);
           const color = changeColors[type];
-          return { color, weight: 3, opacity: 0.95, fillColor: color, fillOpacity: 0.27,
+          return { color, weight: 3, opacity: 0.95, fillColor: color, fillOpacity: reviewed ? 0.48 : 0.27,
             dashArray: type === "disputed" ? "5 5" : null };
         }
       }).addTo(map);
+      if (focusArchive && changes.length === 1) focusMap(map, overlay.getBounds());
+      focusArchive = false;
     }
 
     const gains = visible.filter(change => changeType(change, party) === "gain").length;
     const losses = visible.filter(change => changeType(change, party) === "loss").length;
     const disputed = visible.filter(change => change.disputed).length;
-    const coverage = documented + " van " + provinces.size + " provincies met bronlinks op beide dagen";
-    status.textContent = !provinces.size ? "Voor dit tijdvak zijn geen gedeelde provinciegrenzen en gegevens beschikbaar."
-      : !documented ? "Er zijn momentopnamen, maar te weinig bronlinks om deze provincies te vergelijken."
+    const unit = reviewed ? (regions.size === 1 ? " gebied" : " gebieden") : (regions.size === 1 ? " provincie" : " provincies");
+    const coverage = documented + " van " + regions.size + unit + " met bronnen op beide peildatums";
+    status.textContent = !regions.size ? "Voor deze peildatums zijn geen gedeelde grenzen en gegevens beschikbaar."
+      : !documented ? "Deze momentopnamen bevatten te weinig onafhankelijke bronnen om de gebieden te vergelijken."
       : party ? gains + " geschatte winst · " + losses + " geschat verlies · " + disputed + " met betwisting · " + coverage
       : (visible.length - disputed) + " geschatte wissels · " + disputed + " met betwisting · " + coverage;
 
@@ -217,16 +250,45 @@
     for (const change of visible) {
       const row = document.createElement("li");
       const name = document.createElement("strong");
-      const details = document.createElement("span");
       const type = changeType(change, party);
       row.dataset.change = type;
-      name.textContent = change.feature.properties.name + " (" + change.gid.split("|")[0] + ")";
-      details.textContent = change.from + " → " + change.to + " · " +
+      name.textContent = change.feature.properties.name;
+      const details = document.createElement("span");
+      details.textContent = (reviewed && !change.disputed ? "" : change.from + " → " + change.to + " · ") +
         (change.disputed ? (change.isDisputed ? "betwist op einddatum" : "betwist op begindatum")
-          : { gain: "geschatte winst", loss: "geschat verlies", switch: "geschatte wissel" }[type]);
+          : (reviewed
+            ? { gain: "Terreinwinst", loss: "Terreinverlies", switch: "Wissel van controle" }
+            : { gain: "geschatte winst", loss: "geschat verlies", switch: "geschatte wissel" })[type]);
+      row.append(name, details);
+      if (reviewed && !change.disputed) {
+        const sides = document.createElement("dl");
+        sides.className = "territory-sides";
+        for (const [label, value, kind] of [["− Verlies", change.from, "loss"], ["+ Winst", change.to, "gain"]]) {
+          const side = document.createElement("div");
+          side.dataset.change = kind;
+          const title = document.createElement("dt");
+          title.textContent = label;
+          const party = document.createElement("dd");
+          party.textContent = value;
+          side.append(title, party);
+          sides.append(side);
+        }
+        row.append(sides);
+      }
+      if (reviewed && map && window.L) {
+        const locate = document.createElement("button");
+        locate.type = "button";
+        locate.className = "territory-locate";
+        locate.textContent = "Toon op kaart";
+        locate.addEventListener("click", () => {
+          focusMap(map, window.L.geoJSON(change.feature).getBounds());
+          map.getContainer().scrollIntoView({ block: "nearest" });
+        });
+        row.append(locate);
+      }
       const evidence = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = "Bekijk publicaties bij deze schattingen";
+      summary.textContent = "Bronnen per peildatum";
       evidence.append(summary);
       for (const [label, refs] of [["Begindatum", change.fromEvidence], ["Einddatum", change.toEvidence]]) {
         const heading = document.createElement("strong");
@@ -241,13 +303,14 @@
           evidence.append(link);
         }
       }
-      row.append(name, details, evidence);
+      row.append(evidence);
       list.append(row);
     }
   }
 
   function chooseSnapshots() {
-    snapshots = dataset.value === "reviewed" ? archiveSnapshots : localSnapshots;
+    focusArchive = dataset.value === "reviewed";
+    snapshots = focusArchive ? archiveSnapshots : localSnapshots;
     const dates = snapshots.map(record => [record.date, dateFormat.format(new Date(record.date))]);
     fill(from, dates);
     fill(to, dates);
@@ -270,15 +333,37 @@
     }
   }
 
-  toggle.addEventListener("click", async () => {
-    const generation = ++loadGeneration;
-    panel.hidden = !panel.hidden;
-    toggle.setAttribute("aria-expanded", String(!panel.hidden));
-    if (panel.hidden) {
-      overlay?.remove();
-      overlay = undefined;
-      return;
+  function setMode(historical) {
+    panel.hidden = !historical;
+    page.classList.toggle("is-history", historical);
+    toggle.setAttribute("aria-pressed", String(historical));
+    currentMode.setAttribute("aria-pressed", String(!historical));
+  }
+
+  currentMode.addEventListener("click", () => {
+    if (panel.hidden) return;
+    ++loadGeneration;
+    setMode(false);
+    overlay?.remove();
+    overlay = undefined;
+    mapSummary.hidden = true;
+    if (previousView) {
+      previousView.map.invalidateSize({ pan: false });
+      previousView.map.setView(previousView.center, previousView.zoom, { animate: false });
+      previousView = undefined;
     }
+  });
+
+  toggle.addEventListener("click", async () => {
+    if (!panel.hidden) return;
+    const generation = ++loadGeneration;
+    const map = window.MAPAPI?.state?.instance;
+    if (map) previousView = { map, center: map.getCenter(), zoom: map.getZoom() };
+    setMode(true);
+    loading = true;
+    list.replaceChildren();
+    legend.hidden = true;
+    archiveStatus.textContent = "";
     status.textContent = "Momentopnamen laden…";
     const [archive, local] = await Promise.allSettled([loadArchive(), window.ConsensusHistory?.listSnapshots() || []]);
     if (generation !== loadGeneration) return;
@@ -289,12 +374,13 @@
     fill(dataset, options);
     archiveStatus.textContent = archive.status === "rejected" ? "Het gedeelde kaartenarchief is tijdelijk onbereikbaar."
       : archiveSnapshots.length < 2 ? "Het gedeelde archief heeft nog geen twee beoordeelde peildatums." : "";
+    loading = false;
     chooseSnapshots();
   });
 
   dataset.addEventListener("change", chooseSnapshots);
   for (const select of [from, to, actor]) select.addEventListener("change", render);
-  for (const event of ["map:ready", "conflictareas:ready"]) {
-    window.WarDesk?.events?.on(event, () => { if (!panel.hidden) render(); });
+  for (const event of ["map:ready", "map:atlas-ready", "conflictareas:ready"]) {
+    window.WarDesk?.events?.on(event, render);
   }
 })();
