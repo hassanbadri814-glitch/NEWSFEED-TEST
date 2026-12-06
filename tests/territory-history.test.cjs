@@ -106,3 +106,22 @@ test('ignores legacy snapshots, future publications, repeat coverage and low con
     assert.deepEqual(compare(before, snapshot('2026-10-05', { region: unsupported }), provinces).changes, []);
   }
 });
+
+test('reviewed archive rejects ambiguous dates and impossible calendar dates',()=>{
+  const now=Date.parse('2026-12-07T00:00:00Z');
+  const date='2025-08-03';
+  const base=estimate('Historische administratie','archived',date);
+  const admitted={...snapshot(date,{'ZZZ|Voorbeeldregio':{...base,evidence:base.evidence.map((ref,i)=>({...ref,origin:'Publicatie '+i}))}}),
+    reviewedOn:'2025-12-01',periodClosed:true};
+  assert.equal(reviewedSnapshots({version:1,snapshots:[admitted]},now).length,1);
+  assert.deepEqual(reviewedSnapshots({version:1,snapshots:[admitted,{...admitted,reviewedOn:'2025-12-02'}]},now),[]);
+  assert.deepEqual(reviewedSnapshots({version:1,snapshots:[{...admitted,reviewedOn:'2025-11-31'}]},now),[]);
+});
+test('historical comparison preserves declared provenance for inspection',()=>{
+  const old=estimate('A','old','2025-08-03');
+  const newer=estimate('B','new','2025-08-05');
+  for(const item of [old,newer])item.evidence=item.evidence.map((ref,i)=>({...ref,origin:'Archief '+i}));
+  const change=compare(snapshot('2025-08-03',{region:old}),snapshot('2025-08-05',{region:newer}),provinces).changes[0];
+  assert.equal(change.fromEvidence[0].origin,'Archief 0');
+  assert.equal(change.toEvidence[1].origin,'Archief 1');
+});

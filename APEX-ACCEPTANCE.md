@@ -21,3 +21,5 @@ This does not deploy, call Gemini, sign or build an APK. It checks the full Node
 - Verify on Pixel 8: startup, news, atlas, media, normal AI chat, web mode, cancellation, research panels, archive save/search/export/delete, offline archive, keyboard and accessibility.
 - Record actual APK SHA-256, signer, app version, WebView version, startup time, memory and errors.
 - No production promotion if a mandatory gate fails. No deployment or APK build is performed by preflight.
+
+Historical archive acceptance: verify that reviewed dates and declared source origins appear in the evidence panel, ambiguous duplicate dates are excluded, and historical geographic generalization is explicitly distinguished from precise historical boundaries. Do not treat archive metadata as fresh verification.

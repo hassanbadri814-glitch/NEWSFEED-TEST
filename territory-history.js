@@ -42,17 +42,25 @@
       publishers.add(name);
       hosts.add(host);
       if (origin) origins.add(origin);
-      evidence.push({ publisher, link: url.href, date });
+      evidence.push({ publisher, link: url.href, date, ...(origin ? {origin:reference.origin.trim().slice(0,200)} : {}) });
     }
     return evidence.length >= 2 ? evidence : [];
+  }
+
+  function strictDay(value) {
+    if(typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+    const timestamp=Date.parse(value+"T00:00:00Z");
+    return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0,10)===value ? timestamp : NaN;
   }
 
   function reviewedSnapshots(archive, now = Date.now()) {
     if (archive?.version !== 1 || !Array.isArray(archive.snapshots)) return [];
     const byDate = new Map();
+    const ambiguous = new Set();
     for (const record of availableSnapshots(archive.snapshots, now)) {
-      const reviewDate = Date.parse(record.reviewedOn);
-      const peildatum = Date.parse(record.date + "T00:00:00Z");
+      const reviewDate = strictDay(record.reviewedOn);
+      const peildatum = strictDay(record.date);
+      if(!Number.isFinite(peildatum)) continue;
       if (record.periodClosed !== true || record.timestamp > now - MIN_ARCHIVE_AGE ||
           record.timestamp < peildatum || record.timestamp >= peildatum + DAY_MS ||
           !Number.isFinite(reviewDate) || reviewDate <= record.timestamp || reviewDate > now) continue;
@@ -63,9 +71,13 @@
         return documentedEvidence({ ...estimate, evidence }, record.timestamp).length >= 2 &&
           evidence.length === estimate.evidence.length;
       }));
-      if (Object.keys(verified).length) byDate.set(record.date, { ...record, byGid: verified });
+      if (Object.keys(verified).length) {
+        // Never pick one conflicting reviewed record solely because it appeared last.
+        if (byDate.has(record.date)) ambiguous.add(record.date);
+        byDate.set(record.date, { ...record, byGid: verified });
+      }
     }
-    return [...byDate.values()];
+    return [...byDate.values()].filter(record => !ambiguous.has(record.date));
   }
 
   function compare(before, after, provinces) {
@@ -290,6 +302,13 @@
       const summary = document.createElement("summary");
       summary.textContent = "Bronnen per peildatum";
       evidence.append(summary);
+      if(reviewed){
+        const note=document.createElement("p");
+        note.textContent="Historisch archief · beoordelingsdatums: " +
+          dateFormat.format(new Date(before.reviewedOn))+" / "+dateFormat.format(new Date(after.reviewedOn))+
+          ". De bronherkomst is vastgelegd in de dataset, niet live gecontroleerd. De kaart is een gegeneraliseerde geografische weergave, geen exacte historische grens.";
+        evidence.append(note);
+      }
       for (const [label, refs] of [["Begindatum", change.fromEvidence], ["Einddatum", change.toEvidence]]) {
         const heading = document.createElement("strong");
         heading.textContent = label;
@@ -298,8 +317,9 @@
           const link = document.createElement("a");
           link.href = ref.link;
           link.target = "_blank";
-          link.rel = "noopener";
-          link.textContent = ref.publisher + " · " + dateFormat.format(new Date(ref.date));
+          link.rel = "noopener noreferrer";
+          link.textContent = ref.publisher + " · " + dateFormat.format(new Date(ref.date)) +
+            (reviewed && ref.origin ? " · Herkomst: " + ref.origin : "");
           evidence.append(link);
         }
       }
