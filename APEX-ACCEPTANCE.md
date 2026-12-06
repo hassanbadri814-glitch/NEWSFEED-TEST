@@ -65,3 +65,5 @@ Semantic baseline: one real BGE-M3 batch, 14 public synthetic vectors. Offline e
 Semantic holdout: frozen thresholds on 10 documents/14 queries; raw top-1 10/10, accepted 5/10, 4/4 abstention cases rejected, zero wrong accepted selections. The offline candidate-review rule must never turn an ambiguous match into an automatic result. Larger held-out evaluation and on-device integration remain open.
 
 Local archive partial matching: verify disabled-by-default separate toggle, exact/related exclusion, matched/missing labels, two-term and title-match gate, five-result cap and removal invalidation. The local-only implementation is not neural embedding retrieval. No APK built or deployed.
+
+Signing preflight now runs before resource staging and compilation. `bash android/build-apk.sh --check-signing` checks the existing certificate and private-key entry without SDK, APK creation or key generation. An ephemeral CI test key verifies correct, wrong and missing signing configuration. The actual user signing key and installed Pixel 8 certificate remain unverified; this is not update compatibility acceptance.

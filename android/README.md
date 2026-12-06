@@ -31,3 +31,7 @@ Als de live Worker om een toegangscode vraagt, verschijnt het veld **AI ontgrend
 ## Preflight voor een nieuwe build
 
 Voer `bash scripts/preflight.sh` uit vanuit de repository nadat de vergrendelde backendafhankelijkheden zijn geïnstalleerd (`cd news-backend && npm ci`). Zie [APEX acceptatie](../APEX-ACCEPTANCE.md). Dit is geen APK-build en vereist geen AI-sleutels.
+
+### Ondertekening vooraf controleren (geen build)
+
+Gebruik `bash android/build-apk.sh --check-signing` met dezelfde lokale sleutelinstellingen als voor de build. Deze controle heeft geen Android SDK nodig, maakt nooit een nieuwe sleutel aan en controleert de alias, PrivateKeyEntry en SHA-256 van het certificaat. Geef voor een bestaande installatie de SHA-256 van het huidige APK-certificaat mee via `APK_EXPECTED_SIGNER_SHA256`. Zonder die waarde is compatibiliteit met de geïnstalleerde APK niet aangetoond. De controle bewijst nog niet dat het privésleutelwachtwoord voor APK-ondertekening correct is; de daadwerkelijke ondertekening en nacontrole blijven verplicht. Gebruik de bestaande lokale sleutel, deel geen sleutelbestand of wachtwoord.

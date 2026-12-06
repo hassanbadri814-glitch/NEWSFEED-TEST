@@ -8,13 +8,90 @@ sdk_dir="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 platform_jar="${ANDROID_PLATFORM_JAR:-$sdk_dir/platforms/android-35/android.jar}"
 tools_dir="${ANDROID_BUILD_TOOLS_DIR:-$sdk_dir/build-tools/35.0.0}"
 output="${1:-$android_dir/build/WAR-DESK-1.2.0-test.apk}"
-workspace="$(mktemp -d)"
-trap 'rm -rf -- "$workspace"' EXIT
+check_signing_only=0
+if [[ "${1:-}" == "--check-signing" ]]; then
+  [[ "$#" == 1 ]] || { echo "Gebruik: bash android/build-apk.sh --check-signing" >&2; exit 2; }
+  check_signing_only=1
+fi
+if [[ -n "${APK_EXPECTED_SIGNER_SHA256:-}" ]]; then
+  expected="$(printf '%s' "$APK_EXPECTED_SIGNER_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "Ongeldige verwachte certificaat-SHA-256." >&2; exit 1; }
+fi
+command -v keytool >/dev/null || { echo "keytool is vereist voor ondertekening." >&2; exit 1; }
 
-if [[ ! -f "$platform_jar" || ! -x "$tools_dir/aapt2" ]]; then
-  echo "Android SDK 35 en Build Tools 35.0.0 zijn vereist." >&2
+if [[ "$check_signing_only" != 1 ]]; then
+  if [[ ! -f "$platform_jar" ]]; then
+    echo "Android SDK Platform 35 is vereist." >&2; exit 1
+  fi
+  for tool in aapt2 d8 zipalign apksigner; do
+    [[ -x "$tools_dir/$tool" ]] || { echo "Build tool ontbreekt: $tool" >&2; exit 1; }
+  done
+  for tool in python3 zip; do
+    command -v "$tool" >/dev/null || { echo "Build tool ontbreekt: $tool" >&2; exit 1; }
+  done
+  if [[ -n "${ECJ_JAR:-}" ]]; then
+    [[ -f "$ECJ_JAR" ]] && command -v java >/dev/null || { echo "ECJ of Java ontbreekt." >&2; exit 1; }
+  else
+    command -v javac >/dev/null || { echo "javac ontbreekt." >&2; exit 1; }
+  fi
+fi
+
+if [[ -n "${APK_KEYSTORE:-}" ]]; then
+  [[ -f "$APK_KEYSTORE" ]] || { echo "Opgegeven ondertekeningssleutel ontbreekt." >&2; exit 1; }
+  : "${APK_KEY_ALIAS:?APK_KEY_ALIAS is vereist}"
+  : "${APK_KEYSTORE_PASS:?APK_KEYSTORE_PASS is vereist}"
+  export APK_KEY_PASS="${APK_KEY_PASS:-$APK_KEYSTORE_PASS}"
+  signing_key="$APK_KEYSTORE"
+  signing_alias="$APK_KEY_ALIAS"
+else
+  signing_key="$android_dir/.local/test-signing.p12"
+  signing_alias="wardesk-test"
+  export APK_KEYSTORE_PASS="android"
+  export APK_KEY_PASS="$APK_KEYSTORE_PASS"
+  if [[ ! -f "$signing_key" ]]; then
+    if [[ "$check_signing_only" == 1 || "${APK_ALLOW_NEW_TEST_KEY:-0}" != 1 ]]; then
+      echo "Bestaande testsleutel ontbreekt. Gebruik de originele sleutel voor een update. Alleen voor een nieuwe installatie: APK_ALLOW_NEW_TEST_KEY=1." >&2
+      exit 1
+    fi
+    mkdir -p "$android_dir/.local"
+    keytool -genkeypair -keystore "$signing_key" -storetype PKCS12 -alias "$signing_alias" \
+      -storepass:env APK_KEYSTORE_PASS -keyalg RSA -keysize 2048 -validity 3650 \
+      -dname "CN=WAR DESK Test, O=WAR DESK" >/dev/null
+  fi
+fi
+
+# Inspect the existing certificate before staging or compiling anything.
+# keytool -list confirms the alias and certificate, not successful APK signing.
+export APK_KEYSTORE_PASS APK_KEY_PASS
+if ! key_info="$(keytool -J-Duser.language=en -J-Duser.country=US -list -v \
+    -keystore "$signing_key" -alias "$signing_alias" -storepass:env APK_KEYSTORE_PASS 2>/dev/null)"; then
+  echo "Ondertekeningssleutel of alias niet toegankelijk. Controleer de lokale configuratie." >&2
   exit 1
 fi
+if ! grep -q '^Entry type: PrivateKeyEntry' <<< "$key_info"; then
+  echo "De opgegeven alias bevat geen privésleutel." >&2
+  exit 1
+fi
+actual="$(printf '%s\n' "$key_info" | awk '/^[[:space:]]*SHA256: / && !found {sub(/^[[:space:]]*SHA256: /,""); print; found=1}' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+if [[ ! "$actual" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "SHA-256 van het ondertekeningscertificaat niet vastgesteld." >&2
+  exit 1
+fi
+if [[ -n "${APK_EXPECTED_SIGNER_SHA256:-}" && "$actual" != "$expected" ]]; then
+  echo "APK-ondertekenaar wijkt af van de verwachte bestaande sleutel." >&2
+  exit 1
+fi
+echo "Ondertekeningscertificaat SHA-256: $actual"
+if [[ -z "${APK_EXPECTED_SIGNER_SHA256:-}" ]]; then
+  echo "LET OP: geen vergelijking met het certificaat van de geïnstalleerde APK uitgevoerd." >&2
+fi
+if [[ "$check_signing_only" == 1 ]]; then
+  echo "SIGNING PREFLIGHT PASSED (geen APK gebouwd; privésleutelgebruik nog niet getest)"
+  exit 0
+fi
+
+workspace="$(mktemp -d)"
+trap 'rm -rf -- "$workspace"' EXIT
 
 mkdir -p "$workspace/assets" "$workspace/res/drawable-nodpi" "$workspace/classes" "$workspace/dex" "$workspace/generated"
 cp -R "$android_dir/res/." "$workspace/res/"
@@ -37,29 +114,6 @@ mapfile -d '' classes < <(find "$workspace/classes" -type f -name '*.class' -pri
 (cd "$workspace/dex" && zip -q "$workspace/unsigned.apk" classes.dex)
 "$tools_dir/zipalign" -P 16 -f 4 "$workspace/unsigned.apk" "$workspace/aligned.apk"
 
-if [[ -n "${APK_KEYSTORE:-}" ]]; then
-  [[ -f "$APK_KEYSTORE" ]] || { echo "Opgegeven ondertekeningssleutel ontbreekt." >&2; exit 1; }
-  : "${APK_KEY_ALIAS:?APK_KEY_ALIAS is vereist}"
-  : "${APK_KEYSTORE_PASS:?APK_KEYSTORE_PASS is vereist}"
-  export APK_KEY_PASS="${APK_KEY_PASS:-$APK_KEYSTORE_PASS}"
-  signing_key="$APK_KEYSTORE"
-  signing_alias="$APK_KEY_ALIAS"
-else
-  mkdir -p "$android_dir/.local"
-  signing_key="$android_dir/.local/test-signing.p12"
-  signing_alias="wardesk-test"
-  export APK_KEYSTORE_PASS="android"
-  export APK_KEY_PASS="$APK_KEYSTORE_PASS"
-  if [[ ! -f "$signing_key" ]]; then
-    if [[ "${APK_ALLOW_NEW_TEST_KEY:-0}" != 1 ]]; then
-      echo "Bestaande testsleutel ontbreekt. Gebruik de originele sleutel voor een update. Alleen voor een nieuwe installatie: APK_ALLOW_NEW_TEST_KEY=1." >&2
-      exit 1
-    fi
-    keytool -genkeypair -keystore "$signing_key" -storetype PKCS12 -alias "$signing_alias" \
-      -storepass:env APK_KEYSTORE_PASS -keyalg RSA -keysize 2048 -validity 3650 \
-      -dname "CN=WAR DESK Test, O=WAR DESK" >/dev/null
-  fi
-fi
 
 "$tools_dir/apksigner" sign --ks "$signing_key" --ks-key-alias "$signing_alias" \
   --ks-pass env:APK_KEYSTORE_PASS --key-pass env:APK_KEY_PASS \
