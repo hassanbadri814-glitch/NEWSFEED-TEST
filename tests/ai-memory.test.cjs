@@ -125,3 +125,30 @@ test('archive preserves only answer excerpts and links from its own source list'
   assert.equal(saved.review.passages[0].sources.length,1);
   assert.equal(library.list()[0].review.passages[0].passage,report.answer);
 });
+
+test('multiword policy concepts survive stop words and cross-language lookup',()=>{
+  const {library,report}=fixture();
+  const law=library.save({...report,question:'Internationaal recht'});
+  const education=library.save({...report,question:'Recht op onderwijs'});
+  assert.equal(library.lookup('international law').exact[0].id,law.id);
+  assert.equal(library.lookup('derecho internacional').exact[0].id,law.id);
+  assert.equal(library.lookup('right to education').exact[0].id,education.id);
+  assert.equal(library.lookup('recht op onderwijs').exact[0].id,education.id);
+});
+test('index follows external archive changes and never returns stale or mutated records',()=>{
+  const {library,report,storage}=fixture();
+  const first=library.save({...report,question:'Sancties'});
+  const result=library.lookup('sanctions');
+  result.exact[0].question='Changed outside library';
+  assert.equal(library.lookup('sanctions').exact[0].question,'Sancties');
+  const key='wardesk_apex_library_v1';
+  const records=JSON.parse(storage.getItem(key));
+  records[0].question='Klimaat';
+  storage.setItem(key,JSON.stringify(records));
+  assert.equal(library.lookup('sanctions').exact.length,0);
+  assert.equal(library.lookup('climate').exact[0].id,first.id);
+  library.releaseIndex();
+  assert.equal(library.lookup('climate').exact.length,1);
+  library.clear();
+  assert.equal(library.lookup('climate').exact.length,0);
+});

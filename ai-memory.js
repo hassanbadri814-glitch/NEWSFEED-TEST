@@ -70,7 +70,9 @@
     ["inflatie","inflation","inflacion"],
     ["onderwijs","education","bildung","educacion"],
     ["volksgezondheid","public health","sante publique","salud publica"],
-    ["internationaal recht","international law","volkerrecht","droit international","derecho internacional"]
+    ["internationaal recht","international law","volkerrecht","droit international","derecho internacional"],
+    ["sociale zekerheid","social security","soziale sicherheit","securite sociale","seguridad social"],
+    ["recht op onderwijs","right to education","recht auf bildung","droit a education","derecho a educacion"]
   ];
   const stop = new Set("de het een van voor over en in op te met naar wat hoe the a an of for and in on to with le la les des de et el los las y der die das und".split(" "));
   function normalize(value){
@@ -81,24 +83,34 @@
     return (" "+hay+" ").includes(" "+term+" ");
   }
   function queryGroups(query){
-    const words=normalize(String(query).slice(0,200)).split(" ").filter(t=>t&&!stop.has(t));
-    const groups=[];
+    const words=normalize(String(query).slice(0,200)).split(" ").filter(Boolean);
+    const groups=[],seen=new Set();
     for(let i=0;i<words.length&&groups.length<12;i++){
-      const pair=words.slice(i,i+2).join(" ");
-      const multi=concepts.find(group=>group.includes(pair)&&pair.includes(" "));
-      const term=multi?pair:words[i];
-      if(multi)i++;
+      let term=words[i],multi;
+      for(let n=Math.min(3,words.length-i);n>=2;n--){
+        const phrase=words.slice(i,i+n).join(" ");
+        multi=concepts.find(group=>group.includes(phrase));
+        if(multi){term=phrase;i+=n-1;break;}
+      }
+      if(!multi&&stop.has(term))continue;
       const alternatives=multi||concepts.find(group=>group.includes(term))||[term];
+      const key=alternatives[0];
+      if(seen.has(key))continue;
+      seen.add(key);
       groups.push({term,alternatives:[...new Set(alternatives)]});
     }
     return groups;
   }
-  function rankRecords(records,query){
+  function indexFields(records){
+    return new Map(records.map(record=>[record.id,[normalize(record.question),normalize(record.answer),
+      normalize(record.sources.map(s=>s.title).join(" "))]]));
+  }
+  function rankRecords(records,query,index=indexFields(records)){
     const groups=queryGroups(query);
     if(!groups.length)return records;
     const ranked=[];
     for(const record of records){
-      const fields=[normalize(record.question),normalize(record.answer),normalize(record.sources.map(s=>s.title).join(" "))];
+      const fields=index.get(record.id);
       let total=0,matched=0;
       for(const {term,alternatives} of groups){
         let best=0;
@@ -123,10 +135,10 @@
     mensenrechten:["internationaal recht","vluchteling"], vluchteling:["mensenrechten"],
     onderwijs:["volksgezondheid"], volksgezondheid:["onderwijs"]
   };
-  function relatedRecords(records,query){
+  function relatedRecords(records,query,index=indexFields(records),exactRecords=rankRecords(records,query,index)){
     const groups=queryGroups(query);
     if(!groups.length)return [];
-    const exact=new Set(rankRecords(records,query).map(r=>r.id));
+    const exact=new Set(exactRecords.map(r=>r.id));
     const requested=new Set();
     for(const group of groups){
       const concept=concepts.find(c=>c.includes(group.term));
@@ -136,7 +148,7 @@
     const ranked=[];
     for(const record of records){
       if(exact.has(record.id))continue;
-      const title=normalize(record.question),body=normalize(record.answer);
+      const [title,body]=index.get(record.id);
       const reasons=[];
       let score=0;
       for(const key of requested){
@@ -192,8 +204,8 @@
     return lines.join("\n");
   }
   function createLibrary(storage, clock=Date.now, makeId=()=>crypto.randomUUID()) {
-    function list(){
-      const raw=storage.getItem(KEY);
+    function list(){return parseArchive(storage.getItem(KEY));}
+    function parseArchive(raw){
       if (!raw) return [];
       if (raw.length>MAX_BYTES) throw Error("Archief te groot");
       const data=JSON.parse(raw);
@@ -208,6 +220,7 @@
       const encoded=JSON.stringify(records);
       if(encoded.length>MAX_BYTES) throw Error("Archief vol");
       storage.setItem(KEY,encoded);
+      releaseIndex();
     }
     function save(record){
       const item=clean({...record,id:makeId()});
@@ -220,16 +233,26 @@
       write([item,...records]);return item;
     }
     function remove(id){write(list().filter(r=>r.id!==id));}
-    function clear(){storage.removeItem(KEY);}
+    function clear(){storage.removeItem(KEY);releaseIndex();}
     function search(query=""){
       return rankRecords(list(),query);
     }
     function related(query){return relatedRecords(list(),query);}
+    // Cache only normalized text fields, keyed by the exact stored archive string.
+    // Revalidate records on every read; do not expose mutable cached record objects.
+    let indexRaw=null,index=null;
     function lookup(query="",includeRelated=false){
-      const records=list();
-      return {exact:rankRecords(records,query),related:includeRelated?relatedRecords(records,query):[]};
+      const raw=storage.getItem(KEY);
+      const records=parseArchive(raw);
+      if(index===null||raw!==indexRaw){
+        index=indexFields(records);
+        indexRaw=raw;
+      }
+      const exact=rankRecords(records,query,index);
+      return {exact,related:includeRelated?relatedRecords(records,query,index,exact):[]};
     }
-    return {list,save,remove,clear,search,related,lookup};
+    function releaseIndex(){indexRaw=null;index=null;}
+    return {list,save,remove,clear,search,related,lookup,releaseIndex};
   }
   const api={createLibrary,formatReport,prepareRefresh};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;

@@ -810,8 +810,10 @@
     });
   }
 
+  var apexLibraryInstance=null;
   function researchLibrary(){
-    return WDApexMemory.createLibrary(localStorage);
+    if(!apexLibraryInstance)apexLibraryInstance=WDApexMemory.createLibrary(localStorage);
+    return apexLibraryInstance;
   }
   function archiveResearch(idx){
     var msg=AI.history[idx];
@@ -889,7 +891,7 @@
       clearTimeout(searchTimer);
       searchTimer=setTimeout(function(){if(dialog?.open)renderLibrary();},160);
     });
-    dialog?.addEventListener("close",function(){clearTimeout(searchTimer);});
+    dialog?.addEventListener("close",function(){clearTimeout(searchTimer);apexLibraryInstance?.releaseIndex();});
     $("apexRelatedToggle")?.addEventListener("change",renderLibrary);
     $("apexLibraryClose")?.addEventListener("click",function(){dialog?.close();});
     $("apexLibraryClear")?.addEventListener("click",function(){
@@ -1658,7 +1660,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.40",
+    version: "v1.41",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

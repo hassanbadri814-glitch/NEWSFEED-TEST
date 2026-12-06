@@ -29,3 +29,5 @@ Research continuity: verify that 'Onderzoek actualiseren' prepares an editable d
 Web follow-up acceptance: enable internet mode, choose previous-question context, inspect the preview, send, confirm the prior user question (not AI answers) is included, then confirm the toggle resets. Verify that over-limit combinations are blocked and the original draft is retained. Verify archive refresh does not automatically attach follow-up context.
 
 Chat workload: verify latest-message window, older-message expansion and scroll anchoring, action indices after expansion, non-destructive repeat in each mode, corrupted history warning, and archive retention. Measure Android render latency and memory rather than inferring performance from the smaller initial DOM.
+
+Archive lookup: verify exact and related results, multiword multilingual queries, mutation and deletion invalidation, and external storage changes. Measure lookup latency and retained heap on Android; no measured performance claim is made from the index alone.

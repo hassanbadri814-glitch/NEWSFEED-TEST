@@ -61,3 +61,7 @@ The client and archive retain up to 32 provider-attributed answer passages, vali
 ## Chat history workload and non-destructive repeat
 
 The initial conversation render shows the latest 12 messages (13 when needed to include the first answer's question). Older messages can be opened in groups of 12 without deleting them or changing their action indices. Repeat prepares an editable question rather than truncating the conversation and automatically sending; recorded web mode is restored if available and older unknown modes are not guessed. Restored malformed rows are skipped with a warning and failed history saves are visible. Ordinary archive persistence and its existing retention limits are unchanged. Actual Node 22 unit tests cover the new pure history module; browser/Android interaction and full regression suite remain unverified.
+
+## Indexed local retrieval
+
+Apex keeps one local library instance and reuses normalized searchable fields only while the stored archive is unchanged. Record validation still runs on each read and returned records are fresh copies. Cache invalidation follows mutations, external archive changes, and dialog closure. Combined search avoids recomputing exact rankings for related suggestions. Multiword policy concepts are recognized before stop-word removal; repeated concept queries are deduplicated. This is bounded lexical retrieval, not embeddings or a measured performance gain. No extra storage persistence or paid AI calls.
