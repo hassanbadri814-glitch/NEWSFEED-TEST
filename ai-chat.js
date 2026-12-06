@@ -421,6 +421,18 @@
 
   function updateApexStatus(){
     var request=$("apexRequestStatus"),mode=$("apexModeStatus");
+    var follow=$("apexFollowContext"),followControl=$("apexFollowControl"),preview=$("apexFollowPreview");
+    var previous=WDAIContext.previousQuestion(AI.history);
+    var webEnabled=$("aiWebSearchControl")?.hidden===false && $("aiWebSearch")?.checked===true;
+    if(followControl)followControl.hidden=!webEnabled||!previous||AI.sending;
+    if(follow){
+      follow.disabled=!webEnabled||!previous||AI.sending;
+      if(follow.disabled)follow.checked=false;
+    }
+    if(preview){
+      preview.textContent=follow?.checked?previous:"";
+      preview.hidden=!follow?.checked;
+    }
     if(request){
       request.textContent=AI.sending?"Onderzoek wordt verwerkt":"Geen actief onderzoek";
       request.dataset.state=AI.sending?"busy":"idle";
@@ -784,6 +796,7 @@
             input.value=draft;
             input.dispatchEvent(new Event("input",{bubbles:true}));
             web.checked=true;
+            if($("apexFollowContext"))$("apexFollowContext").checked=false;
             updateApexStatus();
             $("apexLibraryDialog")?.close();
             input.focus();
@@ -1304,13 +1317,22 @@
     }
     lastRequestTime = now;
 
-    var message = text.trim().slice(0, 4000);
+    var originalQuestion = text.trim().slice(0, 4000);
     var webSearch = $("aiWebSearchControl")?.hidden === false && $("aiWebSearch")?.checked === true;
+    var follow=$("apexFollowContext");
+    var requestedContext=webSearch&&follow?.checked===true&&!follow.disabled;
+    var composed=WDAIContext.composeResearchQuestion(originalQuestion,requestedContext?WDAIContext.previousQuestion(AI.history):"");
+    if(requestedContext&&!composed.usedContext){
+      if(window.showToast)window.showToast("Beide vragen passen niet binnen de limiet. Verkort de vraag of schakel vervolgcontext uit.");
+      return;
+    }
+    var message=composed.message;
+    if(follow)follow.checked=false;
     var history = AI.history.slice(-6).map(function(turn){
       return { role: turn.role, text: String(turn.text || "").slice(0, 4000) };
     });
     var articles = [];
-    AI.history.push({ role: "user", text: message });
+    AI.history.push({ role: "user", text: message, ...(composed.usedContext?{originalQuestion:originalQuestion}: {}) });
     if (AI.history.length > 80) AI.history = AI.history.slice(-80);
     saveHistory();
 
@@ -1517,6 +1539,7 @@
 
     if (clearBtn) clearBtn.addEventListener("click", clearChat);
     $("aiWebSearch")?.addEventListener("change",updateApexStatus);
+    $("apexFollowContext")?.addEventListener("change",updateApexStatus);
 
     initVoiceInput();
     bindDayButton();
@@ -1564,7 +1587,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.37",
+    version: "v1.38",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

@@ -73,3 +73,23 @@ test('future-dated articles never enter research context', () => {
   const future = {...chip,date:new Date(now+60000).toISOString()};
   assert.deepEqual(selectArticles([future], 'Eindhoven', {now}), []);
 });
+
+test('optional web follow-up includes only the previous user question and preserves both questions',()=>{
+  const {previousQuestion,composeResearchQuestion}=require('../ai-context.js');
+  const previous=previousQuestion([{role:'user',text:'Oude vraag'},{role:'ai',text:'Onbewezen bewering'},
+    {role:'user',text:'Samengestelde vraag',originalQuestion:'Energiebeleid'},{role:'ai',text:'Geen bewijs'}]);
+  assert.equal(previous,'Energiebeleid');
+  const combined=composeResearchQuestion('Welke publieke bronnen zijn er?',previous);
+  assert.equal(combined.usedContext,true);
+  assert.ok(combined.message.includes('Energiebeleid'));
+  assert.ok(combined.message.endsWith('Welke publieke bronnen zijn er?'));
+  assert.ok(!combined.message.includes('Onbewezen bewering'));
+  assert.ok(!combined.message.includes('Samengestelde vraag'));
+});
+test('web follow-up avoids partial or hidden context and leaves full-sized questions intact',()=>{
+  const {previousQuestion,composeResearchQuestion}=require('../ai-context.js');
+  assert.equal(previousQuestion([{role:'ai',text:'Nooit hergebruiken'}]),'');
+  assert.deepEqual(composeResearchQuestion('Nieuwe vraag',''),{message:'Nieuwe vraag',usedContext:false});
+  const long='x'.repeat(4000);
+  assert.deepEqual(composeResearchQuestion(long,'Vorige vraag'),{message:long,usedContext:false});
+});

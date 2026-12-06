@@ -49,3 +49,7 @@ Synthetic integration exercises grounded research, three parallel review paths, 
 ## User-controlled research continuity
 
 Archived reports can prepare a new editable research question using the original question and research date only. No prior answer or review is injected, no automatic network request is made, and the original snapshot is retained. Web mode must be available; the user explicitly sends the new draft. Long questions are preserved without adding a prefix that would exceed the existing 4,000-character limit. Combined local lookup reads the archive once for exact and related results; input rendering is debounced by 160 ms. These are bounded continuity and local workload improvements, not semantic embeddings or measured speedups.
+
+## Explicit web follow-up context
+
+The web-mode composer offers an opt-in preview of the immediately previous user question. The complete prior question and current question are combined only on explicit send, within the existing 4,000-character limit; if both do not fit, sending is blocked until the user shortens the question or disables context. Earlier model answers are never attached. The visible chat records the combined request and separately keeps the current original question to prevent recursive growth. The toggle resets on send and when preparing an archived refresh. Ordinary streaming chat remains unchanged. This is explicit context continuity, not semantic embeddings or autonomous memory retrieval. Device interaction remains to be validated.

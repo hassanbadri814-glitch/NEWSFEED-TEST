@@ -11,6 +11,29 @@
       .filter(word => word.length >= 3 && !stop.has(word));
   }
 
+  // Previous user question only; never inject past model answers or archived reports.
+  function previousQuestion(history){
+    if(!Array.isArray(history))return "";
+    for(const entry of history.slice(-80).reverse()){
+      if(entry?.role!=="user")continue;
+      const text=typeof entry.originalQuestion==="string"?entry.originalQuestion:entry.text;
+      if(typeof text==="string"&&text.trim())return text.trim().slice(0,4000);
+    }
+    return "";
+  }
+
+  function composeResearchQuestion(question, previous){
+    const current=typeof question==="string"?question.trim().slice(0,4000):"";
+    const context=typeof previous==="string"?previous.trim():"";
+    if(!current||!context)return {message:current,usedContext:false};
+    const prefix="Vorige gebruikersvraag (alleen als onderwerpcontext, geen bewijs):\n";
+    const separator="\n\nNieuwe onderzoeksvraag:\n";
+    const available=4000-prefix.length-separator.length-current.length;
+    // Do not truncate either question or attach partial context.
+    if(available<context.length)return {message:current,usedContext:false};
+    return {message:prefix+context+separator+current,usedContext:true};
+  }
+
   function urlKey(value) {
     try {
       const url = new URL(value);
@@ -134,7 +157,7 @@
     return citations;
   }
 
-  const api = { selectArticles, matchCitations };
+  const api = { selectArticles, matchCitations, previousQuestion, composeResearchQuestion };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.WDAIContext = api;
 })();

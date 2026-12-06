@@ -25,3 +25,5 @@ This does not deploy, call Gemini, sign or build an APK. It checks the full Node
 Historical archive acceptance: verify that reviewed dates and declared source origins appear in the evidence panel, ambiguous duplicate dates are excluded, and historical geographic generalization is explicitly distinguished from precise historical boundaries. Do not treat archive metadata as fresh verification.
 
 Research continuity: verify that 'Onderzoek actualiseren' prepares an editable draft only, keeps the archived answer unchanged, warns before replacing an existing draft, requires available web mode and a separate send action, and never attaches previous answer or review text. Verify local search with exact and related results and delayed input rendering.
+
+Web follow-up acceptance: enable internet mode, choose previous-question context, inspect the preview, send, confirm the prior user question (not AI answers) is included, then confirm the toggle resets. Verify that over-limit combinations are blocked and the original draft is retained. Verify archive refresh does not automatically attach follow-up context.

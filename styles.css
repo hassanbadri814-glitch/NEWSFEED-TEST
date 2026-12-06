@@ -1431,3 +1431,7 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 #viewAi .apex-related-toggle input { min-height:0; width:18px; height:18px; }
 #viewAi .apex-related-heading { margin:.85rem 0 .35rem; font-size:.85rem; color:var(--ink); }
 #viewAi .apex-related-reason { font-size:.73rem; color:var(--ink-2); overflow-wrap:anywhere; }
+
+#viewAi .apex-follow { display:flex; align-items:center; gap:.5rem; min-height:44px; }
+#viewAi .apex-follow[hidden],#viewAi .apex-follow-preview[hidden] { display:none; }
+#viewAi .apex-follow-preview { margin:0; padding:.45rem .75rem; max-height:5rem; overflow:auto; font-size:.75rem; color:var(--ink-2); overflow-wrap:anywhere; white-space:pre-wrap; }
