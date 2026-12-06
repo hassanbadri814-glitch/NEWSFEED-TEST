@@ -53,3 +53,7 @@ Archived reports can prepare a new editable research question using the original
 ## Explicit web follow-up context
 
 The web-mode composer offers an opt-in preview of the immediately previous user question. The complete prior question and current question are combined only on explicit send, within the existing 4,000-character limit; if both do not fit, sending is blocked until the user shortens the question or disables context. Earlier model answers are never attached. The visible chat records the combined request and separately keeps the current original question to prevent recursive growth. The toggle resets on send and when preparing an archived refresh. Ordinary streaming chat remains unchanged. This is explicit context continuity, not semantic embeddings or autonomous memory retrieval. Device interaction remains to be validated.
+
+## Inspectable attribution trail
+
+The client and archive retain up to 32 provider-attributed answer passages, validating that the exact passage occurs in the answer and resolving only allowed source references. The evidence panel and copied report distinguish answer excerpts from original source quotations. Duplicate or unsupported passages are discarded; older records retain their reported counts but show an unavailable-details notice. The existing archive size limit still applies. No independent factual verification is claimed.

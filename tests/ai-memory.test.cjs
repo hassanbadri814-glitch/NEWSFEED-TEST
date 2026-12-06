@@ -114,3 +114,14 @@ test('combined search uses a single archive read and keeps related results separ
   assert.equal(results.related[0].record.id,related.id);
   assert.equal(library.lookup('sanctions',false).related.length,0);
 });
+
+test('archive preserves only answer excerpts and links from its own source list',()=>{
+  const {library,report}=fixture();
+  const saved=library.save({...report,review:{status:'review_no_findings',attributedPassageCount:7,passages:[
+    {passage:report.answer,sources:[{link:'https://example.org/'},{link:'https://other.example/'}]},
+    {passage:'Niet in antwoord',sources:[{link:'https://example.org/'}]}
+  ]}});
+  assert.equal(saved.review.attributedPassageCount,1);
+  assert.equal(saved.review.passages[0].sources.length,1);
+  assert.equal(library.list()[0].review.passages[0].passage,report.answer);
+});

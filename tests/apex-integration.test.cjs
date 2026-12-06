@@ -36,7 +36,7 @@ test('research pipeline retains original evidence and specialist failure through
   assert.equal(result.response,answer);
   assert.equal(result.research.independentlyVerified,false);
   assert.equal(result.research.specialists[1].status,'review_incomplete');
-  const report=normalizeResearch(result.research,result.sources);
+  const report=normalizeResearch(result.research,result.sources,result.response);
   assert.equal(report.specialists[0].findings[0].sources[0].link,'https://example.org/document');
   assert.match(renderResearch(report),/Geen volledige AI-review beschikbaar/);
   const data=new Map();
@@ -44,10 +44,13 @@ test('research pipeline retains original evidence and specialist failure through
   library.save({question,answer:result.response,sources:result.sources,review:report,researchedAt:9000});
   const restored=library.search('sanctions')[0];
   assert.equal(restored.answer,answer);
+  assert.equal(restored.review.passages[0].passage,answer);
+  assert.equal(restored.review.passages[0].sources[0].link,'https://example.org/document');
   assert.equal(restored.independentlyVerified,false);
   const output=formatReport(restored);
   assert.match(output,/Onafhankelijkheid onbekend\. \(bron \[1\]\)/);
   assert.match(output,/SPECIALIST — Economie/);
+  assert.match(output,/BRONGEBONDEN ANTWOORDPASSAGES/);
   assert.match(output,/Geen volledige AI-review beschikbaar/);
 });
 test('production-default research stays at one model invocation',async()=>{

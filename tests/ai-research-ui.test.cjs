@@ -42,3 +42,16 @@ test('APEX workspace keeps existing controls and scopes chat actions',()=>{
   }
   assert.match(code,/#aiMessages \.ai-action-btn\[data-action\]/);
 });
+
+test('provider-attributed excerpts must occur in the answer and keep valid source references',()=>{
+  const text='Een <b>publieke</b> bewering.';
+  const report=normalizeResearch({mode:'research',fusion:{status:'review_no_findings',attributedPassageCount:9},passages:[
+    {passage:text,sourceIds:[1,2,99]},{passage:'Verzonnen passage',sourceIds:[1]},
+    {passage:text,sourceIds:[1]}]},[{link:'https://example.org/',title:'Bron'},{link:'javascript:alert(1)'}],text);
+  assert.equal(report.attributedPassageCount,1);
+  assert.equal(report.passages[0].sources.length,1);
+  const html=renderResearch(report);
+  assert.ok(html.includes('&lt;b&gt;publieke&lt;/b&gt;'));
+  assert.ok(!html.includes('<b>publieke')&&!html.includes('Verzonnen passage'));
+  assert.ok(html.includes('geen citaten uit de originele bronnen'));
+});

@@ -585,7 +585,7 @@
   }
 
   // Keep the report compact and treat model notes as plain text, never HTML.
-  function normalizeResearch(data, rawSources){
+  function normalizeResearch(data, rawSources, answer){
     if (!data || data.mode !== "research" || !data.fusion) return null;
     var report = data.fusion;
     var status = ["review_findings","review_no_findings","review_incomplete"].includes(report.status)
@@ -625,8 +625,31 @@
         var normalized=normalizeResearch({mode:"research",fusion:x},sourceList);
         return {lens:lenses[x.lens],status:normalized.status,findings:normalized.findings};
       });
-    return { status:status, attributedPassageCount:Number.isInteger(report.attributedPassageCount)
-      ? Math.min(32,Math.max(0,report.attributedPassageCount)) : 0, findings:findings,specialists:specialists };
+    var passages=[];
+    var hasPassages=Array.isArray(data.passages)&&typeof answer==="string";
+    if(hasPassages){
+      var seen=new Set();
+      data.passages.slice(0,32).forEach(function(item){
+        if(typeof item?.passage!=="string"||!item.passage.trim()||item.passage.length>1500||!answer.includes(item.passage))return;
+        var refs=[],links=new Set();
+        for(var id of Array.isArray(item.sourceIds)?item.sourceIds.slice(0,8):[]){
+          if(!Number.isInteger(id)||id<1||id>sourceList.length)continue;
+          try{
+            var source=sourceList[id-1],url=new URL(source.link);
+            if(url.protocol!=="https:"||url.username||url.password||url.href.length>2000||links.has(url.href))continue;
+            links.add(url.href);refs.push({title:String(source.title||url.hostname).slice(0,200),link:url.href});
+          }catch(e){}
+        }
+        if(!refs.length)return;
+        var key=JSON.stringify([item.passage,[...links].sort()]);
+        if(seen.has(key))return;
+        seen.add(key);
+        passages.push({passage:item.passage,sources:refs});
+      });
+    }
+    return { status:status, attributedPassageCount:hasPassages?passages.length:(Number.isInteger(report.attributedPassageCount)
+      ? Math.min(32,Math.max(0,report.attributedPassageCount)) : 0), findings:findings,specialists:specialists,
+      ...(hasPassages?{passages:passages}:{}) };
   }
 
   function renderResearch(report){
@@ -643,6 +666,26 @@
     html += '<div class="ai-sources-list"><div class="apex-metrics"><div><strong>' + count + '</strong><span>Passages</span></div><div><strong>' + specialists.length + '</strong><span>Specialisten</span></div></div>';
     html += '<div class="ai-source-item"><strong>' + esc(description) + '</strong>';
     html += '<span class="ai-source-title">Geen onafhankelijke feitenverificatie.</span></div>';
+    var passages=Array.isArray(report.passages)?report.passages.slice(0,32):[];
+    if(passages.length){
+      html += '<details class="apex-specialist"><summary>Brongebonden antwoordpassages ('+passages.length+')</summary>';
+      html += '<div class="ai-sources-list"><p>Tekst uit het AI-antwoord met door de aanbieder gekoppelde links, geen citaten uit de originele bronnen.</p>';
+      passages.forEach(function(item,i){
+        if(typeof item?.passage!=="string")return;
+        html += '<div class="ai-source-item"><strong>Passage '+(i+1)+'</strong><span class="ai-source-title">'+esc(item.passage.slice(0,1500))+'</span>';
+        (Array.isArray(item.sources)?item.sources.slice(0,8):[]).forEach(function(source){
+          try{
+            var url=new URL(source.link);
+            if(url.protocol!=="https:"||url.username||url.password||url.href.length>2000)return;
+            html += '<a class="ai-source-name" href="'+esc(url.href)+'" target="_blank" rel="noopener noreferrer">'+esc(String(source.title||url.hostname).slice(0,200))+'</a>';
+          }catch(e){}
+        });
+        html += '</div>';
+      });
+      html += '</div></details>';
+    }else if(count){
+      html += '<p class="ai-source-title">De passagegegevens zijn niet beschikbaar in dit oudere rapport.</p>';
+    }
     report.findings.slice(0,12).forEach(function(issue){
       if(!issue || typeof issue.note !== "string") return;
       html += '<div class="ai-source-item"><strong>' + esc(String(issue.label || "").slice(0,100)) + '</strong>';
@@ -1417,7 +1460,7 @@
         } catch(e){ return false; }
       }).slice(0, 8) : WDAIContext.matchCitations(AI.streaming.sources, articles);
 
-      var research = webSearch ? normalizeResearch(result.data?.research, result.data?.sources) : null;
+      var research = webSearch ? normalizeResearch(result.data?.research, result.data?.sources, finalText) : null;
       AI.history.push({
         role: "ai",
         text: finalText,
@@ -1587,7 +1630,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.38",
+    version: "v1.39",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

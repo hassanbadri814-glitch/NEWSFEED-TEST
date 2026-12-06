@@ -24,6 +24,17 @@
     const sources = links(record.sources);
     if (!sources.length) return null;
     const raw = record.review || {};
+    const hasPassages=Array.isArray(raw.passages);
+    const passages=[],seenPassages=new Set();
+    if(hasPassages)for(const item of raw.passages.slice(0,32)){
+      if(typeof item?.passage!=="string"||!item.passage.trim()||item.passage.length>1500||!record.answer.includes(item.passage))continue;
+      const refs=links(item.sources).map(s=>sources.find(r=>r.link===s.link)).filter(Boolean);
+      if(!refs.length)continue;
+      const key=JSON.stringify([item.passage,refs.map(s=>s.link).sort()]);
+      if(seenPassages.has(key))continue;
+      seenPassages.add(key);
+      passages.push({passage:item.passage,sources:refs});
+    }
     const cleanFindings = input => (Array.isArray(input) ? input.slice(0,12) : [])
       .filter(x => x && typeof x.note === "string" && x.note.trim())
       .map(x => ({label:String(x.label || "").slice(0,100),note:x.note.slice(0,600),sources:links(x.sources).filter(s=>sources.some(r=>r.link===s.link))}));
@@ -39,7 +50,8 @@
     let status = statuses.has(raw.status) ? raw.status : "review_incomplete";
     if (status === "review_findings" && !findings.length) status = "review_incomplete";
     return {id:record.id,question:record.question,answer:record.answer,researchedAt:record.researchedAt,
-      sources,review:{status,findings,specialists,attributedPassageCount:Number.isInteger(raw.attributedPassageCount)?Math.min(32,Math.max(0,raw.attributedPassageCount)):0},
+      sources,review:{status,findings,specialists,attributedPassageCount:hasPassages?passages.length:(Number.isInteger(raw.attributedPassageCount)?Math.min(32,Math.max(0,raw.attributedPassageCount)):0),
+        ...(hasPassages?{passages}:{})},
       independentlyVerified:false};
   }
   // Curated public-policy terminology, not embeddings or machine translation.
@@ -168,6 +180,13 @@
     }
     section("KRITISCHE AI-BEOORDELING",record.review);
     lines.push("Aan bronnen gekoppelde passages: "+record.review.attributedPassageCount);
+    if(record.review.passages?.length){
+      lines.push("","BRONGEBONDEN ANTWOORDPASSAGES (geen originele broncitaten)");
+      for(const [i,item] of record.review.passages.entries()){
+        lines.push("Passage "+(i+1)+": "+item.passage);
+        lines.push("Gekoppelde bronlinks: "+item.sources.map(s=>"["+ids.get(s.link)+"]").join(", "));
+      }
+    }else if(record.review.attributedPassageCount)lines.push("Passagegegevens ontbreken in dit rapport.");
     for(const specialist of record.review.specialists)section("SPECIALIST — "+specialist.lens,specialist);
     lines.push("","BEPERKINGEN","Meerdere publicaties zijn niet noodzakelijk onafhankelijke bevestigingen. Een AI-review is geen onafhankelijke feitencontrole. Controleer actualiteit en originele bronnen voor hergebruik.");
     return lines.join("\n");
