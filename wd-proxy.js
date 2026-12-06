@@ -7,7 +7,7 @@
 (function(){
   "use strict";
 
-  var VERSION = "v1.2";
+  var VERSION = "v1.3";
 
   var PROXIES = [
     { url: "https://newsfeed2.hassanbadri814.workers.dev/?url=", name: "worker1" },
@@ -35,11 +35,14 @@
     try {
       if (ctrl.signal.aborted) throw new DOMException("Afgebroken", "AbortError");
       var res = await fetch(url, Object.assign({}, options || {}, { signal: ctrl.signal }));
+      if (ctrl.signal.aborted) throw new DOMException("Afgebroken", "AbortError");
       if (!res.ok) {
         if (res.body) await res.body.cancel().catch(function(){});
         throw new Error("HTTP " + res.status);
       }
-      return await res.text();
+      var text = await res.text();
+      if (ctrl.signal.aborted) throw new DOMException("Afgebroken", "AbortError");
+      return text;
     } finally {
       clearTimeout(timer);
       if (external) external.removeEventListener("abort", cancel);
