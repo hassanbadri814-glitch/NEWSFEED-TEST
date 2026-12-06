@@ -205,6 +205,10 @@ async function handleAi(request, env) {
   }
 
   if (!env) return jsonResponse({ error: "AI tijdelijk niet beschikbaar" }, 503, corsHeaders);
+  if (env.AI_BACKEND_LEGACY_AUTH === "true" &&
+      (typeof env.AUTH_TOKEN !== "string" || !env.AUTH_TOKEN.trim())) {
+    return jsonResponse({ error: "AI toegang niet geconfigureerd", code: "AI_BACKEND_CONFIG" }, 503, corsHeaders);
+  }
   if (env.AUTH_TOKEN && request.headers.get("X-Auth-Token") !== env.AUTH_TOKEN) {
     return jsonResponse({ error: "Er is een geldige Wardesk AI-toegangscode nodig.", code: "AI_ACCESS_REQUIRED" }, 401, corsHeaders);
   }

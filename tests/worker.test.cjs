@@ -171,7 +171,7 @@ test('optional legacy chat bridge uses an explicit server credential, never the 
 });
 test('legacy bridge fails closed for missing credential, wrong destination or recursive target',async()=>{
   const app=worker(()=>assert.fail('No upstream request'));
-  const base={AI_RATE_LIMITER:limiter,AI_BACKEND_LEGACY_AUTH:'true',AI_BACKEND_AUTH_TOKEN:'fixture-server-only'};
+  const base={AUTH_TOKEN:'fixture-user',AI_RATE_LIMITER:limiter,AI_BACKEND_LEGACY_AUTH:'true',AI_BACKEND_AUTH_TOKEN:'fixture-server-only'};
   for(const env of [
     {...base,AI_BACKEND_URL:'https://newsfeed2.hassanbadri814.workers.dev/ai',AI_BACKEND_AUTH_TOKEN:''},
     {...base,AI_BACKEND_URL:'https://other.example/ai'},
@@ -180,7 +180,7 @@ test('legacy bridge fails closed for missing credential, wrong destination or re
     {...base,AI_BACKEND_LEGACY_AUTH:'false',AI_BACKEND_URL:'http://ai.example.org'},
     {...base,AI_BACKEND_LEGACY_AUTH:'false',AI_BACKEND_URL:'https://worker.example.org/ai'}
   ]){
-    const res=await app.fetch(request('/ai',{method:'POST',body:'{"message":"Hallo"}'}),env);
+    const res=await app.fetch(request('/ai',{method:'POST',headers:{'X-Auth-Token':'fixture-user'},body:'{"message":"Hallo"}'}),env);
     assert.equal(res.status,503);
     assert.equal((await res.json()).code,'AI_BACKEND_CONFIG');
   }
@@ -195,4 +195,18 @@ test('generic backend never receives the Wardesk credential or optional legacy s
     AI_RATE_LIMITER:limiter,AUTH_TOKEN:'fixture-user',AI_BACKEND_URL:backend,AI_BACKEND_AUTH_TOKEN:'fixture-server'
   });
   assert.equal(result.status,200);
+});
+
+test('legacy adapter cannot be used without a configured preview access token',async()=>{
+  const app=worker(()=>assert.fail('No upstream request'));
+  const env={AI_RATE_LIMITER:limiter,AI_BACKEND_URL:'https://newsfeed2.hassanbadri814.workers.dev/ai',
+    AI_BACKEND_LEGACY_AUTH:'true',AI_BACKEND_AUTH_TOKEN:'fixture-server'};
+  const post=()=>request('/ai',{method:'POST',body:'{"message":"Hallo"}'});
+  for(const token of [undefined,'','   ']){
+    const res=await app.fetch(post(),{...env,AUTH_TOKEN:token});
+    assert.equal(res.status,503);
+    assert.equal((await res.json()).code,'AI_BACKEND_CONFIG');
+  }
+  const rejected=await app.fetch(post(),{...env,AUTH_TOKEN:'fixture-user'});
+  assert.equal(rejected.status,401);
 });
