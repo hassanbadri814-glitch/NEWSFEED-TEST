@@ -132,3 +132,22 @@ test('fusion retains review findings and their exact passage/source associations
   assert.equal(fuseResearch(g,{status:'model_reviewed',issues:[]}).status,'review_no_findings');
   assert.equal(fuseResearch(g,{status:'unavailable',issues:[]}).status,'review_incomplete');
 });
+
+test('specialists are bounded and isolated; partial failure remains explicit', async()=>{
+  const {runSpecialists}=await import('../worker-web-search.mjs');
+  const g={sources:[{link:'https://example.org/',title:'Example'}],passages:[{passage:'Een publieke bewering.',sourceIds:[1]}]};
+  let calls=0;
+  const result=await runSpecialists('Onderzoek energie en geschiedenis','Een publieke bewering.',g,
+    {mode:'research',lenses:['economy','history','verification']},{...env,AI_SPECIALISTS_ENABLED:'true'},signal,async(_url,opts)=>{
+      calls++;
+      const body=JSON.parse(opts.body);
+      assert.equal(body.tools,undefined);
+      if(body.systemInstruction.parts[0].text.includes('invalshoek: history'))throw Error('offline');
+      return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'{"issues":[{"category":"source_dependence","passageIds":[1],"note":"Herkomst onbekend."}]}'}]}}]});
+    });
+  assert.equal(calls,2);
+  assert.deepEqual(result.map(x=>[x.lens,x.status]),[['economy','review_findings'],['history','review_incomplete']]);
+  assert.ok(result.every(x=>x.independentlyVerified===false));
+  assert.deepEqual(await runSpecialists('Vraag','Tekst',g,{mode:'brief',lenses:['history']},{...env,AI_SPECIALISTS_ENABLED:'true'},signal,async()=>assert.fail()),[]);
+  assert.deepEqual(await runSpecialists('Vraag','Tekst',g,{mode:'research',lenses:['history']},env,signal,async()=>assert.fail()),[]);
+});

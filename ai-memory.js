@@ -24,13 +24,22 @@
     const sources = links(record.sources);
     if (!sources.length) return null;
     const raw = record.review || {};
-    const findings = (Array.isArray(raw.findings) ? raw.findings.slice(0,12) : [])
+    const cleanFindings = input => (Array.isArray(input) ? input.slice(0,12) : [])
       .filter(x => x && typeof x.note === "string" && x.note.trim())
       .map(x => ({label:String(x.label || "").slice(0,100),note:x.note.slice(0,600),sources:links(x.sources).filter(s=>sources.some(r=>r.link===s.link))}));
+    const findings = cleanFindings(raw.findings);
+    const specialists = (Array.isArray(raw.specialists) ? raw.specialists.slice(0,2) : [])
+      .filter(x=>x && typeof x.lens==="string" && x.lens.trim())
+      .map(x=>{
+        const items=cleanFindings(x.findings);
+        let status=statuses.has(x.status)?x.status:"review_incomplete";
+        if(status==="review_findings"&&!items.length)status="review_incomplete";
+        return {lens:x.lens.slice(0,100),status,findings:items};
+      });
     let status = statuses.has(raw.status) ? raw.status : "review_incomplete";
     if (status === "review_findings" && !findings.length) status = "review_incomplete";
     return {id:record.id,question:record.question,answer:record.answer,researchedAt:record.researchedAt,
-      sources,review:{status,findings,attributedPassageCount:Number.isInteger(raw.attributedPassageCount)?Math.min(32,Math.max(0,raw.attributedPassageCount)):0},
+      sources,review:{status,findings,specialists,attributedPassageCount:Number.isInteger(raw.attributedPassageCount)?Math.min(32,Math.max(0,raw.attributedPassageCount)):0},
       independentlyVerified:false};
   }
   function createLibrary(storage, clock=Date.now, makeId=()=>crypto.randomUUID()) {

@@ -592,8 +592,17 @@
       });
     }
     if(status === "review_findings" && !findings.length) status = "review_incomplete";
+    var lenses = {verification:"Bronkritiek",diplomacy:"Diplomatie",economy:"Economie",
+      history:"Geschiedenis",humanitarian:"Humanitaire context",scenarios:"Alternatieve verklaringen"};
+    var specialists = (Array.isArray(data.specialists) ? data.specialists.slice(0,2) : [])
+      .filter(x=>x && Object.prototype.hasOwnProperty.call(lenses,x.lens))
+      .map(function(x){
+        // Reuse normalization for each separate report; do not recurse into nested specialist data.
+        var normalized=normalizeResearch({mode:"research",fusion:x},sourceList);
+        return {lens:lenses[x.lens],status:normalized.status,findings:normalized.findings};
+      });
     return { status:status, attributedPassageCount:Number.isInteger(report.attributedPassageCount)
-      ? Math.min(32,Math.max(0,report.attributedPassageCount)) : 0, findings:findings };
+      ? Math.min(32,Math.max(0,report.attributedPassageCount)) : 0, findings:findings,specialists:specialists };
   }
 
   function renderResearch(report){
@@ -618,6 +627,24 @@
           if(url.protocol !== "https:" || url.username || url.password) return;
           html += '<a class="ai-source-name" href="' + esc(url.href) + '" target="_blank" rel="noopener noreferrer">' + esc(String(source.title || url.hostname).slice(0,200)) + '</a>';
         } catch(e){}
+      });
+      html += '</div>';
+    });
+    (Array.isArray(report.specialists) ? report.specialists.slice(0,2) : []).forEach(function(specialist){
+      if(!specialist || typeof specialist.lens !== "string") return;
+      var description=descriptions[specialist.status] || descriptions.review_incomplete;
+      html += '<div class="ai-source-item"><strong>' + esc(specialist.lens.slice(0,100)) + '</strong>';
+      html += '<span class="ai-source-title">' + esc(description) + '</span>';
+      (Array.isArray(specialist.findings) ? specialist.findings.slice(0,12) : []).forEach(function(issue){
+        if(!issue || typeof issue.note!=="string")return;
+        html += '<p class="ai-source-title">' + esc(String(issue.label || "").slice(0,100)) + ' — ' + esc(issue.note.slice(0,600)) + '</p>';
+        (Array.isArray(issue.sources) ? issue.sources.slice(0,8) : []).forEach(function(source){
+          try{
+            var url=new URL(source.link);
+            if(url.protocol!=="https:"||url.username||url.password)return;
+            html += '<a class="ai-source-name" href="' + esc(url.href) + '" target="_blank" rel="noopener noreferrer">' + esc(String(source.title || url.hostname).slice(0,200)) + '</a>';
+          }catch(e){}
+        });
       });
       html += '</div>';
     });
@@ -1472,7 +1499,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.31",
+    version: "v1.32",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

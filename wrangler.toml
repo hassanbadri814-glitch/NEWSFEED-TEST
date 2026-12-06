@@ -23,6 +23,8 @@ PROXY_ALLOWED_HOSTS = ""
 # environment-specific deployment config to retain the hourly limits.
 [env.preview.vars]
 AI_REVIEW_ENABLED = "true"
+# Maximum two extra bounded model calls per research request; disabled in production.
+AI_SPECIALISTS_ENABLED = "true"
 AI_BACKEND_URL = ""
 PROXY_ALLOWED_HOSTS = ""
 
