@@ -152,3 +152,42 @@ test('index follows external archive changes and never returns stale or mutated 
   library.clear();
   assert.equal(library.lookup('climate').exact.length,0);
 });
+
+test('optional partial matches explain matched and missing terms without changing exact results',()=>{
+  const {library,report}=fixture();
+  const found=library.save({...report,question:'Inflatie en koopkracht',answer:'Ontwikkeling van lonen'});
+  const distractor=library.save({...report,question:'Inflatie',answer:'Een algemeen overzicht'});
+  const query='inflation koopkracht onderzoek';
+  assert.equal(library.lookup(query,false).exact.length,0);
+  assert.equal(library.lookup(query,false).partial,undefined);
+  const result=library.lookup(query,false,true);
+  assert.equal(result.exact.length,0);
+  assert.equal(result.partial.length,1);
+  assert.equal(result.partial[0].record.id,found.id);
+  assert.deepEqual(result.partial[0].matched,['inflation','koopkracht']);
+  assert.deepEqual(result.partial[0].missing,['onderzoek']);
+  assert.ok(!result.partial.some(x=>x.record.id===distractor.id));
+});
+test('partial matches exclude exact and related results, incidental body hits and weak coverage',()=>{
+  const {library,report}=fixture();
+  const exact=library.save({...report,question:'Inflatie energie koopkracht'});
+  const related=library.save({...report,question:'Economie en energie',answer:'Koopkracht'});
+  library.save({...report,question:'Onverwant onderwerp',answer:'Inflatie en energie'});
+  const result=library.lookup('inflatie energie koopkracht',true,true);
+  assert.ok(result.exact.some(x=>x.id===exact.id));
+  assert.ok(result.related.some(x=>x.record.id===related.id));
+  assert.equal(result.partial.length,0);
+  assert.equal(library.lookup('inflatie energie abc def ghi jkl',false,true).partial.length,0);
+});
+test('partial suggestions are bounded and reflect archive removal without storing new data',()=>{
+  const {library,report,storage}=fixture();
+  const saved=[];
+  for(let i=0;i<8;i++)saved.push(library.save({...report,question:'Inflatie koopkracht '+i}));
+  const query='inflatie koopkracht onderzoek';
+  const before=storage.getItem('wardesk_apex_library_v1');
+  assert.equal(library.lookup(query,false,true).partial.length,5);
+  assert.equal(storage.getItem('wardesk_apex_library_v1'),before);
+  const first=library.lookup(query,false,true).partial[0].record.id;
+  library.remove(first);
+  assert.ok(!library.lookup(query,false,true).partial.some(x=>x.record.id===first));
+});

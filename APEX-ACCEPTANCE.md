@@ -63,3 +63,5 @@ First direct provider baseline: two bounded Workers AI calls completed, with raw
 Semantic baseline: one real BGE-M3 batch, 14 public synthetic vectors. Offline evaluation compares the measured score matrix against the actual curated lexical archive search, checks low similarity/ambiguous-match rejection and malformed data. Held-out validation, private-data consent and device resource tests remain open. No embedding endpoint is enabled.
 
 Semantic holdout: frozen thresholds on 10 documents/14 queries; raw top-1 10/10, accepted 5/10, 4/4 abstention cases rejected, zero wrong accepted selections. The offline candidate-review rule must never turn an ambiguous match into an automatic result. Larger held-out evaluation and on-device integration remain open.
+
+Local archive partial matching: verify disabled-by-default separate toggle, exact/related exclusion, matched/missing labels, two-term and title-match gate, five-result cap and removal invalidation. The local-only implementation is not neural embedding retrieval. No APK built or deployed.

@@ -164,6 +164,37 @@
     return ranked.sort((a,b)=>b.score-a.score||b.record.researchedAt-a.record.researchedAt).slice(0,5)
       .map(({record,reasons})=>({record,reasons}));
   }
+  // Optional local partial matching. Curated synonyms and literal terms only.
+  // Never treat a partial match as evidence, a neural score or an exact result.
+  function partialRecords(records,query,index,excluded){
+    const groups=queryGroups(query);
+    if(groups.length<2)return [];
+    const ranked=[];
+    for(const record of records){
+      if(excluded.has(record.id))continue;
+      const fields=index.get(record.id);
+      const matched=[],missing=[];
+      let titleHits=0,score=0;
+      for(const group of groups){
+        let best=0;
+        for(const [i,field] of fields.entries()){
+          for(const candidate of group.alternatives){
+            if(contains(field,candidate))best=Math.max(best,[8,3,2][i]*(candidate===group.term?2:1));
+          }
+        }
+        if(best){
+          matched.push(group.term);
+          score+=best;
+          if(group.alternatives.some(candidate=>contains(fields[0],candidate)))titleHits++;
+        }else missing.push(group.term);
+      }
+      if(matched.length>=2&&missing.length>0&&matched.length/groups.length>=0.4&&titleHits>0){
+        ranked.push({record,matched,missing,score,titleHits});
+      }
+    }
+    return ranked.sort((a,b)=>b.matched.length-a.matched.length||b.titleHits-a.titleHits||b.score-a.score||b.record.researchedAt-a.record.researchedAt||a.record.id.localeCompare(b.record.id))
+      .slice(0,5).map(({record,matched,missing})=>({record,matched,missing}));
+  }
   function prepareRefresh(input){
     const record=clean(input);
     if(!record)throw Error("Ongeldig onderzoeksrapport");
@@ -241,7 +272,7 @@
     // Cache only normalized text fields, keyed by the exact stored archive string.
     // Revalidate records on every read; do not expose mutable cached record objects.
     let indexRaw=null,index=null;
-    function lookup(query="",includeRelated=false){
+    function lookup(query="",includeRelated=false,includePartial=false){
       const raw=storage.getItem(KEY);
       const records=parseArchive(raw);
       if(index===null||raw!==indexRaw){
@@ -249,7 +280,10 @@
         indexRaw=raw;
       }
       const exact=rankRecords(records,query,index);
-      return {exact,related:includeRelated?relatedRecords(records,query,index,exact):[]};
+      const related=includeRelated?relatedRecords(records,query,index,exact):[];
+      if(!includePartial)return {exact,related};
+      const excluded=new Set([...exact.map(r=>r.id),...related.map(x=>x.record.id)]);
+      return {exact,related,partial:partialRecords(records,query,index,excluded)};
     }
     function releaseIndex(){indexRaw=null;index=null;}
     return {list,save,remove,clear,search,related,lookup,releaseIndex};

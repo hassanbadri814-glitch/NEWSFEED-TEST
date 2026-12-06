@@ -85,3 +85,7 @@ A real multilingual embedding model was evaluated on a small synthetic public co
 ## Semantic holdout and abstention
 
 A second measured synthetic corpus reveals that conservative cutoffs reject half of answerable queries despite correct first-place ranking. Keep automatic acceptance conservative; distinguish ambiguous candidates for manual review from no reliable match. This evaluator-only capability does not enable external processing of personal archive records. No threshold relaxation or production integration based on the holdout.
+
+## Local partial-match discovery
+
+The archive UI now optionally presents up to five partial lexical matches separately from exact and curated related results. At least two distinct query groups, 40% query coverage and one title match are required; matched and missing terms are explicitly shown. Results are derived from the existing normalized local index, never automatically injected or treated as evidence. No network request, new persistence, credential, or neural runtime. BGE-M3 remains an evaluation result; local neural model integration is not yet available.

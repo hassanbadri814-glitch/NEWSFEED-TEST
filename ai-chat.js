@@ -838,9 +838,9 @@
     if(!container)return;
     try{
       var library=researchLibrary(),query=$("apexLibraryQuery")?.value||"";
-      var matches=library.lookup(query,$("apexRelatedToggle")?.checked===true);
-      var records=matches.exact,related=matches.related;
-      if($("apexLibraryCount")) $("apexLibraryCount").textContent=records.length+" gevonden onderzoeken"+(related.length?" · "+related.length+" verwante suggesties":"");
+      var matches=library.lookup(query,$("apexRelatedToggle")?.checked===true,$("apexPartialToggle")?.checked===true);
+      var records=matches.exact,related=matches.related,partial=matches.partial||[];
+      if($("apexLibraryCount")) $("apexLibraryCount").textContent=records.length+" exacte zoekresultaten"+(related.length?" · "+related.length+" verwante suggesties":"")+(partial.length?" · "+partial.length+" gedeeltelijke overeenkomsten":"");
       function card(record){
         return '<details class="ai-sources" data-apex-record="'+esc(record.id)+'"><summary class="ai-sources-toggle">'+esc(record.question)+'</summary><div class="ai-sources-list" data-apex-body></div></details>';
       }
@@ -854,8 +854,9 @@
           '<button type="button" class="ai-action-btn" data-apex-remove="'+esc(record.id)+'">Verwijder onderzoek</button>';
       }
       container.innerHTML=(records.length?records.map(card).join(""):'<p>Geen exacte zoekresultaten.</p>')+
-        (related.length?'<h3 class="apex-related-heading">Verwante onderzoeken</h3>'+related.map(item=>card(item.record)).join(""):"");
-      WDApexLibraryView.bindLazyReports(container,[...records.map(record=>({record,reasons:[]})),...related],reportBody,bindReportActions);
+        (related.length?'<h3 class="apex-related-heading">Verwante onderzoeken</h3>'+related.map(item=>card(item.record)).join(""):"")+
+        (partial.length?'<h3 class="apex-related-heading">Gedeeltelijke zoekmatches</h3><p class="apex-related-reason">Lokale woord- en synoniemherkenning, geen neurale zoekscore. Beoordeel zelf of het onderzoek past.</p>'+partial.map(item=>'<div class="apex-partial-match"><p class="apex-related-reason">Gevonden: '+esc(item.matched.join(", "))+' · Niet gevonden: '+esc(item.missing.join(", "))+'</p>'+card(item.record)+'</div>').join(""):"");
+      WDApexLibraryView.bindLazyReports(container,[...records.map(record=>({record,reasons:[]})),...related,...partial.map(item=>({record:item.record,reasons:[]}))],reportBody,bindReportActions);
       function bindReportActions(body){
       body.querySelectorAll("[data-apex-refresh]").forEach(function(btn){
         btn.addEventListener("click",function(){
@@ -911,6 +912,7 @@
       $("apexLibraryResults")?.replaceChildren();
     });
     $("apexRelatedToggle")?.addEventListener("change",renderLibrary);
+    $("apexPartialToggle")?.addEventListener("change",renderLibrary);
     $("apexLibraryClose")?.addEventListener("click",function(){dialog?.close();});
     $("apexLibraryClear")?.addEventListener("click",function(){
       if(!confirm("Alle lokaal bewaarde APEX-onderzoeken wissen?"))return;
@@ -1719,7 +1721,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.45",
+    version: "v1.46",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,
