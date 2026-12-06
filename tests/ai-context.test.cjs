@@ -51,3 +51,25 @@ test('gisteren uses published dates and attribution survives aggregation', () =>
   assert.deepEqual(matchCitations([{ link: first.link }], selected),
     [{ title: first.title, link: first.link, source: 'Redactie', date: yesterday }]);
 });
+
+test('keeps bounded corroborating source links and only accepts supplied citations', () => {
+  const alternate = 'https://other.example.org/report';
+  const item = { ...chip, publisher:'Original', evidence:[
+    {link:chip.link+'?utm_source=rss',publisher:'Aggregator',date:recent},
+    {link:alternate,publisher:'Second publisher',date:recent},
+    {link:'javascript:alert(1)',publisher:'Invalid'},
+    {link:'https://third.example.org/report',publisher:'Third',date:new Date(now+10000).toISOString()},
+    {link:'https://fourth.example.org/report',publisher:'Fourth',date:recent},
+    {link:'https://fifth.example.org/report',publisher:'Fifth',date:recent}
+  ]};
+  const [selected] = selectArticles([item], 'Eindhoven', {now});
+  assert.equal(selected.evidence.length,4);
+  assert.equal(selected.evidence[0].publisher,'Original');
+  assert.equal(selected.evidence[2].date,'');
+  assert.deepEqual(matchCitations([{link:alternate},{link:'https://fifth.example.org/report'}],[selected]),
+    [{title:chip.title,link:alternate,source:'Second publisher',date:recent}]);
+});
+test('future-dated articles never enter research context', () => {
+  const future = {...chip,date:new Date(now+60000).toISOString()};
+  assert.deepEqual(selectArticles([future], 'Eindhoven', {now}), []);
+});

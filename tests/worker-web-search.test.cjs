@@ -11,6 +11,10 @@ test('uses Google Search and only returns valid citations from grounding metadat
     assert.equal(options.redirect, 'error');
     const payload = JSON.parse(options.body);
     assert.deepEqual(payload.tools, [{ google_search: {} }]);
+    const instruction = payload.systemInstruction.parts[0].text;
+    assert.match(instruction, /onafhankelijke bevestiging/);
+    assert.match(instruction, /publicatiedatum/);
+    assert.match(instruction, /geen actuele tactische inzetdetails/);
     assert.equal(payload.contents[0].parts[0].text, 'Hoe werkt een zonsverduistering?');
     return Response.json({ candidates: [{
       content: { parts: [{ text: 'Antwoord' }] },

@@ -16,10 +16,33 @@
       const url = new URL(value);
       if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return "";
       url.hash = "";
+      for (const key of [...url.searchParams.keys()]) {
+        if (/^(utm_.+|fbclid|gclid|msclkid|mc_cid|mc_eid)$/i.test(key)) url.searchParams.delete(key);
+      }
       return url.href;
     } catch {
       return "";
     }
+  }
+
+  // Preserve provenance without claiming that multiple links are independent confirmations.
+  function evidenceFor(article, now) {
+    const evidence = [];
+    const seen = new Set();
+    const records = [{ link: article.link, publisher: article.publisher || article.source,
+      feed: article.source, date: article.date },
+      ...(Array.isArray(article.evidence) ? article.evidence.slice(0, 12) : [])];
+    for (const entry of records) {
+      const link = urlKey(entry?.link);
+      const publisher = String(entry?.publisher || "").trim().slice(0, 100);
+      if (!link || !publisher || seen.has(link)) continue;
+      const timestamp = Date.parse(entry.date);
+      seen.add(link);
+      evidence.push({ link, publisher, feed: String(entry.feed || publisher).slice(0, 100),
+        date: Number.isFinite(timestamp) && timestamp <= now ? new Date(timestamp).toISOString() : "" });
+      if (evidence.length === 4) break;
+    }
+    return evidence;
   }
 
   function selectArticles(items, question, { limit = 12, history = [], now = Date.now() } = {}) {
@@ -43,6 +66,7 @@
       const link = urlKey(article.link);
       if (!link) continue;
       const published = Date.parse(article.date);
+      if (Number.isFinite(published) && published > now) continue;
       if (isToday && (!Number.isFinite(published) || published < beginning.getTime() || published > now)) continue;
       if (isYesterday && !isToday && (!Number.isFinite(published) || published < previousBeginning.getTime() || published >= beginning.getTime())) continue;
       if (isOverview && !isToday && !isYesterday && (!Number.isFinite(published) || published < now - day || published > now)) continue;
@@ -80,15 +104,25 @@
         source,
         publisher,
         cat: String(article.cat || "").slice(0, 60),
-        date: String(article.date || "").slice(0, 40),
-        link
+        date: Number.isFinite(Date.parse(article.date)) ? String(article.date).slice(0, 40) : "",
+        link,
+        evidence: evidenceFor(article, now)
       });
     }
     return selected;
   }
 
   function matchCitations(reported, selected) {
-    const candidates = new Map(selected.map(article => [urlKey(article.link), article]));
+    const candidates = new Map();
+    for (const article of selected) {
+      const primary = urlKey(article.link);
+      if (primary && !candidates.has(primary)) candidates.set(primary, article);
+      for (const entry of Array.isArray(article.evidence) ? article.evidence.slice(0, 4) : []) {
+        const link = urlKey(entry?.link);
+        if (!link || !entry.publisher || candidates.has(link)) continue;
+        candidates.set(link, { title: article.title, link, publisher: entry.publisher, date: entry.date });
+      }
+    }
     const citations = [];
     for (const reference of Array.isArray(reported) ? reported : []) {
       const key = urlKey(reference?.link || reference?.url);
