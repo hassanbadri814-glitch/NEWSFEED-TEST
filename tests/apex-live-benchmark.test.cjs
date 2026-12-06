@@ -1,0 +1,49 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const revision='a'.repeat(40);
+const token='fixture-secret-only';
+async function fixture(options={}){
+  const {runBenchmark}=await import('../scripts/apex-benchmark.mjs');
+  const calls=[];
+  const health={environment:'isolated-apex-preview',revision,aiEnabled:true,features:{webSearch:true,researchReview:false,researchSpecialists:false}};
+  const transport=async(url,request)=>{
+    calls.push({url,request});
+    if(url.endsWith('/health'))return Response.json({...health,...options.health});
+    if(options.fail)return new Response('private failure',{status:503});
+    return Response.json({response:'Public answer '+token,webGrounded:true,provider:'fixture',model:'fixture-model',sources:[{link:'https://example.org/doc',title:'source'}]});
+  };
+  return {calls,run:overrides=>runBenchmark({revision,token,execute:true,transport,wait:async()=>{},...overrides})};
+}
+test('benchmark requires explicit execution and a fixed valid revision before network access',async()=>{
+  const f=await fixture();
+  await assert.rejects(f.run({execute:false}),/toestemming/);
+  await assert.rejects(f.run({revision:'bad'}),/revisie/);
+  await assert.rejects(f.run({token:''}),/toegangscode/);
+  await assert.rejects(f.run({limit:4}),/limiet/);
+  assert.equal(f.calls.length,0);
+});
+test('benchmark fails closed on wrong revision, disabled web mode or extra model reviews',async()=>{
+  for(const health of [{revision:'b'.repeat(40)},{aiEnabled:false},{features:{webSearch:true,researchReview:true,researchSpecialists:false}}]){
+    const f=await fixture({health});
+    await assert.rejects(f.run({}),/niet gereed/);
+    assert.equal(f.calls.length,1);
+  }
+});
+test('benchmark uses only fixed preview URL and records redacted answers without claiming verification',async()=>{
+  const f=await fixture();
+  const result=await f.run({limit:2});
+  assert.equal(f.calls.length,3);
+  assert.equal(f.calls[0].request.headers['X-Auth-Token'],undefined);
+  assert.ok(f.calls.slice(1).every(c=>c.url==='https://wardesk-apex-preview.hassanbadri814.workers.dev/ai'&&c.request.redirect==='error'));
+  assert.equal(result.results.length,2);
+  assert.ok(result.results.every(x=>x.humanScore===null&&x.status==='review_required'));
+  assert.ok(!JSON.stringify(result).includes(token));
+});
+test('failed provider request stops the benchmark without retry or private error text',async()=>{
+  const f=await fixture({fail:true});
+  const result=await f.run({limit:3});
+  assert.equal(f.calls.length,2);
+  assert.equal(result.results[0].httpStatus,503);
+  assert.equal(result.results[0].status,'http_error');
+  assert.ok(!JSON.stringify(result).includes('private failure'));
+});

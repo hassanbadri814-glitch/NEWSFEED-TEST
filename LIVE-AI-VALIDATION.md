@@ -45,3 +45,9 @@ The dedicated `wrangler.apex-preview.toml` and `worker-apex-preview.mjs` use the
 ## Disabled preview network acceptance
 
 The isolated configuration reserves rate limiter namespace 2601201 (3 requests/minute per location/key). It is not a global spending cap. The disabled-only HTTP smoke script tests the exact deployed revision, disabled AI, no-store health and excluded routes against the dedicated preview URL. The workflow is scoped to changes in the smoke script/workflow and is not a model benchmark. It sends no credential or question, and aborts if the preview is enabled or the revision differs. The deployment remains disabled until independent provider credentials and an access secret are configured. Do not copy production keys.
+
+## Bounded live benchmark runner
+
+`scripts/apex-benchmark.mjs` defaults to an entirely offline dry run. The separate explicit execution mode requires the exact deployed revision and an independently configured preview access token in the environment. It checks the fixed preview health endpoint, requires web search enabled and extra model reviews explicitly disabled, then sends one fixed public-source case by default (maximum three, spaced 22 seconds apart). There is no automatic retry or fallback; it stops after a failure. The output is a new local JSON file with measured client durations, model labels, source links and unscored answers for independent human review. The token is not included in the output; never commit benchmark results containing private content. This is a bounded test harness, not a global cost cap, and not a completed model benchmark.
+
+Dry run: `node scripts/apex-benchmark.mjs`. Actual execution requires a separately configured preview and explicit `--execute --revision=<deployed SHA> --limit=1` plus `APEX_PREVIEW_TOKEN` in the local environment. Do not copy production credentials. Review the provider price and configuration before execution.

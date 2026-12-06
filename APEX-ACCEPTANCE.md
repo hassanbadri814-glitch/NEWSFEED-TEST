@@ -55,3 +55,5 @@ Legacy bridge acceptance: verify independent server credential, fixed target, no
 Isolated preview gate: test route isolation, disabled-state rejection, configuration-only health, absence of secret values and enforced preview auth/limiter. Deploy only the dedicated preview entry point under wardesk-apex-preview after offline tests pass. Do not deploy the production worker or enable AI without separate credentials and explicit configuration.
 
 Disabled preview network acceptance: execute `node scripts/check-apex-preview.mjs <deployed SHA>` on a network-enabled runner. Verify revision, disabled state, 503 rejection and five excluded routes. The separate limiter configuration must be verified via Cloudflare bindings; this disabled smoke does not exercise the limiter under traffic or call a model.
+
+Live benchmark harness: verify offline default, fixed preview endpoint, exact revision gate, explicitly disabled additional reviews, single-case default, three-case maximum, no retries, output redaction and manual scoring. Unit fixtures are not real model results.
