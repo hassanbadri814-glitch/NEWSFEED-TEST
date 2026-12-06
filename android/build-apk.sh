@@ -7,7 +7,13 @@ repo_dir="$(dirname -- "$android_dir")"
 sdk_dir="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 platform_jar="${ANDROID_PLATFORM_JAR:-$sdk_dir/platforms/android-35/android.jar}"
 tools_dir="${ANDROID_BUILD_TOOLS_DIR:-$sdk_dir/build-tools/35.0.0}"
-output="${1:-$android_dir/build/WAR-DESK-1.2.0-test.apk}"
+variant="${APK_VARIANT:-legacy}"
+case "$variant" in
+  legacy) package_name=nl.wardesk.app; default_output=WAR-DESK-1.2.0-test.apk ;;
+  apex) package_name=nl.wardesk.apex; default_output=WAR-DESK-APEX-1.2.0.apk ;;
+  *) echo "Onbekende APK-variant: $variant" >&2; exit 2 ;;
+esac
+output="${1:-$android_dir/build/$default_output}"
 check_signing_only=0
 if [[ "${1:-}" == "--check-signing" ]]; then
   [[ "$#" == 1 ]] || { echo "Gebruik: bash android/build-apk.sh --check-signing" >&2; exit 2; }
@@ -16,6 +22,14 @@ fi
 if [[ -n "${APK_EXPECTED_SIGNER_SHA256:-}" ]]; then
   expected="$(printf '%s' "$APK_EXPECTED_SIGNER_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
   [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "Ongeldige verwachte certificaat-SHA-256." >&2; exit 1; }
+fi
+if [[ "$variant" == apex ]]; then
+  [[ -n "${APK_KEYSTORE:-}" && -n "${APK_KEY_ALIAS:-}" ]] || {
+    echo "APEX vereist een expliciete permanente lokale ondertekeningssleutel." >&2; exit 1;
+  }
+  if [[ "$check_signing_only" != 1 && -z "${APK_EXPECTED_SIGNER_SHA256:-}" ]]; then
+    echo "APEX vereist de vastgelegde certificaat-SHA-256." >&2; exit 1
+  fi
 fi
 command -v keytool >/dev/null || { echo "keytool is vereist voor ondertekening." >&2; exit 1; }
 
@@ -94,15 +108,17 @@ workspace="$(mktemp -d)"
 trap 'rm -rf -- "$workspace"' EXIT
 
 mkdir -p "$workspace/assets" "$workspace/res/drawable-nodpi" "$workspace/classes" "$workspace/dex" "$workspace/generated"
-cp -R "$android_dir/res/." "$workspace/res/"
+python3 "$android_dir/prepare_variant.py" "$variant" "$workspace/native"
+cp -R "$workspace/native/res/." "$workspace/res/"
 cp "$repo_dir/icons/icon-192.png" "$workspace/res/drawable-nodpi/wardesk_icon.png"
 python3 "$android_dir/stage_web_assets.py" "$repo_dir" "$workspace/assets/wardesk"
 
 "$tools_dir/aapt2" compile --dir "$workspace/res" -o "$workspace/resources.zip"
-"$tools_dir/aapt2" link -I "$platform_jar" --manifest "$android_dir/AndroidManifest.xml" \
+"$tools_dir/aapt2" link -I "$platform_jar" --manifest "$workspace/native/AndroidManifest.xml" \
   -A "$workspace/assets" --java "$workspace/generated" -o "$workspace/unsigned.apk" "$workspace/resources.zip"
 
-sources=("$android_dir"/src/nl/wardesk/app/*.java "$workspace/generated/nl/wardesk/app/R.java")
+package_path="${package_name//./\/}"
+sources=("$workspace/native/src/"$package_path/*.java "$workspace/generated/$package_path/R.java")
 if [[ -n "${ECJ_JAR:-}" ]]; then
   java -jar "$ECJ_JAR" -8 -proc:none -bootclasspath "$platform_jar" -d "$workspace/classes" "${sources[@]}"
 else
@@ -129,6 +145,16 @@ if [[ -n "${APK_EXPECTED_SIGNER_SHA256:-}" ]]; then
 fi
 "$tools_dir/zipalign" -c -P 16 -v 4 "$workspace/signed.apk" > "$workspace/zipalign.log"
 python3 "$android_dir/verify_apk.py" "$workspace/signed.apk" "$workspace/assets/wardesk"
+badging="$("$tools_dir/aapt2" dump badging "$workspace/signed.apk")"
+package_line="$(printf '%s\n' "$badging" | grep '^package: ')"
+[[ "$package_line" == "package: name='$package_name' "* ]] || {
+  echo "APK-pakketnaam komt niet overeen met de gekozen variant." >&2; exit 1;
+}
+if [[ "$variant" == apex ]]; then
+  grep -Fxq "application-label:'WAR DESK APEX'" <<< "$badging" || {
+    echo "APEX-appnaam ontbreekt in het gebouwde APK-bestand." >&2; exit 1;
+  }
+fi
 mkdir -p -- "$(dirname -- "$output")"
 cp "$workspace/signed.apk" "$output"
 echo "APK: $output"

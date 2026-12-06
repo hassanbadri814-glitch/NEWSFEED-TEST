@@ -95,3 +95,39 @@ exit 0
     assert.equal(fs.existsSync(env.APK_KEYSTORE),false);
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+
+test('side-by-side APEX variant stages isolated identity and dedicated launcher resources',()=>{
+  const {spawnSync}=require('node:child_process');
+  const os=require('node:os');
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wardesk-variant-'));
+  try{
+    for(const variant of ['legacy','apex']){
+      const dest=path.join(tmp,variant);
+      const r=spawnSync('python3',[path.join(__dirname,'../android/prepare_variant.py'),variant,dest],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);
+      const manifest=fs.readFileSync(path.join(dest,'AndroidManifest.xml'),'utf8');
+      const ns=variant==='apex'?'apex':'app';
+      assert.ok(manifest.includes('package="nl.wardesk.'+ns+'"'));
+      assert.ok(manifest.includes('nl.wardesk.'+ns+'.MainActivity'));
+      const java=fs.readFileSync(path.join(dest,'src/nl/wardesk',ns,'MainActivity.java'),'utf8');
+      assert.ok(java.includes('package nl.wardesk.'+ns+';'));
+      if(variant==='apex'){
+        assert.match(manifest,/@drawable\/apex_launcher/);
+        assert.match(fs.readFileSync(path.join(dest,'res/values/styles.xml'),'utf8'),/>WAR DESK APEX</);
+        for(const p of ['drawable/apex_foreground.xml','drawable/apex_launcher.xml','drawable-v26/apex_launcher.xml','values/apex_colors.xml'])
+          assert.ok(fs.existsSync(path.join(dest,'res',p)));
+      }else{
+        assert.match(manifest,/@drawable\/wardesk_launcher/);
+        assert.equal(fs.existsSync(path.join(dest,'res/drawable/apex_launcher.xml')),false);
+      }
+    }
+  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
+test('APEX signing preflight rejects fallback keys and unknown variants',()=>{
+  const {spawnSync}=require('node:child_process');
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('APK_')));
+  const run=variant=>spawnSync('bash',[path.join(__dirname,'../android/build-apk.sh'),'--check-signing'],{env:{...env,APK_VARIANT:variant,APK_ALLOW_NEW_TEST_KEY:'1'},encoding:'utf8'});
+  const apex=run('apex');
+  assert.notEqual(apex.status,0);assert.match(apex.stderr,/permanente lokale ondertekeningssleutel/);
+  assert.notEqual(run('unknown').status,0);
+});
