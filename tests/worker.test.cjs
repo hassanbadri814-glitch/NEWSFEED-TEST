@@ -146,3 +146,53 @@ test('provider authentication failure is not an end-user access challenge',async
     assert.equal(calls,1);
   }
 });
+
+test('optional legacy chat bridge uses an explicit server credential, never the incoming user credential',async()=>{
+  const destination='https://newsfeed2.hassanbadri814.workers.dev/ai';
+  let calls=0;
+  const app=worker((url,options)=>{
+    calls++;
+    assert.equal(url,destination);
+    assert.equal(options.headers['X-Auth-Token'],'fixture-server-only');
+    assert.equal(options.headers.Origin,'https://wardesk.pages.dev');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.headers.Accept,'text/event-stream');
+    assert.equal(JSON.parse(options.body).message,'Explain the Treaties of Rome.');
+    return new Response('data: {"token":"Example"}\n\n',{headers:{'Content-Type':'text/event-stream'}});
+  });
+  const result=await app.fetch(request('/ai',{method:'POST',headers:{'X-Auth-Token':'fixture-user-only',Accept:'text/event-stream'},body:JSON.stringify({message:'Explain the Treaties of Rome.'})}),{
+    AUTH_TOKEN:'fixture-user-only',AI_RATE_LIMITER:limiter,AI_BACKEND_URL:destination,AI_BACKEND_LEGACY_AUTH:'true',AI_BACKEND_AUTH_TOKEN:'fixture-server-only'
+  });
+  assert.equal(result.status,200);
+  assert.match(result.headers.get('Content-Type'),/text\/event-stream/);
+  assert.equal(result.headers.get('Cache-Control'),'no-store');
+  assert.match(await result.text(),/Example/);
+  assert.equal(calls,1);
+});
+test('legacy bridge fails closed for missing credential, wrong destination or recursive target',async()=>{
+  const app=worker(()=>assert.fail('No upstream request'));
+  const base={AI_RATE_LIMITER:limiter,AI_BACKEND_LEGACY_AUTH:'true',AI_BACKEND_AUTH_TOKEN:'fixture-server-only'};
+  for(const env of [
+    {...base,AI_BACKEND_URL:'https://newsfeed2.hassanbadri814.workers.dev/ai',AI_BACKEND_AUTH_TOKEN:''},
+    {...base,AI_BACKEND_URL:'https://other.example/ai'},
+    {...base,AI_BACKEND_URL:'https://newsfeed2.hassanbadri814.workers.dev/ai?other=1'},
+    {...base,AI_BACKEND_URL:'https://newsfeed2.hassanbadri814.workers.dev/other'},
+    {...base,AI_BACKEND_LEGACY_AUTH:'false',AI_BACKEND_URL:'http://ai.example.org'},
+    {...base,AI_BACKEND_LEGACY_AUTH:'false',AI_BACKEND_URL:'https://worker.example.org/ai'}
+  ]){
+    const res=await app.fetch(request('/ai',{method:'POST',body:'{"message":"Hallo"}'}),env);
+    assert.equal(res.status,503);
+    assert.equal((await res.json()).code,'AI_BACKEND_CONFIG');
+  }
+});
+test('generic backend never receives the Wardesk credential or optional legacy secret',async()=>{
+  const app=worker((_url,options)=>{
+    assert.equal(options.headers['X-Auth-Token'],undefined);
+    assert.equal(options.headers.Origin,undefined);
+    return Response.json({response:'Example'});
+  });
+  const result=await app.fetch(request('/ai',{method:'POST',headers:{'X-Auth-Token':'fixture-user'},body:'{"message":"Hallo"}'}),{
+    AI_RATE_LIMITER:limiter,AUTH_TOKEN:'fixture-user',AI_BACKEND_URL:backend,AI_BACKEND_AUTH_TOKEN:'fixture-server'
+  });
+  assert.equal(result.status,200);
+});

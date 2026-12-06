@@ -283,16 +283,41 @@ async function handleAi(request, env) {
     return jsonResponse({ error: "AI backend niet geconfigureerd" }, 503, corsHeaders);
   }
 
+  // Validate a fixed administrator-configured destination, never a client URL.
+  // The legacy adapter is optional; do not forward the user's access credential.
+  let destination;
+  try {
+    destination = new URL(backendUrl);
+    const incoming = new URL(request.url);
+    if (destination.protocol !== "https:" || destination.username || destination.password ||
+        destination.hash || destination.search || destination.origin === incoming.origin) throw Error("invalid backend");
+  } catch {
+    return jsonResponse({ error: "AI backend ongeldige configuratie", code: "AI_BACKEND_CONFIG" }, 503, corsHeaders);
+  }
+  const headers = {
+    "Content-Type": "application/json",
+    "User-Agent": "WAR-DESK/1.0",
+    Accept: request.headers.get("Accept") || "application/json"
+  };
+  if (env.AI_BACKEND_LEGACY_AUTH === "true") {
+    if (typeof env.AI_BACKEND_AUTH_TOKEN !== "string" || !env.AI_BACKEND_AUTH_TOKEN.trim()) {
+      return jsonResponse({ error: "AI backend toegang niet geconfigureerd", code: "AI_BACKEND_CONFIG" }, 503, corsHeaders);
+    }
+    // Only the explicitly selected legacy route may receive this server credential.
+    if (destination.hostname !== "newsfeed2.hassanbadri814.workers.dev" || destination.port ||
+        destination.pathname !== "/ai") {
+      return jsonResponse({ error: "AI backend ongeldige configuratie", code: "AI_BACKEND_CONFIG" }, 503, corsHeaders);
+    }
+    headers["X-Auth-Token"] = env.AI_BACKEND_AUTH_TOKEN;
+    headers.Origin = "https://wardesk.pages.dev";
+  }
+
   try {
     var aiResponse = await fetch(backendUrl, {
       signal: resourceSignal(request, AI_STREAM_TIMEOUT_MS),
       redirect: "error",
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "User-Agent": "WAR-DESK/1.0",
-        Accept: request.headers.get("Accept") || "application/json"
-      },
+      headers,
       body: JSON.stringify(payload)
     });
 
@@ -303,7 +328,7 @@ async function handleAi(request, env) {
     }
 
     /* Stream doorgeven aan de client */
-    var responseHeaders = Object.assign({}, corsHeaders);
+    var responseHeaders = Object.assign({}, corsHeaders, { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
     var contentType = aiResponse.headers.get("Content-Type");
     if (contentType) responseHeaders["Content-Type"] = contentType;
     responseHeaders["X-RateLimit-Remaining"] = String(rl.remaining);

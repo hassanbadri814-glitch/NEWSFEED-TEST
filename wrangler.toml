@@ -22,6 +22,10 @@ PROXY_ALLOWED_HOSTS = ""
 # An existing RATE_LIMIT_KV binding can be configured in Cloudflare or in
 # environment-specific deployment config to retain the hourly limits.
 [env.preview.vars]
+# Optional legacy-chat compatibility: only enable after reviewing credentials,
+# preserving the current deployment and validating the isolated preview.
+# AI_BACKEND_LEGACY_AUTH = "true"
+# AI_BACKEND_AUTH_TOKEN must be a Worker secret, never a variable in this file.
 AI_REVIEW_ENABLED = "true"
 # Maximum two extra bounded model calls per research request; disabled in production.
 AI_SPECIALISTS_ENABLED = "true"
