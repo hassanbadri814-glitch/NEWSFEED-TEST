@@ -23,17 +23,10 @@
     _allEvents: [], isLoaded: false, isEnabled: true, isLegendVisible: true,
     lastHeatCalc: 0, map: null,
     _cityBusBound: false,
-    _timers: [],
     _observers: [],
     _listeners: []
   };
 
-  var _legendRetryTimer = null;
-
-  function _addTimer(id){
-    WM._timers.push(id);
-    return id;
-  }
   function _addObserver(obs){
     WM._observers.push(obs);
     return obs;
@@ -263,7 +256,6 @@
     var totalHeat = targetHeat + actorHeat;
     var cc = window.CONFLICT_COLORS || {};
 
-    var fillColor = cc.cold || "#2f2f38";
     var borderColor = cc.border || "rgba(255,255,255,0.12)";
     var borderWeight = 0.5;
     var dashArray = null;
@@ -282,8 +274,7 @@
     }
 
     return {
-      fillColor: fillColor,
-      fillOpacity: 0.28,
+      fillOpacity: 0,
       color: borderColor,
       weight: borderWeight,
       dashArray: dashArray,
@@ -812,43 +803,18 @@
     } catch(e){}
   }
 
-  function ensureLegend(map){
+  function ensureLegend(){
     if (document.getElementById("wmLegend")) return;
     var legend = document.createElement("div");
     legend.id = "wmLegend";
     legend.className = "wm-legend";
     legend.innerHTML =
-      '<div class="wm-legend-title">Conflictkaart</div>' +
-      '<div class="wm-legend-row"><span class="wm-legend-swatch" style="background:#2f2f38"></span>Neutraal</div>' +
-      '<div class="wm-legend-row wm-legend-row-ring"><span class="wm-legend-swatch wm-legend-swatch-ring"></span>Onder vuur (rand)</div>' +
-      '<div id="wmAreaLegend" class="wm-area-legend"></div>' +
-      '<div class="wm-legend-hint">Fill = controle · Rand = activiteit</div>';
+      '<div class="wm-legend-title">Kaartlegenda</div>' +
+      '<div class="wm-legend-row"><span class="wm-legend-swatch" style="background:var(--atlas-land)"></span>Neutrale ondergrond</div>' +
+      '<div class="wm-legend-row wm-legend-row-ring"><span class="wm-legend-swatch wm-legend-swatch-ring"></span>Meldingen (rand)</div>' +
+      '<div class="wm-legend-hint">Historische gebiedskleuren: Vergelijk perioden</div>';
     var wrap = document.querySelector(".map-wrap");
     if (wrap) wrap.appendChild(legend);
-    refreshAreaLegend();
-  }
-
-  function refreshAreaLegend(){
-    var el = document.getElementById("wmAreaLegend");
-    if (!el) return false;
-    if (!window.ConflictAreas || typeof window.ConflictAreas.getLegendHtml !== "function"){
-      scheduleLegendRetry();
-      return false;
-    }
-    var html = window.ConflictAreas.getLegendHtml();
-    if (!html || html.length < 10){ scheduleLegendRetry(); return false; }
-    el.innerHTML = html;
-    LOG("Gebied-legenda bijgewerkt");
-    if (_legendRetryTimer){ clearTimeout(_legendRetryTimer); _legendRetryTimer = null; }
-    return true;
-  }
-
-  function scheduleLegendRetry(){
-    if (_legendRetryTimer) return;
-    _legendRetryTimer = _addTimer(setTimeout(function(){
-      _legendRetryTimer = null;
-      if (!refreshAreaLegend()) scheduleLegendRetry();
-    }, 1500));
   }
 
   function ensureLegendToggle(){
@@ -903,10 +869,6 @@
       ".wm-legend-row-ring{padding-top:.12rem;margin-top:.12rem;border-top:1px solid rgba(255,255,255,.08);}" +
       ".wm-legend-swatch-ring{background:transparent!important;border:2px solid #ff6666;box-sizing:border-box;border-radius:50%;}" +
       ".wm-legend-hint{margin-top:.2rem;padding-top:.2rem;border-top:1px solid rgba(255,255,255,.08);font-size:.48rem;opacity:.7;line-height:1.2;}" +
-      ".wm-area-legend{margin-top:.4rem;padding-top:.4rem;border-top:1px solid rgba(255,255,255,.08);}" +
-      ".wm-area-legend .wm-legend-block{margin-bottom:.4rem;}" +
-      ".wm-area-legend .wm-legend-block:last-child{margin-bottom:0;}" +
-      ".wm-area-legend .wm-legend-block-title{font-weight:800;font-size:.48rem;text-transform:uppercase;letter-spacing:.04em;color:#e0a857;margin-bottom:.15rem;}" +
       ".wm-legend-swatch-square{width:9px;height:9px;border-radius:2px;flex-shrink:0;box-shadow:0 0 6px currentColor;}" +
       ".wm-legend-swatch-gold{background:transparent!important;border:2px solid #e0a857;box-sizing:border-box;border-radius:2px;}" +
       ".wm-legend-swatch-pulse{background:transparent!important;border:2px solid #ff5a5a;box-sizing:border-box;border-radius:2px;animation:wmLegendPulse 1.2s infinite;}" +
@@ -986,13 +948,13 @@
       if (window.MAP && window.MAP.cluster && window.MAP.cluster.bringToFront){
         window.MAP.cluster.bringToFront();
       }
-      ensureLegend(map);
+      ensureLegend();
       ensureLegendToggle();
       ensurePeriodFilter();
       restoreLegendVisibility();
       restorePeriodFilter();
       WM.isLoaded = true;
-      LOG("Wereldkaart v5.1 geladen — " + geo.features.length + " features (fill = baseline)");
+      LOG("Wereldkaart geladen — " + geo.features.length + " landgrenzen");
 
       bindCityBus();
     });
@@ -1081,16 +1043,6 @@
   function destroy(){
     LOG("destroy() aangeroepen — opruimen");
 
-    /* Timers */
-    WM._timers.forEach(function(id){
-      try { clearTimeout(id); } catch(e){}
-      try { clearInterval(id); } catch(e){}
-    });
-    WM._timers = [];
-
-    /* Legend retry */
-    if (_legendRetryTimer){ try{ clearTimeout(_legendRetryTimer); }catch(e){} _legendRetryTimer = null; }
-
     /* Observers */
     WM._observers.forEach(function(obs){
       try { obs.disconnect(); } catch(e){}
@@ -1141,7 +1093,6 @@
     getTargetHeatMap: function(){ return WM.targetHeatByCountry; },
     getActorHeatMap: function(){ return WM.actorHeatByCountry; },
     getConfidenceMap: function(){ return WM.countryConfidence; },
-    refreshLegend: refreshAreaLegend,
     renderCityDots: renderCityDots,
     restyleCountries: function(){
       if (!WM.layer) return;
@@ -1159,6 +1110,6 @@
     });
   }
 
-  LOG("worldmap.js v5.1 geladen (fill = baseline, heat = rand, destroy toegevoegd)");
+  LOG("worldmap.js geladen (neutrale ondergrond, meldingen op de rand)");
 
 })();

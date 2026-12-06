@@ -1,8 +1,6 @@
 /* ============================================================
-   WAR DESK — conflict-areas.js v15.1
-   - v15.1: openPanel toont confidence + verifiedAt + notes
-            (Ronde 5 P3-3 migratie)
-            + refreshAll() methode voor timeline
+   WAR DESK — conflict-areas.js v15.4
+   - v15.4: Neutrale provinciegrenzen op de gewone kaart
    - v15.0: Gesplitst in 3 modules (data, fetch, orchestrator)
            + Loading/error/empty states op de kaart
    - v14.1: WDGeo + WDProxy + safeCatch
@@ -29,8 +27,6 @@
   var COLORS = D.colors;
   var THRESHOLDS = D.thresholds;
 
-  var FILL_OPACITY = THRESHOLDS.fillOpacity;
-  var UNKNOWN_FILL_OPACITY = THRESHOLDS.unknownFillOpacity;
   var ATTACK_RING_THRESHOLD = THRESHOLDS.attackRing;
   var ATTACK_RING_THRESHOLD_HIGH = THRESHOLDS.attackRingHigh;
 
@@ -44,8 +40,6 @@
     isInitialized: false,
     panel: null,
     isMapActive: true,
-    _currentConflictIso: null,
-    _currentConflict: null,
     _status: "idle",
     _statusEl: null,
     _error: null
@@ -180,32 +174,12 @@
      ════════════════════════════════════════════════════════════ */
   function styleProvince(feature){
     var props = (feature && feature.properties) || {};
-    var conflict = CA._currentConflict;
     var z = CA.map ? CA.map.getZoom() : 6;
     var baseWeight = D.provinceWeight(z);
     var baseOpacity = D.provinceOpacity(z);
 
-    var baseline = null;
-    if (window.WDBaseline && CA._currentConflictIso){
-      baseline = window.WDBaseline.get(
-        CA._currentConflictIso,
-        props.name,
-        props.provinceName
-      );
-    }
-
-    var fillActor = baseline ? baseline.controller : null;
-    var fillColor = COLORS.unknownFill;
-    var hasKnown = false;
-
-    if (fillActor && conflict && conflict.parties && conflict.parties[fillActor]){
-      fillColor = conflict.parties[fillActor].fill;
-      hasKnown = true;
-    }
-
     var result = {
-      fillColor: fillColor,
-      fillOpacity: hasKnown ? FILL_OPACITY : UNKNOWN_FILL_OPACITY,
+      fillOpacity: 0,
       color: COLORS.provinceBorder,
       weight: baseWeight,
       opacity: baseOpacity,
@@ -214,11 +188,6 @@
       lineJoin: "round",
       interactive: true
     };
-
-    if (hasKnown){
-      result.weight = Math.max(baseWeight, 1.3);
-      result.opacity = Math.max(baseOpacity, 0.55);
-    }
 
     var attackIntensity = props.attack_intensity || 0;
     if (attackIntensity >= ATTACK_RING_THRESHOLD_HIGH){
@@ -245,8 +214,6 @@
     if (!CA.map || !geojson || !conflict) return;
 
     ensurePanes(CA.map);
-    CA._currentConflictIso = conflictIso;
-    CA._currentConflict = conflict;
 
     if (CA.layers[conflictIso]){
       try { CA.map.removeLayer(CA.layers[conflictIso]); } catch(e){}
@@ -333,27 +300,12 @@
     return panel;
   }
 
-  var _esc = function(s){
-    if (window.WD && WD.escapeHtml) return WD.escapeHtml(s);
-    return String(s || "").replace(/[&<>"']/g, function(c){
-      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
-    });
-  };
-
   function openPanel(area, conflictIso){
     try {
       var panel = ensurePanel();
       var props = area.feature.properties;
 
-      var baseline = null;
-      if (window.WDBaseline){
-        baseline = window.WDBaseline.get(conflictIso, props.name, props.provinceName);
-      }
-
       panel.querySelector("#caPanelTitle").textContent = props.name || "?";
-
-      var ctrlLabel = baseline ? baseline.controller : "Onbekend";
-      var sinceLabel = baseline && baseline.since ? "sinds " + baseline.since : "";
 
       var attackIntensity = props.attack_intensity || 0;
       var attackLine = "";
@@ -365,55 +317,14 @@
           Math.round(attackIntensity * 100) + '% (' + (props.attack_count || 0) + ' events)</div>';
       }
 
-      /* Empty state: geen baseline */
-      var unknownLine = "";
-      if (!baseline){
-        unknownLine = '<div class="wm-panel-conf-detail" style="color:#6b7a93;font-style:italic">' +
-          '⚠ Geen baseline-data voor deze provincie — voeg toe via Admin</div>';
-      }
-
-      /* v15.1: confidence + verifiedAt + notes tonen als ze bestaan */
-      var confidenceLine = "";
-      if (baseline){
-        var parts = [];
-        if (typeof baseline.confidence === "number"){
-          parts.push("Confidence: " + Math.round(baseline.confidence * 100) + "%");
-        }
-        if (baseline.verifiedAt){
-          parts.push("Verified: " + baseline.verifiedAt);
-        }
-        if (parts.length){
-          var confClass2 = "conf-high";
-          if (typeof baseline.confidence === "number"){
-            if (baseline.confidence < 0.4) confClass2 = "conf-low";
-            else if (baseline.confidence < 0.7) confClass2 = "conf-med";
-          }
-          confidenceLine = '<div class="wm-panel-conf-detail ' + confClass2 + '" style="font-weight:700">' +
-            parts.map(function(p){ return _esc(p); }).join(' · ') + '</div>';
-        }
-      }
-
-      var notesLine = "";
-      if (baseline && baseline.notes){
-        notesLine = '<div class="wm-panel-conf-detail" style="opacity:.75;font-style:italic;font-size:.65rem">' +
-          '📝 ' + _esc(baseline.notes) + '</div>';
-      }
-
       var statsEl = panel.querySelector("#caPanelStats");
-      var confClass = baseline ? "conf-high" : "conf-low";
       statsEl.innerHTML =
-        '<div class="wm-panel-stat ' + confClass + '"><div class="wm-panel-stat-val">' +
-          _esc(ctrlLabel) + '</div><div class="wm-panel-stat-lbl">Controller</div></div>' +
         '<div class="wm-panel-stat"><div class="wm-panel-stat-val">' +
-          (props.attack_count || 0) + '</div><div class="wm-panel-stat-lbl">Events (7d)</div></div>' +
+          (props.attack_count || 0) + '</div><div class="wm-panel-stat-lbl">Meldingen (7d)</div></div>' +
         '<div class="wm-panel-stat"><div class="wm-panel-stat-val">' +
           Math.round(attackIntensity * 100) + '%</div><div class="wm-panel-stat-lbl">Intensiteit</div></div>' +
-        unknownLine +
-        confidenceLine +
-        notesLine +
         attackLine +
-        '<div class="wm-panel-conf-detail">' + _esc(sinceLabel) +
-          (baseline && baseline.source ? ' · bron: ' + _esc(baseline.source) : '') + '</div>';
+        '<div class="wm-panel-conf-detail">Historische gebiedswijzigingen vind je bij Vergelijk perioden.</div>';
 
       if (window.WDAdmin && window.WDAdmin.onPanelOpen){
         try { window.WDAdmin.onPanelOpen(area, conflictIso); } catch(e){
@@ -547,8 +458,6 @@
 
   function refreshLayerForIso(iso3){
     if (!CA.layers[iso3]) return;
-    CA._currentConflictIso = iso3;
-    CA._currentConflict = getConflict(iso3);
     CA.layers[iso3].eachLayer(function(l){
       if (l.feature){
         try { l.setStyle(styleProvince(l.feature)); } catch(e){}
@@ -562,7 +471,7 @@
   window.ConflictAreas = {
     init: init,
     state: CA,
-    _version: "v15.1",
+    _version: "v15.4",
     _conflicts: CONFLICTS,
     _activeConflicts: ACTIVE_CONFLICTS,
     refreshLayer: refreshLayerForIso,
@@ -590,34 +499,14 @@
           _intensityTimer = null;
           ACTIVE_CONFLICTS.forEach(function(iso){
             calculateAttackIntensity(iso);
-            if (CA.layers[iso]){
-              CA.layers[iso].eachLayer(function(l){
-                if (l.feature){
-                  try { l.setStyle(styleProvince(l.feature)); } catch(e){}
-                }
-              });
-            }
+            refreshLayerForIso(iso);
           });
         }, 800);
       });
 
-      /* v15.1: timeline-changed → alle lagen hertekenen */
-      window.WarDesk.events.on("baseline:timeline-changed", function(){
-        if (!CA.isInitialized) return;
-        ACTIVE_CONFLICTS.forEach(function(iso){
-          refreshLayerForIso(iso);
-        });
-        LOG("Timeline gewijzigd — alle lagen hertekend");
-      });
-
-      /* baseline:updated → alleen de betreffende laag hertekenen */
-      window.WarDesk.events.on("baseline:updated", function(data){
-        if (!CA.isInitialized || !data || !data.iso3) return;
-        refreshLayerForIso(data.iso3);
-      });
     }
   } catch(e){}
 
-  LOG("conflict-areas.js v15.1 geladen (confidence + timeline hooks)");
+  LOG("conflict-areas.js v15.4 geladen");
 
 })();

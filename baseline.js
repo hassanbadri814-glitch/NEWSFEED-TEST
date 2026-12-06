@@ -9,7 +9,7 @@
 (function(){
   "use strict";
 
-  window.WD_BASELINE_VERSION = "v3.2";
+  window.WD_BASELINE_VERSION = "v3.4";
 
   var CHANGELOG_KEY = "wardesk_baseline_changelog";
   var MAX_CHANGELOG = 2000;
@@ -445,6 +445,7 @@
 
   function getBaseline(iso3, admin1, provinceName){
     if (!iso3) return null;
+    if (!admin1 && !provinceName) return COUNTRY_FALLBACK[iso3] || null;
     var source = getSource();
 
     var keys = [];
@@ -476,7 +477,6 @@
       }
     }
 
-    if (COUNTRY_FALLBACK[iso3]) return COUNTRY_FALLBACK[iso3];
     return null;
   }
 
@@ -559,7 +559,7 @@
   loadLocalOverrides();
 
   window.WDBaseline = {
-    version: "v3.3",
+    version: "v3.4",
     get: getBaseline,
     set: setBaseline,
     setActiveDate: setActiveDate,

@@ -753,8 +753,8 @@ html[data-accent] .segmented .sheet-item.active { color: var(--amber); border-co
 .map-wrap { position: relative; isolation: isolate; border-radius: 16px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--shadow-card); }
 .atlas-frame {
   --atlas-water: #102a3a;
-  --atlas-land: #233d47;
-  --atlas-border: #648490;
+  --atlas-land: #343733;
+  --atlas-border: #82887e;
   --atlas-grid: #497083;
   --atlas-name: #e2eff1;
   --atlas-country: #b7d0d5;
@@ -771,7 +771,7 @@ html.light .atlas-frame {
   --atlas-halo: #f8f6ea;
   --atlas-dot: #196477;
 }
-html[data-oled="true"] .atlas-frame { --atlas-water: #000; --atlas-land: #122831; }
+html[data-oled="true"] .atlas-frame { --atlas-water: #000; --atlas-land: #242824; }
 #map {
   width: 100%; height: clamp(360px, 60vh, 710px);
   background: var(--atlas-water);

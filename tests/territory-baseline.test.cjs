@@ -49,3 +49,62 @@ test('legacy automatic overrides cannot replace a previous manual baseline', () 
   window.WDBaseline.setActiveDate('2025-02-01');
   assert.equal(window.WDBaseline.get('ZZZ', 'Voorbeeldregio', null).controller, manual.controller);
 });
+
+test('an unknown province never inherits a country fallback', () => {
+  const window = {};
+  load('baseline.js', { window, localStorage: storage() });
+  for (const country of ['YEM', 'UKR', 'SYR']) {
+    assert.ok(window.WDBaseline.get(country), country);
+    assert.equal(window.WDBaseline.get(country, 'Onbekende voorbeeldprovincie'), null, country);
+  }
+});
+
+test('province rendering stays neutral across countries and refreshes', async () => {
+  const countries = ['ZZZ', 'XXY'];
+  const configs = Object.fromEntries(countries.map(country => [country, {
+    parties: { Test: { fill: '#2a6fdb' } }
+  }]));
+  const fixtures = new Map(countries.map(iso => [iso, {
+    type: 'FeatureCollection', features: [
+      { type: 'Feature', properties: { id: iso + '|Voorbeeld', name: 'Voorbeeld' } }
+    ]
+  }]));
+  const handlers = new Map();
+  const incidentLayers = [];
+  const element = () => ({ appendChild() {}, classList: { add() {}, remove() {} }, style: {} });
+  const panes = new Map();
+  const window = {
+    WDBaseline: { get() { assert.fail('Default province fills must not look up a party'); } },
+    WDCAData: {
+      conflicts: configs, activeConflicts: countries, panes: {
+        province: { name: 'provinces', z: 420 }
+      }, colors: { provinceBorder: '#666666' }, thresholds: { attackRing: .4, attackRingHigh: .7 },
+      getConflict: iso => configs[iso], provinceWeight: () => 1, provinceOpacity: () => .5
+    },
+    WDCAFetch: { openDB: async () => true, loadOblasts: async iso => fixtures.get(iso), loadCountry: async () => null },
+    WarDesk: { events: { on: (name, fn) => handlers.set(name, fn), emit() {} } }
+  };
+  load('conflict-areas.js', {
+    window, wdLog: { info() {} },
+    document: { querySelector: element, createElement: element, getElementById: () => null, head: element() },
+    setTimeout: fn => queueMicrotask(fn), clearTimeout() {},
+    L: {
+      geoJSON(data, options) {
+        const layers = data.features.map(feature => ({
+          feature, style: options.style(feature),
+          setStyle(style) { this.style = style; }
+        }));
+        incidentLayers.push(...layers);
+        return { addTo() {}, eachLayer: callback => layers.forEach(callback) };
+      }
+    }
+  });
+  await window.ConflictAreas.init({
+    getZoom: () => 6, getPane: name => panes.get(name), createPane: name => panes.set(name, element())
+  });
+  assert.equal(incidentLayers.length, 2);
+  assert.ok(incidentLayers.every(layer => layer.style.fillOpacity === 0));
+  handlers.get('map:military-events')();
+  await Promise.resolve();
+  assert.ok(incidentLayers.every(layer => layer.style.fillOpacity === 0 && !layer.style.fillColor));
+});
