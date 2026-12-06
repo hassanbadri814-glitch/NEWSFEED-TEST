@@ -108,46 +108,44 @@ window.WDStorage = (function(){
      v1.2: VERIFY — test alle keys in KEYS
      Retourneert: { ok: [], fail: [], total: N }
      ============================================================ */
+  // Probe separate keys: never modify or delete real user preferences.
+  function probe(getStorage, key){
+    var storage = getStorage();
+    var prefix = "wardesk_verify_probe_" + key + "_" + Date.now();
+    var testKey = prefix;
+    var suffix = 0;
+    while(storage.getItem(testKey) !== null){
+      testKey = prefix + "_" + (++suffix);
+    }
+    var value = "__wardesk_verify__";
+    try{
+      storage.setItem(testKey, value);
+      if(storage.getItem(testKey) !== value) throw new Error("read-back mismatch");
+    }finally{
+      storage.removeItem(testKey);
+    }
+  }
+
   function verify(){
     var ok = [];
     var fail = [];
-
     Object.keys(KEYS).forEach(function(k){
-      var testKey = KEYS[k];
-      var testValue = "__verify_" + Date.now() + "__";
-
-      try{
-        /* Test localStorage */
-        localStorage.setItem(testKey, testValue);
-        var readBack = localStorage.getItem(testKey);
-        if(readBack === testValue){
-          ok.push(k);
-        } else {
-          fail.push({ key: k, reason: "read-back mismatch" });
+      var passed = true;
+      function check(getStorage, label){
+        try{ probe(getStorage, k); }
+        catch(e){
+          passed = false;
+          fail.push({ key: label, reason: e.message || "unknown" });
         }
-        localStorage.removeItem(testKey);
-
-        /* Test sessionStorage (alleen als active_tab of scroll) */
-        if(k === "active_tab" || k.indexOf("scroll_") === 0){
-          sessionStorage.setItem(testKey, testValue);
-          var sReadBack = sessionStorage.getItem(testKey);
-          if(sReadBack !== testValue){
-            fail.push({ key: k + " (session)", reason: "session read-back mismatch" });
-          }
-          sessionStorage.removeItem(testKey);
-        }
-      } catch(e){
-        fail.push({ key: k, reason: e.message || "unknown" });
       }
+      check(function(){ return localStorage; }, k);
+      if(k === "active_tab" || k.indexOf("scroll_") === 0){
+        check(function(){ return sessionStorage; }, k + " (session)");
+      }
+      if(passed) ok.push(k);
     });
-
-    return {
-      ok: ok,
-      fail: fail,
-      total: Object.keys(KEYS).length,
-      okCount: ok.length,
-      failCount: fail.length
-    };
+    return { ok: ok, fail: fail, total: Object.keys(KEYS).length,
+      okCount: ok.length, failCount: fail.length };
   }
 
   /* ============================================================

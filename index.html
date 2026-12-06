@@ -67,6 +67,12 @@ if (androidAppVersion) {
   } catch(e){}
 
   window.__wdLogBuffer = window.__wdLogBuffer || [];
+  // Bound startup diagnostics while no log listener is attached.
+  window.__wdBufferLog = function(type, args){
+    var buffer = window.__wdLogBuffer;
+    buffer.push({type: type, msg: args.join(" ").slice(0, 4096), t: Date.now()});
+    if(buffer.length > 500) buffer.splice(0, buffer.length - 500);
+  };
   window.__wdLogListener = window.__wdLogListener || null;
 
   if (typeof window.WD_DEBUG === "undefined") {
@@ -80,19 +86,19 @@ if (androidAppVersion) {
       var a = Array.prototype.slice.call(arguments);
       if (window.WD_DEBUG) { try{ console.log.apply(console, a); }catch(e){} }
       if (window.__wdLogListener) { try{ window.__wdLogListener("info", a); }catch(e){} }
-      else { try{ window.__wdLogBuffer.push({type:"info", msg: a.join(" "), t: Date.now()}); }catch(e){} }
+      else { try{ window.__wdBufferLog("info", a); }catch(e){} }
     },
     warn: function(){
       var a = Array.prototype.slice.call(arguments);
       if (window.WD_DEBUG) { try{ console.warn.apply(console, a); }catch(e){} }
       if (window.__wdLogListener) { try{ window.__wdLogListener("warn", a); }catch(e){} }
-      else { try{ window.__wdLogBuffer.push({type:"warn", msg: a.join(" "), t: Date.now()}); }catch(e){} }
+      else { try{ window.__wdBufferLog("warn", a); }catch(e){} }
     },
     error: function(){
       var a = Array.prototype.slice.call(arguments);
       try{ console.error.apply(console, a); }catch(e){}
       if (window.__wdLogListener) { try{ window.__wdLogListener("err", a); }catch(e){} }
-      else { try{ window.__wdLogBuffer.push({type:"err", msg: a.join(" "), t: Date.now()}); }catch(e){} }
+      else { try{ window.__wdBufferLog("err", a); }catch(e){} }
     },
     err: function(){ window.wdLog.error.apply(null, arguments); }
   };
@@ -935,8 +941,8 @@ document.addEventListener("DOMContentLoaded", function(){
      CORE (error-reporter moet eerst — vangt vroege fouten)
      ============================================================ -->
 <script src="error-reporter.js?v=1.1" defer></script>
-<script src="storage.js?v=14.30" defer></script>
-<script src="config.js?v=14.36" defer></script>
+<script src="storage.js?v=14.37" defer></script>
+<script src="config.js?v=14.37" defer></script>
 <script src="utils.js?v=14.30" defer></script>
 
 <!-- ============================================================

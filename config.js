@@ -19,6 +19,12 @@ if (typeof window.WD_DEBUG === "undefined") {
 }
 
 window.__wdLogBuffer = window.__wdLogBuffer || [];
+  // Bound startup diagnostics while no log listener is attached.
+  window.__wdBufferLog = function(type, args){
+    var buffer = window.__wdLogBuffer;
+    buffer.push({type: type, msg: args.join(" ").slice(0, 4096), t: Date.now()});
+    if(buffer.length > 500) buffer.splice(0, buffer.length - 500);
+  };
 window.__wdLogListener = window.__wdLogListener || null;
 
 window.wdLog = {
@@ -28,7 +34,7 @@ window.wdLog = {
     if (window.__wdLogListener) {
       try{ window.__wdLogListener("info", args); }catch(e){}
     } else {
-      try{ window.__wdLogBuffer.push({type:"info", msg: args.join(" "), t: Date.now()}); }catch(e){}
+      try{ window.__wdBufferLog("info", args); }catch(e){}
     }
   },
   warn: function(){
@@ -37,7 +43,7 @@ window.wdLog = {
     if (window.__wdLogListener) {
       try{ window.__wdLogListener("warn", args); }catch(e){}
     } else {
-      try{ window.__wdLogBuffer.push({type:"warn", msg: args.join(" "), t: Date.now()}); }catch(e){}
+      try{ window.__wdBufferLog("warn", args); }catch(e){}
     }
   },
   error: function(){
@@ -46,7 +52,7 @@ window.wdLog = {
     if (window.__wdLogListener) {
       try{ window.__wdLogListener("err", args); }catch(e){}
     } else {
-      try{ window.__wdLogBuffer.push({type:"err", msg: args.join(" "), t: Date.now()}); }catch(e){}
+      try{ window.__wdBufferLog("err", args); }catch(e){}
     }
   },
   err: function(){
