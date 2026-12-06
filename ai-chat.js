@@ -152,8 +152,10 @@
     return String(h);
   }
 
-  function sleep(ms){
-    return new Promise(function(res){ setTimeout(res, ms); });
+  function sleep(ms, signal){
+    let timer;
+    const wait = new Promise(resolve => { timer = setTimeout(resolve, ms); });
+    return WDAIAccess.withAbort(wait, signal).finally(() => clearTimeout(timer));
   }
 
   function isAbortError(e){
@@ -747,62 +749,52 @@
 
   var requestAi = WDAIAccess.createAiRequest(WORKER_URL, askForAccessCode, fetch, WDAIAccess.storage);
 
-  async function tryStreamingFetch(payload, onMeta){
-    var controller = new AbortController();
-    AI.abortController = controller;
+  async function tryStreamingFetch(payload, onMeta, signal){
+    var r = await requestAi(payload, signal);
 
-    var timeoutId = setTimeout(function(){
-      try { controller.abort(); } catch(e){}
-    }, STREAM_TIMEOUT_MS);
-
-    try {
-      var r = await requestAi(payload, controller.signal);
-
-      if (!r.ok){
-        var friendly = "Worker HTTP " + r.status;
-        try {
-          var errData = await r.json();
-          if (errData.error) friendly = errData.error + (errData.hint ? " — " + errData.hint : "");
-        } catch(e){
-          if (controller.signal.aborted) throw e;
-        }
-        if (r.status === 401) friendly = "Er is een geldige AI-toegangscode nodig.";
-        var httpErr = new Error(friendly);
-        httpErr._httpStatus = r.status;
-        throw httpErr;
+    if (!r.ok){
+      var friendly = "Worker HTTP " + r.status;
+      try {
+        var errData = await r.json();
+        if (errData.error) friendly = errData.error + (errData.hint ? " — " + errData.hint : "");
+      } catch(e){
+        if (signal.aborted) throw e;
       }
-
-      var ct = (r.headers.get("content-type") || "").toLowerCase();
-      if (!WDAIStream.isStreaming(ct)) return { mode: "json", data: await r.json() };
-
-      var fullText = "";
-      for await (var evt of WDAIStream.events(r.body, ct)){
-        if (evt.error) throw new Error(evt.error);
-        var meta = extractMetaFromEvent(evt);
-        if (Object.keys(meta).length && typeof onMeta === "function") onMeta(meta);
-
-        var tok = extractTokenFromEvent(evt);
-        if (tok != null && tok.length){
-          fullText += tok;
-          updateStreamingDom(fullText);
-        }
-      }
-      return { mode: "stream", text: fullText };
-    } finally {
-      clearTimeout(timeoutId);
+      if (r.status === 401) friendly = "Er is een geldige AI-toegangscode nodig.";
+      var httpErr = new Error(friendly);
+      httpErr._httpStatus = r.status;
+      throw httpErr;
     }
+
+    var ct = (r.headers.get("content-type") || "").toLowerCase();
+    if (!WDAIStream.isStreaming(ct)) return { mode: "json", data: await r.json() };
+
+    var fullText = "";
+    for await (var evt of WDAIStream.events(r.body, ct)){
+      if (evt.error) throw new Error(evt.error);
+      var meta = extractMetaFromEvent(evt);
+      if (Object.keys(meta).length && typeof onMeta === "function") onMeta(meta);
+
+      var tok = extractTokenFromEvent(evt);
+      if (tok != null && tok.length){
+        fullText += tok;
+        updateStreamingDom(fullText);
+      }
+    }
+    return { mode: "stream", text: fullText };
   }
 
-  async function streamWithRetry(payload, onMeta){
+  async function streamWithRetry(payload, onMeta, signal){
     var lastError = null;
     for (var attempt = 0; attempt < RETRY_MAX_ATTEMPTS; attempt++){
       if (attempt > 0 && AI.streaming){ AI.streaming.text = ""; updateStreamingDom(""); }
       try {
-        var result = await tryStreamingFetch(payload, onMeta);
+        var result = await tryStreamingFetch(payload, onMeta, signal);
         if (attempt > 0) LOG("Retry geslaagd na " + attempt + " poging(en)");
         return result;
       } catch(e){
         lastError = e;
+        if (signal.aborted) throw signal.reason || e;
         if (isAbortError(e)) { LOG("Abort tijdens poging " + (attempt + 1) + " — stop retry"); throw e; }
         if (hasReceivedTokens()) { LOG("Stream brak na tokens — partial bewaard"); throw e; }
         if (isNonRetryableError(e)) { LOG("Niet-retryable fout: " + e.message); throw e; }
@@ -811,7 +803,7 @@
         var jitter = baseDelay * RETRY_JITTER_RATIO * (Math.random() * 2 - 1);
         var totalDelay = Math.max(500, Math.round(baseDelay + jitter));
         LOG("Poging " + (attempt + 1) + "/" + RETRY_MAX_ATTEMPTS + " faalde — retry in " + totalDelay + "ms");
-        await sleep(totalDelay);
+        await sleep(totalDelay, signal);
       }
     }
     throw lastError || new Error("Onbekende fout");
@@ -1123,6 +1115,11 @@
     saveHistory();
 
     AI.sending = true;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    AI.abortController = controller;
+    const deadline = setTimeout(() => controller.abort(new DOMException("De AI-dienst antwoordde te laat.", "TimeoutError")),
+      STREAM_TIMEOUT_MS);
     AI.streaming = { text: "", sources: [], provider: "", model: "" };
     renderMessages();
 
@@ -1130,14 +1127,14 @@
     if (input){ input.value = ""; input.style.height = "auto"; }
 
     try {
-      if (!webSearch) articles = await buildArticleContext(message, MAX_ARTICLES, history);
+      if (!webSearch) articles = await WDAIAccess.withAbort(buildArticleContext(message, MAX_ARTICLES, history), signal);
       var cacheKey = hashMessage(JSON.stringify([message, history, articles, webSearch]));
       var cached = responseCache[cacheKey];
       if (cached && (Date.now() - cached.t) < CACHE_MAX_AGE && cacheKey.indexOf(DAYOVERVIEW_CACHE_PREFIX) !== 0){
-        LOG("Cache hit voor query: " + message.slice(0, 40));
+        LOG("Antwoord uit cache");
         AI.streaming.text = cached.text;
         updateStreamingDom(cached.text);
-        await sleep(200);
+        await sleep(200, signal);
         AI.history.push({
           role: "ai",
           text: cached.text,
@@ -1168,7 +1165,7 @@
         }
       };
 
-      var result = await streamWithRetry(payload, onMeta);
+      var result = await streamWithRetry(payload, onMeta, signal);
 
       if (webSearch && (result.mode !== "json" || result.data.webGrounded !== true)){
         throw new Error("De live AI-dienst heeft internetzoeken nog niet bevestigd.");
@@ -1181,7 +1178,7 @@
         var responseText = data.response || "(geen antwoord)";
         AI.streaming.text = responseText;
         updateStreamingDom(responseText);
-        await sleep(150);
+        await sleep(150, signal);
         AI.streaming.provider = data.provider || "";
         AI.streaming.model = data.model || "";
         if (data.sources && Array.isArray(data.sources) && data.sources.length) {
@@ -1219,7 +1216,7 @@
       LOG("Stream afgerond via", AI.streaming.provider || "?");
 
     } catch(e){
-      var isAbort = isAbortError(e);
+      var isAbort = signal.reason?.name !== "TimeoutError" && isAbortError(e);
       if (isAbort){
         LOG("Stream gestopt door gebruiker");
         var partial = AI.streaming && AI.streaming.text ? AI.streaming.text : "";
@@ -1260,6 +1257,7 @@
         saveHistory();
       }
     } finally {
+      clearTimeout(deadline);
       AI.sending = false;
       if (streamingFrame !== null) {
         cancelAnimationFrame(streamingFrame);
@@ -1357,7 +1355,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.26",
+    version: "v1.29",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,
@@ -1393,5 +1391,5 @@
     });
   }
 
-  wdLog.info("[WAR DESK] ai-chat.js v1.22 geladen (token-vrij)");
+  wdLog.info("[WAR DESK] ai-chat.js v1.29 geladen");
 })();

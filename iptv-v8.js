@@ -39,7 +39,6 @@
     _playToken: 0,
     _initialized: false,
     _groupsBound: false,
-    _saveCredsTimer: null,
     _renderChunkTimer: null,
     rememberCreds: false
   };
@@ -160,6 +159,26 @@
     });
   }
 
+  function formCredentials(){
+    return {
+      server: ($("iptvServer")?.value || "").trim(),
+      user: ($("iptvUser")?.value || "").trim(),
+      pass: $("iptvPass")?.value || ""
+    };
+  }
+
+  async function rememberCredentials(credential){
+    const vault = window.WDIptvCredentials;
+    if (!vault) return dbPut("creds", credential);
+    if (!(await vault.save(credential))) return false;
+    return dbDelete("creds");
+  }
+
+  async function forgetCredentials(){
+    const [local, secure] = await Promise.all([dbDelete("creds"), window.WDIptvCredentials?.clear()]);
+    return local && secure !== false;
+  }
+
   function groupColor(group, name){
     var t = ((group || "") + " " + (name || "")).toLowerCase();
     if(/\b(sport|voetbal|football|espn|ziggo sport|fox sport|sky sport|eurosport|nba|nfl|formule|f1|motogp|golf|tennis)\b/.test(t)) return "#f59e0b";
@@ -231,12 +250,12 @@
     if(window.WDStorage) WDStorage.set("iptv_view", IPTV.viewMode);
   }
 
-  function buildUrl(action){
-    var provider = WDMedia.providerUrl(IPTV.server);
+  function buildUrl(action, credentials){
+    var provider = WDMedia.providerUrl(credentials.server);
     if(!provider) throw new Error("Gebruik een geldig provideradres met http of https.");
     var base = provider.href.replace(/\/$/, "");
-    if(!IPTV.user || !IPTV.pass) throw new Error("Vul alle velden in");
-    var params = "username=" + encodeURIComponent(IPTV.user) + "&password=" + encodeURIComponent(IPTV.pass);
+    if(!credentials.user || !credentials.pass) throw new Error("Vul alle velden in");
+    var params = "username=" + encodeURIComponent(credentials.user) + "&password=" + encodeURIComponent(credentials.pass);
     if(action) params += "&action=" + action;
     return base + "/player_api.php?" + params;
   }
@@ -246,25 +265,31 @@
     return ["https://newsfeed2.hassanbadri814.workers.dev/?url="];
   }
 
-  async function fetchJson(targetUrl){
+  async function fetchJson(targetUrl, signal){
     var proxies = getProxies();
     for(var proxy of proxies){
+      if (signal?.aborted) throw new DOMException("Laden gestopt", "AbortError");
       var controller = new AbortController();
-      var timeout = setTimeout(function(){ controller.abort(); }, 15000);
+      var abort = function(){ controller.abort(); };
+      signal?.addEventListener("abort", abort, { once: true });
+      var timeout = setTimeout(abort, 15000);
       try{
         var response = await fetch(proxy, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: targetUrl }),
           credentials: "omit",
+          redirect: "error",
           signal: controller.signal
         });
-        if(response.ok) return await response.json();
+        if(response.ok) return await WDMedia.readJson(response, 16 * 1024 * 1024);
         if(response.status === 401) throw new Error("De provider weigerde de inloggegevens.");
       }catch(error){
-        if(error.message === "De provider weigerde de inloggegevens.") throw error;
+        if(signal?.aborted || error.message === "De provider weigerde de inloggegevens." ||
+            error.code === "response_too_large") throw error;
       }finally{
         clearTimeout(timeout);
+        signal?.removeEventListener("abort", abort);
       }
     }
     throw new Error("De provider kon niet worden bereikt via de ingestelde servers.");
@@ -287,44 +312,35 @@
   async function loadChannels(){
     if(IPTV.isLoading){ setStatus("Laden is al bezig...", "loading"); return; }
 
-    var s = $("iptvServer"), u = $("iptvUser"), p = $("iptvPass");
-    IPTV.server = ((s && s.value) || "").trim();
-    IPTV.user = ((u && u.value) || "").trim();
-    IPTV.pass = (p && p.value) || "";
-
-    if(!IPTV.server || !IPTV.user || !IPTV.pass){
+    const credential = formCredentials();
+    if(!credential.server || !credential.user || !credential.pass){
       setStatus("Vul alle velden in", "err");
       if(window.showToast) window.showToast("Vul alle IPTV-gegevens in.");
       return;
     }
 
     IPTV.isLoading = true;
+    IPTV.loadRequest = new AbortController();
+    const signal = IPTV.loadRequest.signal;
     var loadBtn = $("iptvLoadBtn");
     if(loadBtn){ loadBtn.disabled = true; loadBtn.style.opacity = ".6"; }
-
-    /* v8.1.0: alleen opslaan als gebruiker dat wil */
-    if(IPTV.rememberCreds){
-      await dbPut("creds", {server:IPTV.server, user:IPTV.user, pass:IPTV.pass});
-    } else {
-      await dbDelete("creds");
-    }
 
     var setup = $("iptvSetup");
     if(setup) setup.hidden = false;
     setStatus("Categorieen laden...", "loading");
 
     try{
-      var cats = await fetchJson(buildUrl("get_live_categories"));
+      var cats = await fetchJson(buildUrl("get_live_categories", credential), signal);
       if(!Array.isArray(cats)) throw new Error("Geen categorieen");
 
       var catMap = Object.create(null);
-      cats.forEach(function(c){ catMap[String(c.category_id)] = c.category_name || "Overig"; });
+      cats.forEach(function(c){ if(c?.category_id != null) catMap[String(c.category_id)] = c.category_name || "Overig"; });
 
       setStatus("Kanalen laden (" + cats.length + " categorieen)...", "loading");
-      var streams = await fetchJson(buildUrl("get_live_streams"));
+      var streams = await fetchJson(buildUrl("get_live_streams", credential), signal);
       if(!Array.isArray(streams)) throw new Error("Geen kanalen");
 
-      IPTV.channels = streams.map(function(stream){
+      const channels = streams.map(function(stream){
         return WDMedia.channelMetadata({
           id: stream?.stream_id,
           name: stream?.name,
@@ -332,8 +348,19 @@
           group: catMap[String(stream?.category_id)]
         });
       }).filter(Boolean);
-      if (IPTV.rememberCreds) await dbPut("channels", IPTV.channels);
-      else await dbDelete("channels");
+      if (signal.aborted) return;
+      if (IPTV.rememberCreds) {
+        const saved = await rememberCredentials(credential);
+        if (signal.aborted) return;
+        if (saved && IPTV.rememberCreds) await dbPut("channels", channels);
+        if (!saved && window.showToast) window.showToast("Je inloggegevens konden niet veilig worden opgeslagen.");
+      }
+      if (signal.aborted) return;
+      if (IPTV.server !== credential.server || IPTV.user !== credential.user) {
+        IPTV.workingChannels = Object.create(null);
+        window.WDStorage?.remove("iptv_working");
+      }
+      Object.assign(IPTV, credential, { channels });
       IPTV.renderLimit = cfg("iptvChannelsDisplayMax", 500);
 
       applyDefaultGroup();
@@ -346,15 +373,18 @@
       if(setup) setup.hidden = true;
       renderChannels();
     }catch(e){
+      if (signal.aborted) return;
       setStatus(e.message || "fout", "err");
       if(window.showToast) window.showToast("Kon kanalen niet laden: " + (e.message || "onbekende fout"));
     } finally {
+      IPTV.loadRequest = null;
       IPTV.isLoading = false;
       if(loadBtn){ loadBtn.disabled = false; loadBtn.style.opacity = "1"; }
     }
   }
 
   async function clearChannelsOnly(){
+    IPTV.loadRequest?.abort();
     closePlayer();
     closeGroupsPanel();
     IPTV.channels = [];
@@ -370,9 +400,13 @@
   }
 
   async function clearAll(){
+    IPTV.loadRequest?.abort();
     closePlayer();
     closeGroupsPanel();
-    await dbDelete("creds");
+    IPTV.rememberCreds = false;
+    saveRememberPref(false);
+    if ($("iptvRemember")) $("iptvRemember").checked = false;
+    const removed = await forgetCredentials();
     await dbDelete("channels");
     if(window.WDStorage) WDStorage.remove("iptv_working");
     IPTV.workingChannels = Object.create(null);
@@ -385,13 +419,13 @@
     var t = document.querySelector('.tab[data-view="iptv"]');
     if(t) t.click();
     renderChannels();
-    setStatus("Alles gewist", "ok");
-    if(window.showToast) window.showToast("Alle IPTV-gegevens gewist.");
+    setStatus(removed ? "Alles gewist" : "De opgeslagen inloggegevens konden niet volledig worden gewist.", removed ? "ok" : "err");
+    if(removed && window.showToast) window.showToast("Alle IPTV-gegevens gewist.");
   }
 
-  window.__iptvLoadChannels = loadChannels;
-  window.__iptvClearChannels = clearChannelsOnly;
-  window.__iptvClearAll = clearAll;
+  window.__iptvLoadChannels = async () => { await init(); return loadChannels(); };
+  window.__iptvClearChannels = async () => { await init(); return clearChannelsOnly(); };
+  window.__iptvClearAll = async () => { await init(); return clearAll(); };
 
   function openGroupsPanel(){
     var panel = $("iptvGroupsPanel");
@@ -472,29 +506,6 @@
     }
   }
 
-  function saveCredsNow(){
-    if(!IPTV.rememberCreds){
-      /* Niet opslaan — wel in geheugen houden voor deze sessie */
-      IPTV.server = (($("iptvServer") || {}).value || "").trim();
-      IPTV.user = (($("iptvUser") || {}).value || "").trim();
-      IPTV.pass = ($("iptvPass") || {}).value || "";
-      return;
-    }
-    IPTV.server = (($("iptvServer") || {}).value || "").trim();
-    IPTV.user = (($("iptvUser") || {}).value || "").trim();
-    IPTV.pass = ($("iptvPass") || {}).value || "";
-    if(!IPTV.server && !IPTV.user && !IPTV.pass) return;
-    dbPut("creds", {server:IPTV.server, user:IPTV.user, pass:IPTV.pass});
-  }
-  function saveCreds(){
-    clearTimeout(IPTV._saveCredsTimer);
-    IPTV._saveCredsTimer = setTimeout(saveCredsNow, 500);
-  }
-  function saveCredsImmediate(){
-    clearTimeout(IPTV._saveCredsTimer);
-    saveCredsNow();
-  }
-
   function bindUI(){
     try {
       LOG("bindUI start");
@@ -512,40 +523,19 @@
         });
       }
 
-      ["iptvServer","iptvUser","iptvPass"].forEach(function(id){
-        var el = $(id);
-        if(!el) return;
-        el.addEventListener("blur", saveCreds);
-        el.addEventListener("change", saveCreds);
-        el.addEventListener("keydown", function(e){
-          if(e.key === "Enter"){ e.preventDefault(); saveCreds(); }
-        });
-      });
-
-      window.addEventListener("pagehide", saveCredsImmediate);
-      window.addEventListener("beforeunload", saveCredsImmediate);
-      document.addEventListener("visibilitychange", function(){
-        if(document.hidden) saveCredsImmediate();
-      });
-
-      /* v8.1.0: toggle "Onthoud gegevens" */
       var remember = $("iptvRemember");
       if(remember){
         remember.checked = IPTV.rememberCreds;
-        remember.addEventListener("change", function(){
-          IPTV.rememberCreds = !!remember.checked;
+        remember.addEventListener("change", async function(){
+          IPTV.rememberCreds = remember.checked;
           saveRememberPref(IPTV.rememberCreds);
-          if(!IPTV.rememberCreds){
-            /* Verwijder bestaande opgeslagen creds */
-            dbDelete("creds");
-            dbDelete("channels");
-            if(window.showToast) window.showToast("Gegevens worden niet meer opgeslagen");
-          } else {
-            /* Sla nu op */
-            saveCredsImmediate();
-            if(window.showToast) window.showToast("Gegevens worden opgeslagen");
+          if (!IPTV.rememberCreds) {
+            const [removed] = await Promise.all([forgetCredentials(), dbDelete("channels")]);
+            if (!removed) setStatus("De opgeslagen inloggegevens konden niet volledig worden gewist.", "err");
+          } else if (IPTV.server && IPTV.user && IPTV.pass) {
+            const saved = await rememberCredentials({ server: IPTV.server, user: IPTV.user, pass: IPTV.pass });
+            if (saved && IPTV.rememberCreds) await dbPut("channels", IPTV.channels);
           }
-          LOG("rememberCreds:", IPTV.rememberCreds ? "aan" : "uit");
         });
       }
 
@@ -553,8 +543,8 @@
       if(testBtn){
         testBtn.addEventListener("click", async function(){
           if(testBtn.disabled) return;
-          saveCredsImmediate();
-          if(!IPTV.server || !IPTV.user || !IPTV.pass){
+          const credential = formCredentials();
+          if(!credential.server || !credential.user || !credential.pass){
             setStatus("Vul alle velden in", "err");
             if(window.showToast) window.showToast("Vul alle IPTV-gegevens in.");
             return;
@@ -564,7 +554,7 @@
           setStatus("Testen...", "loading");
           var t0 = performance.now();
           try{
-            var cats = await fetchJson(buildUrl("get_live_categories"));
+            var cats = await fetchJson(buildUrl("get_live_categories", credential));
             if(!Array.isArray(cats)) throw new Error("Geen categorieen");
             var ms = Math.round(performance.now() - t0);
             setStatus("Verbinding OK - " + cats.length + " categorieen (" + ms + "ms)", "ok");
@@ -1074,7 +1064,6 @@
 
   document.addEventListener("visibilitychange", function(){
     if(document.hidden){
-      saveCredsImmediate();
       if(IPTV.vlcOpenTime && Date.now() - IPTV.vlcOpenTime < 5000){
         IPTV.vlcDidHide = true;
         clearTimeout(IPTV.vlcWatchdog);
@@ -1237,10 +1226,13 @@
     }
   }
 
-  async function init(){
-    if(IPTV._initialized){ LOG("init al gedaan, skip"); return; }
-    IPTV._initialized = true;
+  let initialization;
+  function init() {
+    if (!initialization) initialization = initialize();
+    return initialization;
+  }
 
+  async function initialize(){
     try{
       LOG("init start");
 
@@ -1251,7 +1243,17 @@
       loadWorking();
       loadViewMode();
 
-      var creds = await dbGet("creds");
+      const legacy = await dbGet("creds");
+      let creds = legacy;
+      if (IPTV.rememberCreds && window.WDIptvCredentials) {
+        const protectedValue = await window.WDIptvCredentials.read();
+        if (protectedValue) {
+          creds = protectedValue;
+          if (legacy) await dbDelete("creds");
+        } else if (legacy) {
+          await rememberCredentials(legacy);
+        }
+      }
 
       if(IPTV.rememberCreds && creds){
         IPTV.server = creds.server || "";
@@ -1260,10 +1262,8 @@
         var sEl = $("iptvServer"); if(sEl) sEl.value = IPTV.server;
         var uEl = $("iptvUser"); if(uEl) uEl.value = IPTV.user;
         var pEl = $("iptvPass"); if(pEl) pEl.value = IPTV.pass;
-      } else if(creds && !IPTV.rememberCreds){
-        /* Opgeslagen creds bestaan maar mogen niet meer — opruimen */
-        await dbDelete("creds");
-        LOG("Oude creds verwijderd (rememberCreds=uit)");
+      } else if(!IPTV.rememberCreds && (creds || window.WDIptvCredentials)){
+        await forgetCredentials();
       }
 
       var channels = await dbGet("channels");
@@ -1281,6 +1281,7 @@
       }
 
       bindUI();
+      IPTV._initialized = true;
 
       /* Zet de toggle in de juiste stand */
       var remember = $("iptvRemember");
@@ -1295,10 +1296,9 @@
 
   window.IPTVAPI = { init: init, state: IPTV };
 
-  function start(){ init(); }
-  if(document.readyState === "complete" || document.readyState === "interactive") setTimeout(start, 200);
-  else document.addEventListener("DOMContentLoaded", function(){ setTimeout(start, 200); });
-  window.addEventListener("load", function(){ setTimeout(start, 500); });
+  window.WarDesk?.events?.on("view:changed", ({ view }) => {
+    if (view === "iptv") init();
+  });
 
   wdLog.info("[WAR DESK] iptv-v8.js v8.1.0 geladen");
 })();

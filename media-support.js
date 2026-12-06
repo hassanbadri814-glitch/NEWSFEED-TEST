@@ -37,7 +37,34 @@
     return "/catalog/" + type + "/" + id + (filters.length ? "/" + filters.join("&") : "") + ".json";
   }
 
-  const api = { channelMetadata, providerUrl, streamUrl, catalogPath };
+  async function readJson(response, maxBytes) {
+    const tooLarge = () => Object.assign(new Error("Het antwoord van de aanbieder is te groot."), { code: "response_too_large" });
+    if (Number(response.headers.get("Content-Length")) > maxBytes) {
+      await response.body?.cancel();
+      throw tooLarge();
+    }
+    if (!response.body) throw new Error("De aanbieder stuurde geen gegevens.");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let body = "";
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return JSON.parse(body + decoder.decode());
+        bytes += value.byteLength;
+        if (bytes > maxBytes) {
+          await reader.cancel();
+          throw tooLarge();
+        }
+        body += decoder.decode(value, { stream: true });
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  const api = { channelMetadata, providerUrl, streamUrl, catalogPath, readJson };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.WDMedia = api;
 })();

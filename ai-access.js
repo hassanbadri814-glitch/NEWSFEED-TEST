@@ -1,13 +1,24 @@
 (function () {
   "use strict";
 
+  function withAbort(task, signal) {
+    if (!signal) return Promise.resolve(task);
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(signal.reason || new DOMException("Gestopt", "AbortError"));
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+      Promise.resolve(task).then(resolve, reject)
+        .finally(() => signal.removeEventListener("abort", onAbort));
+    });
+  }
+
   function createAiRequest(endpoint, ask, transport = fetch, storage) {
     let accessCode = "";
     let restored = false;
     let pendingSave = false;
     return async function request(payload, signal) {
       if (!restored) {
-        accessCode = await storage?.read() || "";
+        accessCode = await withAbort(storage?.read(), signal) || "";
         restored = true;
       }
       function send() {
@@ -58,7 +69,7 @@
     };
   }
 
-  if (typeof module !== "undefined" && module.exports) module.exports = { createAiRequest };
+  if (typeof module !== "undefined" && module.exports) module.exports = { createAiRequest, withAbort };
   else {
     let storage;
     if (navigator.userAgent.includes(" WAR-DESK-Android/")) {
@@ -84,6 +95,6 @@
         clear() { ready.then(() => port.postMessage("clear")); }
       };
     }
-    window.WDAIAccess = { createAiRequest, storage };
+    window.WDAIAccess = { createAiRequest, withAbort, storage };
   }
 })();

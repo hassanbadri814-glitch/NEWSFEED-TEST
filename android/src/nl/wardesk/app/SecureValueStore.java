@@ -15,22 +15,26 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-final class AiCodeStore {
-    private static final String ALIAS = "wardesk.ai.access.v1";
-    private static final String VALUE = "encrypted_code";
+final class SecureValueStore {
     private final SharedPreferences preferences;
+    private final String alias;
+    private final String valueKey;
+    private final int limit;
 
-    AiCodeStore(Context context) {
-        preferences = context.getSharedPreferences("wardesk_ai_private", Context.MODE_PRIVATE);
+    SecureValueStore(Context context, String storage, String alias, String valueKey, int limit) {
+        preferences = context.getSharedPreferences(storage, Context.MODE_PRIVATE);
+        this.alias = alias;
+        this.valueKey = valueKey;
+        this.limit = limit;
     }
 
     private SecretKey key(boolean create) throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
-        SecretKey existing = (SecretKey) store.getKey(ALIAS, null);
+        SecretKey existing = (SecretKey) store.getKey(alias, null);
         if (existing != null || !create) return existing;
         KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+        generator.init(new KeyGenParameterSpec.Builder(alias,
                 KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -39,7 +43,7 @@ final class AiCodeStore {
     }
 
     String read() {
-        String stored = preferences.getString(VALUE, "");
+        String stored = preferences.getString(valueKey, "");
         if (stored.isEmpty()) return "";
         try {
             String[] parts = stored.split(":", 2);
@@ -49,25 +53,25 @@ final class AiCodeStore {
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
             return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
         } catch (Exception ignored) {
-            clear();
             return "";
         }
     }
 
-    void save(String code) {
-        if (code.isEmpty() || code.length() > 1024) return;
+    boolean save(String code) {
+        if (code.isEmpty() || code.length() > limit) return false;
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, key(true));
             String iv = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP);
             String encrypted = Base64.encodeToString(cipher.doFinal(code.getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP);
-            preferences.edit().putString(VALUE, iv + ":" + encrypted).apply();
+            return preferences.edit().putString(valueKey, iv + ":" + encrypted).commit();
         } catch (Exception ignored) {
-            // The current AI session remains usable when device storage is unavailable.
+            return false;
         }
     }
 
-    void clear() {
-        preferences.edit().remove(VALUE).apply();
+    boolean clear() {
+        if (!preferences.contains(valueKey)) return true;
+        return preferences.edit().remove(valueKey).commit();
     }
 }

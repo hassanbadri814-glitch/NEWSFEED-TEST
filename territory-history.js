@@ -52,7 +52,9 @@
     const byDate = new Map();
     for (const record of availableSnapshots(archive.snapshots, now)) {
       const reviewDate = Date.parse(record.reviewedOn);
+      const peildatum = Date.parse(record.date + "T00:00:00Z");
       if (record.periodClosed !== true || record.timestamp > now - MIN_ARCHIVE_AGE ||
+          record.timestamp < peildatum || record.timestamp >= peildatum + DAY_MS ||
           !Number.isFinite(reviewDate) || reviewDate <= record.timestamp || reviewDate > now) continue;
 
       const verified = Object.fromEntries(Object.entries(record.byGid).filter(([id, estimate]) => {
@@ -257,9 +259,15 @@
   }
 
   async function loadArchive() {
-    const response = await fetch("./map-data/territory-archive.json");
-    if (!response.ok) throw new Error("Kaartenarchief onbereikbaar");
-    return reviewedSnapshots(await response.json());
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch("./map-data/territory-archive.json", { signal: controller.signal });
+      if (!response.ok) throw new Error("Kaartenarchief onbereikbaar");
+      return reviewedSnapshots(await response.json());
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   toggle.addEventListener("click", async () => {

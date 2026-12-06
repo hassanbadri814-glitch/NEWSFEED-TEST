@@ -1,6 +1,6 @@
 /* ============================================================
    WAR DESK v5.1 — State persistentie + EventBus
-   - Start altijd op Nieuws (geen tab-herstel)
+   - Herstelt nieuwsfilters en weergavevoorkeuren
    - FIX v4.1: wdLog
    - FIX v4.2: WDStorage
    - FIX v4.3: dead code weg (B8) + currentSearch bewaren (B9)
@@ -70,7 +70,7 @@
     // Stap 1: Direct herstellen bij opstart (geen wachten nodig)
     var saved = load();
     if(saved){ restore(); applyToUI(saved); }
-    wdLog.info("[WAR DESK] State hersteld (start altijd op Nieuws)");
+    wdLog.info("[WAR DESK] Nieuwsvoorkeuren hersteld");
 
     // Stap 2: Save-triggers
     document.addEventListener("click", function(e){

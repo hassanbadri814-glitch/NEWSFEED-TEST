@@ -381,10 +381,10 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
       </div>
       <div class="iptv-remember-row">
         <label class="iptv-remember-label">
-          <input type="checkbox" id="iptvRemember" checked>
+          <input type="checkbox" id="iptvRemember">
           <span>Onthoud gegevens op dit apparaat</span>
         </label>
-        <div class="iptv-remember-hint">Uit = wachtwoord wordt niet opgeslagen, je moet het elke keer opnieuw invoeren</div>
+        <div class="iptv-remember-hint">Met deze optie bewaart WAR DESK de gegevens nadat de kanalen geldig zijn opgehaald.</div>
       </div>
       <div class="iptv-status" id="iptvStatus"></div>
     </div>
@@ -935,7 +935,7 @@ document.addEventListener("DOMContentLoaded", function(){
 <!-- ============================================================
      CORE (error-reporter moet eerst — vangt vroege fouten)
      ============================================================ -->
-<script src="error-reporter.js?v=1.0" defer></script>
+<script src="error-reporter.js?v=1.1" defer></script>
 <script src="storage.js?v=14.30" defer></script>
 <script src="config.js?v=14.36" defer></script>
 <script src="utils.js?v=14.30" defer></script>
@@ -1016,24 +1016,25 @@ document.addEventListener("DOMContentLoaded", function(){
      STATE + NEWS + PERSISTENCE
      ============================================================ -->
 <script src="store.js?v=14.5" defer></script>
-<script src="news-v27.js?v=27.25" defer></script>
-<script src="app-v12.js?v=14.7" defer></script>
-<script src="persist-v4.js?v=14.30" defer></script>
+<script src="news-v27.js?v=27.26" defer></script>
+<script src="app-v12.js?v=14.8" defer></script>
+<script src="persist-v4.js?v=14.31" defer></script>
 <script src="refresh-v12.js?v=14.5" defer></script>
 
 <!-- ============================================================
      UI MODULES
      ============================================================ -->
-<script src="media-support.js?v=1.0" defer></script>
-<script src="iptv-v8.js?v=14.33" defer></script>
+<script src="media-support.js?v=1.1" defer></script>
+<script src="iptv-credentials.js?v=1.0" defer></script>
+<script src="iptv-v8.js?v=14.34" defer></script>
 <script src="map-v11.10.js?v=14.10" defer></script>
 <script src="map-sources.js?v=1.0" defer></script>
-<script src="territory-history.js?v=1.3" defer></script>
-<script src="vod-v24.js?v=14.31" defer></script>
+<script src="territory-history.js?v=1.4" defer></script>
+<script src="vod-v24.js?v=14.32" defer></script>
 <script src="ai-stream.js?v=1.0" defer></script>
 <script src="ai-context.js?v=1.1" defer></script>
-<script src="ai-access.js?v=1.1" defer></script>
-<script src="ai-chat.js?v=1.28" defer></script>
+<script src="ai-access.js?v=1.2" defer></script>
+<script src="ai-chat.js?v=1.29" defer></script>
 
 <script src="ai-ui.js?v=2.2" defer></script>
 <script src="enhancements.js?v=1.4" defer></script>

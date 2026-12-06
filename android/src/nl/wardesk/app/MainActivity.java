@@ -52,7 +52,9 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private WebView webView;
     private WebMessagePort aiPort;
-    private AiCodeStore aiCodeStore;
+    private WebMessagePort iptvPort;
+    private SecureValueStore aiCodeStore;
+    private SecureValueStore iptvCredentialStore;
     private boolean rendererRecovered;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
@@ -77,7 +79,10 @@ public final class MainActivity extends Activity {
             });
         }
 
-        aiCodeStore = new AiCodeStore(this);
+        aiCodeStore = new SecureValueStore(this, "wardesk_ai_private",
+            "wardesk.ai.access.v1", "encrypted_code", 1024);
+        iptvCredentialStore = new SecureValueStore(this, "wardesk_iptv_private",
+            "wardesk.iptv.credentials.v1", "encrypted_credentials", 8192);
         createWebView(savedState);
     }
 
@@ -129,28 +134,28 @@ public final class MainActivity extends Activity {
             }
 
             @Override
-            @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleNavigation(Uri.parse(url), true);
             }
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                closeAiPort();
+                closeStoragePorts();
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 Uri page = Uri.parse(url);
                 if (view == webView && usesPackagedOrigin(page) && "index.html".equals(assetPath(page))) {
-                    connectAiStorage(view);
+                    if (aiPort == null) aiPort = connectStorage(view, aiCodeStore, "wardesk-ai-storage");
+                    if (iptvPort == null) iptvPort = connectStorage(view, iptvCredentialStore, "wardesk-iptv-storage");
                 }
             }
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view != webView) return false;
-                closeAiPort();
+                closeStoragePorts();
                 locationCallback = null;
                 locationOrigin = null;
                 if (fullscreenView != null) root.removeView(fullscreenView);
@@ -223,32 +228,32 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void connectAiStorage(WebView view) {
-        if (aiPort != null) return;
+    private WebMessagePort connectStorage(WebView view, SecureValueStore store, String messageType) {
         WebMessagePort[] channel = view.createWebMessageChannel();
-        aiPort = channel[0];
-        aiPort.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+        channel[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
             @Override
             public void onMessage(WebMessagePort port, WebMessage message) {
-                if (port != aiPort) return;
+                if (view != webView || (port != aiPort && port != iptvPort)) return;
                 String command = message.getData();
                 if ("read".equals(command)) {
-                    port.postMessage(new WebMessage(aiCodeStore.read()));
+                    port.postMessage(new WebMessage(store.read()));
                 } else if ("clear".equals(command)) {
-                    aiCodeStore.clear();
+                    port.postMessage(new WebMessage(store.clear() ? "ok" : "error"));
                 } else if (command != null && command.startsWith("save:")) {
-                    aiCodeStore.save(command.substring(5));
+                    port.postMessage(new WebMessage(store.save(command.substring(5)) ? "ok" : "error"));
                 }
             }
         });
-        view.postWebMessage(new WebMessage("wardesk-ai-storage", new WebMessagePort[] { channel[1] }),
+        view.postWebMessage(new WebMessage(messageType, new WebMessagePort[] { channel[1] }),
             Uri.parse(ORIGIN));
+        return channel[0];
     }
 
-    private void closeAiPort() {
-        if (aiPort == null) return;
-        aiPort.close();
+    private void closeStoragePorts() {
+        if (aiPort != null) aiPort.close();
+        if (iptvPort != null) iptvPort.close();
         aiPort = null;
+        iptvPort = null;
     }
 
     private String appVersion() {
@@ -325,7 +330,7 @@ public final class MainActivity extends Activity {
 
     private static boolean isWebUrl(Uri uri) {
         return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
-            && uri.getHost() != null;
+            && uri.getHost() != null && uri.getUserInfo() == null;
     }
 
     private static boolean usesPackagedOrigin(Uri uri) {
@@ -422,7 +427,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        closeAiPort();
+        closeStoragePorts();
         finishLocationRequest(false);
         closeFullscreen();
         if (webView != null) {

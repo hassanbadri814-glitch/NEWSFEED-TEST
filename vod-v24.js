@@ -80,9 +80,9 @@
       var timer = setTimeout(abort, 8000);
       try{
         var response = await fetch(endpoint, { credentials: "omit", signal: controller.signal });
-        if(response.ok) return await response.json();
+        if(response.ok) return await WDMedia.readJson(response, 4 * 1024 * 1024);
       }catch(e){
-        if(signal.aborted) throw e;
+        if(signal.aborted || e.code === "response_too_large") throw e;
       }finally{
         clearTimeout(timer);
         signal.removeEventListener("abort", abort);
@@ -98,7 +98,13 @@
   /* ============================================================
      CACHE
      ============================================================ */
-  function cacheGet(key){ var e = VOD.cache.get(key); return e ? e.items : null; }
+  function cacheGet(key){
+    const entry = VOD.cache.get(key);
+    if (!entry) return null;
+    if (Date.now() - entry.t <= 10 * 60000) return entry.items;
+    VOD.cache.delete(key);
+    return null;
+  }
   function cacheSet(key, items){
     VOD.cache.set(key, { items: items, t: Date.now() });
     if(VOD.cache.size > VOD.cacheMaxSize){
@@ -488,7 +494,7 @@
       var data = await fetchJson(metaUrl, controller.signal);
       var meta = (data && data.meta) ? data.meta : null;
 
-      if(!VOD.currentDetail || VOD.currentDetail !== item) return;
+      if(controller.signal.aborted || VOD.currentDetail !== item) return;
 
       if(meta){
         if(titleEl) titleEl.textContent = meta.name || name;
@@ -496,7 +502,7 @@
         if(meta.releaseInfo) parts.push(meta.releaseInfo);
         if(meta.runtime) parts.push(meta.runtime);
         if(meta.imdbRating) parts.push("⭐ " + meta.imdbRating);
-        if(meta.genres && meta.genres.length) parts.push(meta.genres.slice(0, 3).join(", "));
+        if(Array.isArray(meta.genres) && meta.genres.length) parts.push(meta.genres.slice(0, 3).join(", "));
         if(metaEl) metaEl.textContent = parts.join(" · ");
         if(textEl) textEl.textContent = meta.description || meta.plot || item.description || "(geen beschrijving)";
 
@@ -581,45 +587,9 @@
 
   window.VODAPI = { init: init, state: VOD };
 
-  function setupVodWatcher(){
-    var vodView = document.getElementById("viewVod");
-    if(!vodView){ LOG("viewVod niet gevonden"); return; }
-
-    try{
-      var obs = new MutationObserver(function(){
-        if(!vodView.hidden && getComputedStyle(vodView).display !== "none"){
-          if(!VOD._initialized) init();
-        }
-      });
-      obs.observe(vodView, { attributes: true, attributeFilter: ["hidden","class","style"] });
-    }catch(e){}
-
-    document.querySelectorAll(".bottom-tabs .tab").forEach(function(tab){
-      tab.addEventListener("click", function(){
-        if(tab.dataset.view === "vod"){
-          setTimeout(function(){ if(!VOD._initialized) init(); }, 200);
-        }
-      });
-    });
-
-    var checks = 0;
-    var poll = setInterval(function(){
-      checks++;
-      if(VOD._initialized){ clearInterval(poll); return; }
-      var v = document.getElementById("viewVod");
-      if(v && !v.hidden && getComputedStyle(v).display !== "none"){
-        init();
-        clearInterval(poll);
-        return;
-      }
-      if(checks >= 60) clearInterval(poll);
-    }, 1000);
-
-    if(!vodView.hidden && getComputedStyle(vodView).display !== "none") init();
-  }
-
-  if(document.readyState !== "loading") setTimeout(setupVodWatcher, 500);
-  else document.addEventListener("DOMContentLoaded", function(){ setTimeout(setupVodWatcher, 500); });
+  window.WarDesk?.events?.on("view:changed", ({ view }) => {
+    if (view === "vod") init();
+  });
 
   wdLog.info("[WAR DESK] vod-v24.js v24.7 geladen");
 })();

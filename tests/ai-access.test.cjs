@@ -1,8 +1,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAiRequest } = require('../ai-access.js');
+const { createAiRequest, withAbort } = require('../ai-access.js');
 const endpoint = 'https://worker.example/ai';
 const signal = new AbortController().signal;
+
+test('cancels the preparation and waits from a single request signal', async () => {
+  const controller = new AbortController();
+  const preparation = new Promise(() => {});
+  const request = createAiRequest(endpoint, async () => assert.fail('Unexpected prompt'),
+    async () => assert.fail('Unexpected request'), { read: () => preparation });
+  const pending = request({}, controller.signal);
+  const wait = withAbort(preparation, controller.signal);
+  controller.abort();
+  await Promise.all([
+    assert.rejects(pending, { name: 'AbortError' }),
+    assert.rejects(wait, { name: 'AbortError' })
+  ]);
+});
 
 test('prompts after 401 and repeats the same request once', async () => {
   const calls = [];

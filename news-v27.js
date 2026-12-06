@@ -12,7 +12,7 @@
 (function(){
   "use strict";
 
-  window.__newsVersion = "v27.25";
+  window.__newsVersion = "v27.26";
   const MYMEMORY_EMAIL = "";
   const $ = (id) => document.getElementById(id);
 
@@ -142,23 +142,11 @@
         }catch(e){ res([]); }
       });
     }
-    function getAllKeys(store){
-      if(!db) return Promise.resolve([]);
-      return new Promise(res => {
-        try{
-          const tx = db.transaction(store, "readonly");
-          const r = tx.objectStore(store).getAllKeys();
-          r.onsuccess = () => res(r.result || []);
-          r.onerror = () => res([]);
-        }catch(e){ res([]); }
-      });
-    }
-
     async function pruneToQuota() {
       if (!db) return 0;
       const quota = await checkStorageQuota();
       if (quota.ok) return 0;
-      const all = await getAll("items");
+      const all = (await getAll("items")).filter(item => !state.favorites[item.link]);
       if (!all.length) return 0;
       all.sort((a, b) => tm(a.date) - tm(b.date));
       const toRemove = Math.floor(all.length * 0.3);
@@ -182,27 +170,30 @@
       if(!db) return;
       await pruneToQuota();
       const max = window.CONFIG?.maxCacheItems ?? 3000;
-      const topItems = items.slice(0, max);
+      const topItems = items.filter((item, index) => index < max || state.favorites[item.link]);
       const wantedLinks = new Set(topItems.map(it => it.link).filter(Boolean));
-      const existingKeys = await getAllKeys("items");
-      const existingSet = new Set(existingKeys);
       return new Promise(res => {
         try{
           const tx = db.transaction("items", "readwrite");
           const store = tx.objectStore("items");
-          for(const key of existingKeys){
-            if(!wantedLinks.has(key)) store.delete(key);
-          }
-          for(const it of topItems){
-            if(existingSet.has(it.link) && !(it.evidence?.length > 1) && !it.publisher) continue;
-            store.put({
-              link: it.link, title: it.title, desc: it.desc, img: it.img,
-              date: it.date, source: it.source, cat: it.cat, lang: it.lang,
-              sources: it.sources, publisher: it.publisher, evidence: it.evidence, tags: it.tags || []
-            });
-          }
+          const previous = store.getAll();
+          previous.onsuccess = () => {
+            const existing = new Map(previous.result.map(item => [item.link, item]));
+            for (const key of existing.keys()) {
+              if (!wantedLinks.has(key) && !state.favorites[key]) store.delete(key);
+            }
+            for (const it of topItems) {
+              const record = {
+                link: it.link, title: it.title, desc: it.desc, img: it.img,
+                date: it.date, source: it.source, cat: it.cat, lang: it.lang,
+                sources: it.sources, publisher: it.publisher, evidence: it.evidence, tags: it.tags || []
+              };
+              if (record.link && JSON.stringify(record) !== JSON.stringify(existing.get(record.link))) store.put(record);
+            }
+          };
           tx.oncomplete = () => res();
           tx.onerror = () => res();
+          tx.onabort = () => res();
         }catch(e){ res(); }
       });
     }
@@ -234,7 +225,6 @@
       return new Promise(res => {
         try{
           const cutoffRead = Date.now() - 90 * 86400000;
-          const cutoffFav = Date.now() - 365 * 86400000;
           const tx = db.transaction("meta", "readwrite");
           const store = tx.objectStore("meta");
           const req = store.openCursor();
@@ -245,7 +235,6 @@
             const k = rec?.k || "";
             const v = rec?.v || 0;
             if(k.indexOf("read_") === 0 && v < cutoffRead){ cur.delete(); }
-            else if(k.indexOf("fav_") === 0 && v < cutoffFav){ cur.delete(); }
             cur.continue();
           };
           tx.oncomplete = () => res(true);
@@ -255,7 +244,7 @@
     }
 
     return {
-      open, put, del, get, getAll, getAllKeys, saveItems, retagAll, pruneOldReads, pruneToQuota,
+      open, put, del, get, getAll, saveItems, retagAll, pruneOldReads, pruneToQuota,
       loadItems: () => getAll("items").then(items => items.sort((a,b) => tm(b.date) - tm(a.date))),
       saveRead: (link) => put("meta", {k:"read_" + link, v: Date.now()}),
       loadReadMap: () => getAll("meta").then(all => {
@@ -1294,7 +1283,6 @@
   async function initNews(){
     await NewsDB.open();
     NewsDB.pruneOldReads().catch(() => {});
-    NewsDB.pruneToQuota().catch(() => {});
 
     try{
       var storedTagsVersion = window.WDStorage ? WDStorage.get("tags_version") : null;
@@ -1323,6 +1311,7 @@
 
     state.readMap = await NewsDB.loadReadMap();
     state.favorites = await NewsDB.loadFavorites();
+    NewsDB.pruneToQuota().catch(() => {});
     updateFavoritesCount();
 
     const grid = $("feedGrid");
