@@ -1,0 +1,23 @@
+# WAR DESK APEX — acceptance gates
+
+Run the offline preflight on an exact commit using Node 22+, Python 3 and installed locked backend dependencies. From the repository root:
+
+```sh
+(cd news-backend && npm ci)
+bash scripts/preflight.sh
+```
+
+This does not deploy, call Gemini, sign or build an APK. It checks the full Node test suites, backend catalogue and Android web staging.
+
+## Live preview — requires separately configured services
+- Auth challenge and cancellation; test an invalid access code without exposing it.
+- Public-source research: publication date vs event date, official claims vs documented facts, shared wire-source dependence, disputed evidence and unknowns.
+- Inspect source attribution against original public sources; check fabricated/irrelevant references and misleading certainty manually.
+- Compare default research with preview reviews: record actual model names, end-to-end latency, token/usage billing and partial failures. A fixture pass is not a measure of model intelligence.
+- Compare a fixed question set under the same conditions before judging improvements. Do not treat repeated AI reviews as independent verification.
+
+## Android build and device acceptance (separate gate)
+- Preflight green on exact SHA. Build with existing signing key; confirm signer, alignment and packaged assets using existing build script.
+- Verify on Pixel 8: startup, news, atlas, media, normal AI chat, web mode, cancellation, research panels, archive save/search/export/delete, offline archive, keyboard and accessibility.
+- Record actual APK SHA-256, signer, app version, WebView version, startup time, memory and errors.
+- No production promotion if a mandatory gate fails. No deployment or APK build is performed by preflight.

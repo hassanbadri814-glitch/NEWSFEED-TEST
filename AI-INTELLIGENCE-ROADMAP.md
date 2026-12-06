@@ -41,3 +41,7 @@ Scoped CSS and HTML introduce a compact APEX command header, actual request-stat
 ## Related research and reproducible evaluation
 
 Archive search retains strict lexical matches and offers opt-in, separate related-policy suggestions (maximum five), using a small curated concept graph with a required title match and displayed reason. No embeddings, no automatic model context injection, no factual inference. A fixed synthetic quality benchmark exercises research routing and grounding validation. A passing fixture is not a measured improvement in model reasoning. Real model evaluation still requires a reviewed public-source answer set, human adjudication, latency and usage measurements. No deployment or APK build.
+
+## End-to-end acceptance gates
+
+Synthetic integration exercises grounded research, three parallel review paths, partial failure, client normalization, archive and report export. Offline preflight runs all Node tests, the backend suite and Android staging without deployment or APK signing. Real model quality and actual device performance remain separate gates; see APEX-ACCEPTANCE.md.

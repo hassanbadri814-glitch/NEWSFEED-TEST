@@ -27,3 +27,7 @@ De [audit van 1.1.3](AUDIT-1.1.3.md) beschrijft de wijzigingen per onderdeel en 
 ## AI ontgrendelen
 
 Als de live Worker om een toegangscode vraagt, verschijnt het veld **AI ontgrendelen**. De code is de waarde van `AUTH_TOKEN` bij `newsfeed2` in Cloudflare. De app probeert dezelfde vraag na invoer één keer opnieuw. Na een succesvol antwoord bewaart Android de code versleuteld met Android Keystore. Een afgewezen code wordt gewist. In de browserversie geldt de code alleen voor de huidige sessie. De code hoort buiten de APK en GitHub te blijven.
+
+## Preflight voor een nieuwe build
+
+Voer `bash scripts/preflight.sh` uit vanuit de repository nadat de vergrendelde backendafhankelijkheden zijn geïnstalleerd (`cd news-backend && npm ci`). Zie [APEX acceptatie](../APEX-ACCEPTANCE.md). Dit is geen APK-build en vereist geen AI-sleutels.
