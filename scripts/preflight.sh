@@ -6,14 +6,21 @@ node -e 'if (+process.versions.node.split(".")[0] < 22) { console.error("Node 22
 python3 --version
 echo "=== WAR DESK commit ==="
 git rev-parse HEAD
-echo "=== JavaScript tests ==="
-node --test tests/*.test.cjs
-echo "=== News backend (locked dependencies required) ==="
+phase="${1:-all}"
+case "$phase" in all|web|backend|stage) ;; *) echo "Usage: bash scripts/preflight.sh [all|web|backend|stage]" >&2; exit 2 ;; esac
+if [[ "$phase" == all || "$phase" == web ]]; then
+  echo "=== JavaScript tests ==="
+  node --test tests/*.test.cjs
+fi
+if [[ "$phase" == all || "$phase" == backend ]]; then
+  echo "=== News backend (locked dependencies required) ==="
 if [[ ! -d news-backend/node_modules ]]; then
   echo "Install the backend dependencies first: (cd news-backend && npm ci)" >&2
   exit 1
 fi
 (cd news-backend && npm test)
+fi
+if [[ "$phase" == all || "$phase" == stage ]]; then
 echo "=== Android web staging (no APK build) ==="
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
@@ -31,4 +38,5 @@ for name in re.findall(r'"([^"]+)"',required.group(1)):
         raise SystemExit("Missing staged asset: "+name)
 print("Staged web assets:",sum(p.is_file() for p in stage.rglob("*")))
 PY
-echo "PREFLIGHT PASSED (not APK/device/live AI validation)"
+fi
+echo "PREFLIGHT $phase PASSED (not APK/device/live AI validation)"

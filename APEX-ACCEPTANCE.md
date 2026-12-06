@@ -33,3 +33,7 @@ Chat workload: verify latest-message window, older-message expansion and scroll 
 Archive lookup: verify exact and related results, multiword multilingual queries, mutation and deletion invalidation, and external storage changes. Measure lookup latency and retained heap on Android; no measured performance claim is made from the index alone.
 
 Deferred library rendering: confirm 30 closed cards contain no report bodies; expand one, verify answer, source and specialist panels and all three actions, collapse/reopen it, search again and close the dialog. Confirm the DOM is released and compare actual render latency and heap on the device.
+
+## Branch-scoped CI acceptance
+
+The Wardesk audit branch has a separate GitHub-hosted Linux workflow for three independent software-test gates: root web/APEX tests, locked news-backend regression tests and Android asset staging. It uses Node 22.16.0, read-only repository permissions, no persisted checkout credentials, no AI secrets, no deployment and no APK build. Each gate can also be run locally with `bash scripts/preflight.sh web`, `backend` or `stage`. The default `all` remains sequential. A workflow definition or queued run is not a passing result. Device and live model testing remain separate.

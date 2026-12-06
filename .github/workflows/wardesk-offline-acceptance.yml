@@ -1,0 +1,51 @@
+name: Wardesk offline acceptance
+on:
+  push:
+    branches:
+      - codex/wardesk-audit-hardening
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    name: Web and APEX regressions
+    if: github.ref == 'refs/heads/codex/wardesk-audit-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash scripts/preflight.sh web
+  backend:
+    name: News backend regressions
+    if: github.ref == 'refs/heads/codex/wardesk-audit-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Install locked runtime dependencies
+        working-directory: news-backend
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - run: bash scripts/preflight.sh backend
+  staging:
+    name: Android asset staging (no APK)
+    if: github.ref == 'refs/heads/codex/wardesk-audit-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash scripts/preflight.sh stage
