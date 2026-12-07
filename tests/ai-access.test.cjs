@@ -92,3 +92,22 @@ test('aborting during the access prompt prevents a second request',async()=>{
   await assert.rejects(result,{name:'AbortError'});
   assert.equal(calls,1);
 });
+
+test('APEX device access sends only the question to the fixed isolated endpoint, never prompts or retries',async()=>{
+  const {createDeviceRequest,deviceFingerprint}=require('../ai-access.js');
+  const token='apex-device-v1:'+'ab'.repeat(32);
+  const storage={read:async()=>token,save:()=>assert.fail('read only'),clear:()=>assert.fail('read only')};
+  const digest=await deviceFingerprint(storage,signal);
+  assert.match(digest,/^[a-f0-9]{64}$/);assert.notEqual(digest,token);
+  let calls=0;
+  const request=createDeviceRequest(storage,async(url,options)=>{
+    calls++;assert.equal(url,'https://wardesk-apex-preview.hassanbadri814.workers.dev/ai');
+    assert.equal(options.headers['X-Auth-Token'],token);
+    assert.deepEqual(JSON.parse(options.body),{message:'Publiek nieuws',webSearch:true,stream:false});
+    assert.equal(options.redirect,'error');
+    return new Response(null,{status:401});
+  });
+  assert.equal((await request({message:'Publiek nieuws',history:['private'],articles:['private']},signal)).status,401);
+  assert.equal(calls,1);
+  await assert.rejects(createDeviceRequest({read:async()=>'old-code'},()=>assert.fail('never send legacy credential'))({message:'x'},signal),/apparaatsleutel/);
+});

@@ -7,6 +7,15 @@ export function previewEnabled(env) {
     typeof env.AI_RATE_LIMITER?.limit === "function";
 }
 
+// A device bearer is random and encrypted on Android. Only its SHA-256 is allowlisted.
+// The server's existing internal AUTH_TOKEN never leaves the Worker.
+export async function deviceApproved(token, expected) {
+  if (!/^apex-device-v1:[a-f0-9]{64}$/.test(token || "") || !/^[a-f0-9]{64}$/.test(expected || "")) return false;
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)));
+  let diff=0;
+  for(let i=0;i<32;i++)diff|=bytes[i]^parseInt(expected.slice(i*2,i*2+2),16);
+  return diff===0;
+}
 export function createPreviewHandler(worker = core) {
   function json(data, status, headers) {
     return new Response(JSON.stringify(data), {status, headers: {
@@ -53,6 +62,16 @@ export function createPreviewHandler(worker = core) {
       if (request.method !== "POST") return json({error:"Method not allowed"}, 405, {Allow:"POST, OPTIONS"});
       if (!previewEnabled(env)) {
         return json({error:"APEX-preview AI is nog niet geactiveerd", code:"PREVIEW_DISABLED"}, 503);
+      }
+      const token=request.headers.get("X-Auth-Token");
+      if(token?.startsWith("apex-device-v1:")){
+        const cors={"Access-Control-Allow-Origin":"https://wardesk.pages.dev","Vary":"Origin"};
+        if(request.headers.get("Origin")!=="https://wardesk.pages.dev" || !(await deviceApproved(token,env.APEX_DEVICE_SHA256))) {
+          return json({error:"APEX-apparaat niet goedgekeurd",code:"DEVICE_APPROVAL_REQUIRED"},401,cors);
+        }
+        const headers=new Headers(request.headers);
+        headers.set("X-Auth-Token",env.AUTH_TOKEN);
+        return worker.fetch(new Request(request,{headers}),env,ctx);
       }
       return worker.fetch(request, env, ctx);
     }

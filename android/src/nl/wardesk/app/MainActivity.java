@@ -79,8 +79,20 @@ public final class MainActivity extends Activity {
             });
         }
 
-        aiCodeStore = new SecureValueStore(this, "wardesk_ai_private",
-            "wardesk.ai.access.v1", "encrypted_code", 1024);
+        if (isApex()) {
+            aiCodeStore = new SecureValueStore(this, "wardesk_apex_device_private",
+                "wardesk.apex.device.v1", "encrypted_device", 128);
+            if (!aiCodeStore.hasValue()) {
+                byte[] bytes = new byte[32];
+                new java.security.SecureRandom().nextBytes(bytes);
+                StringBuilder token = new StringBuilder("apex-device-v1:");
+                for (byte b : bytes) token.append(String.format(Locale.US, "%02x", b & 255));
+                aiCodeStore.save(token.toString());
+            }
+        } else {
+            aiCodeStore = new SecureValueStore(this, "wardesk_ai_private",
+                "wardesk.ai.access.v1", "encrypted_code", 1024);
+        }
         iptvCredentialStore = new SecureValueStore(this, "wardesk_iptv_private",
             "wardesk.iptv.credentials.v1", "encrypted_credentials", 8192);
         createWebView(savedState);
@@ -96,6 +108,10 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private boolean isApex() {
+        return "nl.wardesk.apex".equals(getPackageName());
+    }
+
     private void configureWebView() {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -106,7 +122,7 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportMultipleWindows(false);
         settings.setMediaPlaybackRequiresUserGesture(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " WAR-DESK-Android/" + appVersion());
+        settings.setUserAgentString(settings.getUserAgentString() + " WAR-DESK-Android/" + appVersion() + (isApex() ? " WAR-DESK-APEX/1" : ""));
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
 
         webView.setWebViewClient(new WebViewClient() {
@@ -237,6 +253,8 @@ public final class MainActivity extends Activity {
                 String command = message.getData();
                 if ("read".equals(command)) {
                     port.postMessage(new WebMessage(store.read()));
+                } else if (isApex() && port == aiPort) {
+                    port.postMessage(new WebMessage("error"));
                 } else if ("clear".equals(command)) {
                     port.postMessage(new WebMessage(store.clear() ? "ok" : "error"));
                 } else if (command != null && command.startsWith("save:")) {

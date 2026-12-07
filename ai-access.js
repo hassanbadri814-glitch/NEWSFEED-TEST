@@ -71,7 +71,32 @@
     };
   }
 
-  if (typeof module !== "undefined" && module.exports) module.exports = { createAiRequest, withAbort };
+  const DEVICE_ENDPOINT = "https://wardesk-apex-preview.hassanbadri814.workers.dev/ai";
+  async function deviceIdentity(storage, signal) {
+    const token = await withAbort(storage?.read(), signal);
+    if (!/^apex-device-v1:[a-f0-9]{64}$/.test(token || "")) {
+      throw Error("Beveiligde APEX-apparaatsleutel niet beschikbaar.");
+    }
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+    const fingerprint = Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,"0")).join("");
+    return {token,fingerprint};
+  }
+  async function deviceFingerprint(storage, signal) {
+    return (await deviceIdentity(storage,signal)).fingerprint;
+  }
+  function createDeviceRequest(storage, transport=fetch) {
+    return async function request(payload, signal) {
+      const {token}=await deviceIdentity(storage,signal);
+      if (signal?.aborted) throw signal.reason;
+      if(typeof payload?.message!=="string"||!payload.message.trim())throw Error("Geen onderzoeksvraag.");
+      return transport(DEVICE_ENDPOINT,{
+        method:"POST",headers:{"Content-Type":"application/json","X-Auth-Token":token},
+        body:JSON.stringify({message:payload.message.slice(0,4000),webSearch:true,stream:false}),
+        signal,credentials:"omit",redirect:"error",cache:"no-store"
+      });
+    };
+  }
+  if (typeof module !== "undefined" && module.exports) module.exports = { createAiRequest, withAbort, createDeviceRequest, deviceFingerprint };
   else {
     let storage;
     if (navigator.userAgent.includes(" WAR-DESK-Android/")) {
@@ -97,6 +122,6 @@
         clear() { ready.then(() => port.postMessage("clear")); }
       };
     }
-    window.WDAIAccess = { createAiRequest, withAbort, storage };
+    window.WDAIAccess = { createAiRequest, withAbort, storage, createDeviceRequest, deviceFingerprint };
   }
 })();

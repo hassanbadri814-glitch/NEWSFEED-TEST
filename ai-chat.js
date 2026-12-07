@@ -68,7 +68,8 @@
   var LOG = function(){ try{ wdLog.info.apply(null, ["[AI]"].concat(Array.prototype.slice.call(arguments))); }catch(e){} };
   LOG("v1.22 geladen (token-vrij, server-side beveiligd)");
 
-  var WORKER_URL = "https://newsfeed2.hassanbadri814.workers.dev/ai";
+  var IS_APEX = navigator.userAgent.includes(" WAR-DESK-APEX/1");
+  var WORKER_URL = IS_APEX ? "https://wardesk-apex-preview.hassanbadri814.workers.dev/ai" : "https://newsfeed2.hassanbadri814.workers.dev/ai";
   var MAX_ARTICLES = 12;
   var MAX_MILITARY = 50;
   var STORAGE_KEY = "wardesk_ai_history_v1";
@@ -439,7 +440,7 @@
     }
     if(mode){
       var enabled=$("aiWebSearchControl")?.hidden===false && $("aiWebSearch")?.checked===true;
-      mode.textContent=enabled?"Internetonderzoek":"Nieuwscontext";
+      mode.textContent=IS_APEX?"Internetonderzoek · APEX":enabled?"Internetonderzoek":"Nieuwscontext";
     }
   }
 
@@ -1054,7 +1055,7 @@
     });
   }
 
-  var requestAi = WDAIAccess.createAiRequest(WORKER_URL, askForAccessCode, fetch, WDAIAccess.storage);
+  var requestAi = IS_APEX ? WDAIAccess.createDeviceRequest(WDAIAccess.storage) : WDAIAccess.createAiRequest(WORKER_URL, askForAccessCode, fetch, WDAIAccess.storage);
 
   async function tryStreamingFetch(payload, onMeta, signal){
     var r = await requestAi(payload, signal);
@@ -1067,7 +1068,7 @@
       } catch(e){
         if (signal.aborted) throw e;
       }
-      if (r.status === 401) friendly = "Wardesk-toegangscode ontbreekt of is geweigerd. Gebruik de AUTH_TOKEN van de Worker newsfeed2.";
+      if (r.status === 401) friendly = IS_APEX ? "Dit APEX-apparaat is nog niet goedgekeurd. Deel uitsluitend de publieke apparaatvingerafdruk uit Dienstconfiguratie met de beheerder." : "Wardesk-toegangscode ontbreekt of is geweigerd. Gebruik de AUTH_TOKEN van de Worker newsfeed2.";
       var httpErr = new Error(friendly);
       httpErr._httpStatus = r.status;
       throw httpErr;
@@ -1268,6 +1269,7 @@
   }
 
   async function refreshDayOverview(){
+    if(IS_APEX)return sendMessage("Geef een beknopt overzicht van het belangrijkste publieke nieuws van vandaag met bronverwijzingen.");
     if (dayState.loading) return;
     if (AI.sending){
       if (window.showToast) window.showToast("AI is bezig");
@@ -1357,6 +1359,7 @@
     var dayBtn = $("aiDayBtn");
     if (!dayBtn) return;
     dayBtn.addEventListener("click", function(){
+      if(IS_APEX){refreshDayOverview();return;}
       if (dayState.loading) return;
       if (dayState.cached){
         dayState.cached = null;
@@ -1414,7 +1417,7 @@
     lastRequestTime = now;
 
     var originalQuestion = text.trim().slice(0, 4000);
-    var webSearch = $("aiWebSearchControl")?.hidden === false && $("aiWebSearch")?.checked === true;
+    var webSearch = IS_APEX || ($("aiWebSearchControl")?.hidden === false && $("aiWebSearch")?.checked === true);
     var follow=$("apexFollowContext");
     var requestedContext=webSearch&&follow?.checked===true&&!follow.disabled;
     var composed=WDAIContext.composeResearchQuestion(originalQuestion,requestedContext?WDAIContext.previousQuestion(AI.history):"");
@@ -1691,7 +1694,7 @@
       // An explicit false from the worker overrides the previous result.
       if(snapshot.web!==null){
         control.hidden=!snapshot.web;
-        if(!snapshot.web&&$("aiWebSearch"))$("aiWebSearch").checked=false;
+        if(!IS_APEX&&!snapshot.web&&$("aiWebSearch"))$("aiWebSearch").checked=false;
       }
       var label=value=>value===true?"Gemeld als ingesteld":value===false?"Niet ingesteld":"Onbekend";
       for(var [key,id] of [["chat","apexServiceChat"],["web","apexServiceWeb"],["review","apexServiceReview"],["specialists","apexServiceSpecialists"]]){
@@ -1710,7 +1713,14 @@
     loadHistory();
     loadCache();
     getMilitaryCountries();
-    initDayOverview();
+    if(!IS_APEX)initDayOverview();
+    if(IS_APEX){
+      var device=$("apexDeviceFingerprint"), panel=$("apexDevicePanel");
+      if(panel)panel.hidden=false;
+      WDAIAccess.deviceFingerprint(WDAIAccess.storage).then(value=>{if(device)device.textContent=value;})
+        .catch(()=>{if(device)device.textContent="Beveiligde apparaatsleutel niet beschikbaar.";});
+      var toggle=$("aiWebSearch");if(toggle){toggle.checked=true;toggle.disabled=true;}
+    }
     revealSupportedWebSearch();
     bindUI();
     renderMessages();
@@ -1726,7 +1736,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.47",
+    version: "v1.48",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

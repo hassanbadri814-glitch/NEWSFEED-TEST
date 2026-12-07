@@ -61,3 +61,24 @@ test('actual preview core rejects disabled requests before any AI authentication
   assert.equal(data.aiEnabled,false);
   assert.equal((await preview.fetch(req('/ai','POST'),{})).status,503);
 });
+
+test('device bearer requires exact allowlisted hash before protected core is invoked',async()=>{
+  const {createPreviewHandler,deviceApproved}=await import('../worker-apex-preview.mjs');
+  const token='apex-device-v1:'+'ab'.repeat(32);
+  const digest=require('node:crypto').createHash('sha256').update(token).digest('hex');
+  let hits=0;
+  const preview=createPreviewHandler({async fetch(request){
+    hits++;assert.equal(request.headers.get('X-Auth-Token'),'fixture-token');
+    assert.deepEqual(await request.json(),{message:'public',webSearch:true});
+    return Response.json({ok:true});
+  }});
+  const request=(value=token,origin='https://wardesk.pages.dev')=>new Request('https://preview.example.org/ai',{method:'POST',headers:{Origin:origin,'X-Auth-Token':value,'Content-Type':'application/json'},body:JSON.stringify({message:'public',webSearch:true})});
+  assert.equal(await deviceApproved(token,digest),true);
+  assert.equal(await deviceApproved(token,'0'.repeat(64)),false);
+  assert.equal((await preview.fetch(request(),configured)).status,401);
+  assert.equal((await preview.fetch(request(token,'https://other.example'),{...configured,APEX_DEVICE_SHA256:digest})).status,401);
+  assert.equal((await preview.fetch(request('apex-device-v1:'+'cd'.repeat(32)),{...configured,APEX_DEVICE_SHA256:digest})).status,401);
+  assert.equal(hits,0);
+  assert.equal((await preview.fetch(request(),{...configured,APEX_DEVICE_SHA256:digest})).status,200);
+  assert.equal(hits,1);
+});

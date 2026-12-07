@@ -42,6 +42,8 @@ final class SecureValueStore {
         return generator.generateKey();
     }
 
+    boolean hasValue() { return preferences.contains(valueKey); }
+
     String read() {
         String stored = preferences.getString(valueKey, "");
         if (stored.isEmpty()) return "";
