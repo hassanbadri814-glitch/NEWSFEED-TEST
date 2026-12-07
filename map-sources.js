@@ -75,6 +75,21 @@
         link.append(subtitle);
       }
       row.append(link);
+      const audit = window.WDNewsProvenance.auditPublication(article);
+      const details = document.createElement("details");
+      details.className = "atlas-publication-audit";
+      const summary = document.createElement("summary");
+      summary.textContent = "SI · " + audit.status;
+      const stats = document.createElement("p");
+      stats.textContent = audit.linkCount + " bronlinks · " + audit.domainCount + " domeinen · " +
+        audit.datedCount + " gedateerde verwijzingen";
+      details.append(summary, stats);
+      for (const gap of audit.gaps) {
+        const note = document.createElement("p");
+        note.textContent = gap;
+        details.append(note);
+      }
+      row.append(details);
       list.append(row);
     }
   }
