@@ -1641,3 +1641,8 @@ html[data-accent="titanium"] .wd-launch,html[data-accent="crimson"] .wd-launch,h
 .si-source-reference a { color:var(--ink); font-size:.86rem; font-weight:650; text-decoration:underline; text-underline-offset:.2em; }
 .si-source-reference a:focus-visible { outline:2px solid #6ac2da; outline-offset:3px; border-radius:3px; }
 .si-source-reference span,.si-source-channel { color:var(--ink-2); font-size:.75rem; line-height:1.45; }
+
+/* Historical archive coverage is informational, not a territorial color category. */
+.territory-results .territory-coverage-note { border-inline-start:3px solid var(--line-2); background:var(--card); gap:.35rem; }
+.territory-coverage-note strong { font-size:.84rem; color:var(--ink); }
+.territory-coverage-note span { line-height:1.5; color:var(--ink-2); }
