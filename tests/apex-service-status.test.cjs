@@ -80,3 +80,10 @@ test('three new material palettes are available at startup and in settings witho
  assert.ok(html.includes('aria-expanded="false" aria-controls="accentDotsGrid"'));
  assert.ok(html.includes('pickerRow.addEventListener("keydown"'));
 });
+
+test('free preview health labels keyless search without claiming an active Gemini model',()=>{
+ const state=snapshot({status:'ok',environment:'isolated-apex-preview',model:null,features:{aiBackend:false,webSearch:true,freeResearch:true,freeClassification:true,researchReview:false,researchSpecialists:false}});
+ assert.equal(state.web,true);assert.equal(state.freeResearch,true);assert.equal(state.freeClassification,true);
+ assert.equal(state.model,null);assert.equal(state.review,false);assert.equal(state.specialists,false);
+ assert.equal(snapshot({status:'ok',features:{webSearch:true}}).freeResearch,null);
+});
