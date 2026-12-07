@@ -84,6 +84,19 @@
   async function deviceFingerprint(storage, signal) {
     return (await deviceIdentity(storage,signal)).fingerprint;
   }
+  async function checkDeviceApproval(storage, signal, transport=fetch) {
+    const {token}=await deviceIdentity(storage,signal);
+    if(signal?.aborted)throw signal.reason;
+    const response=await transport(new URL("/device-status",DEVICE_ENDPOINT).href,{
+      method:"POST",headers:{"X-Auth-Token":token},signal,credentials:"omit",redirect:"error",cache:"no-store"
+    });
+    if(![200,401,503].includes(response.status))return "unknown";
+    const data=await response.json();
+    if(response.status===200&&data.approved===true&&data.code==="DEVICE_APPROVED")return "approved";
+    if(response.status===401&&data.approved===false&&data.code==="DEVICE_APPROVAL_REQUIRED")return "pending";
+    if(response.status===503&&data.code==="PREVIEW_DISABLED")return "disabled";
+    return "unknown";
+  }
   function createDeviceRequest(storage, transport=fetch) {
     return async function request(payload, signal) {
       const {token}=await deviceIdentity(storage,signal);
@@ -96,7 +109,7 @@
       });
     };
   }
-  if (typeof module !== "undefined" && module.exports) module.exports = { createAiRequest, withAbort, createDeviceRequest, deviceFingerprint };
+  if (typeof module !== "undefined" && module.exports) module.exports = { createAiRequest, withAbort, createDeviceRequest, deviceFingerprint, checkDeviceApproval };
   else {
     let storage;
     if (navigator.userAgent.includes(" WAR-DESK-Android/")) {
@@ -122,6 +135,6 @@
         clear() { ready.then(() => port.postMessage("clear")); }
       };
     }
-    window.WDAIAccess = { createAiRequest, withAbort, storage, createDeviceRequest, deviceFingerprint };
+    window.WDAIAccess = { createAiRequest, withAbort, storage, createDeviceRequest, deviceFingerprint, checkDeviceApproval };
   }
 })();

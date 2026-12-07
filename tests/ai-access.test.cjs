@@ -111,3 +111,18 @@ test('APEX device access sends only the question to the fixed isolated endpoint,
   assert.equal(calls,1);
   await assert.rejects(createDeviceRequest({read:async()=>'old-code'},()=>assert.fail('never send legacy credential'))({message:'x'},signal),/apparaatsleutel/);
 });
+
+test('device approval status uses fixed endpoint and never sends chat contents',async()=>{
+  const {checkDeviceApproval}=require('../ai-access.js');
+  const token='apex-device-v1:'+'ab'.repeat(32);
+  const storage={read:async()=>token};
+  for(const [status,data,expected] of [[200,{approved:true,code:'DEVICE_APPROVED'},'approved'],[401,{approved:false,code:'DEVICE_APPROVAL_REQUIRED'},'pending'],[503,{code:'PREVIEW_DISABLED'},'disabled'],[200,{approved:true},'unknown']]){
+    assert.equal(await checkDeviceApproval(storage,signal,async(url,options)=>{
+      assert.equal(url,'https://wardesk-apex-preview.hassanbadri814.workers.dev/device-status');
+      assert.equal(options.headers['X-Auth-Token'],token);
+      assert.equal(options.body,undefined);
+      assert.equal(options.redirect,'error');
+      return Response.json(data,{status});
+    }),expected);
+  }
+});

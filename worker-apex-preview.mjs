@@ -28,8 +28,19 @@ export function createPreviewHandler(worker = core) {
   return {
     async fetch(request, env, ctx) {
       const path = new URL(request.url).pathname;
-      if (path !== "/health" && path !== "/ai") {
+      if (path !== "/health" && path !== "/ai" && path !== "/device-status") {
         return json({error: "Route niet beschikbaar in APEX-preview"}, 404);
+      }
+      if(path==="/device-status"){
+        const cors={"Access-Control-Allow-Origin":"https://wardesk.pages.dev","Vary":"Origin",
+          "Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"X-Auth-Token, Content-Type"};
+        if(request.headers.get("Origin")!=="https://wardesk.pages.dev")return json({error:"Origin niet toegestaan"},403);
+        if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+        if(request.method!=="POST")return json({error:"Method not allowed"},405,{...cors,Allow:"POST, OPTIONS"});
+        if(!previewEnabled(env))return json({approved:false,code:"PREVIEW_DISABLED"},503,cors);
+        const approved=await deviceApproved(request.headers.get("X-Auth-Token"),env.APEX_DEVICE_SHA256);
+        // No provider invocation, no internal credential forwarded, no model usage.
+        return json({approved,code:approved?"DEVICE_APPROVED":"DEVICE_APPROVAL_REQUIRED"},approved?200:401,cors);
       }
       if (request.method === "OPTIONS") return worker.fetch(request, env, ctx);
       if (path === "/health") {
@@ -49,6 +60,8 @@ export function createPreviewHandler(worker = core) {
           environment: "isolated-apex-preview",
           revision: /^[a-f0-9]{40}$/.test(env?.APEX_PREVIEW_REVISION || "") ? env.APEX_PREVIEW_REVISION : null,
           aiEnabled: enabled,
+          deviceApprovalConfigured: enabled && /^[a-f0-9]{64}$/.test(env?.APEX_DEVICE_SHA256 || ""),
+          model: enabled && features.webSearch===true && /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || "") ? env.GEMINI_WEB_MODEL : null,
           features: {
             aiBackend: enabled && features.aiBackend === true,
             webSearch: enabled && features.webSearch === true,

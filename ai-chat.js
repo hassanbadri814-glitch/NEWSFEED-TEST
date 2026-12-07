@@ -1660,7 +1660,9 @@
   function serviceSnapshot(data){
     const features=data?.status==="ok"&&data.features&&typeof data.features==="object"?data.features:null;
     const state=key=>typeof features?.[key]==="boolean"?features[key]:null;
-    return {chat:state("aiBackend"),web:state("webSearch"),review:state("researchReview"),specialists:state("researchSpecialists")};
+    const preview=data?.status==="ok"&&data.environment==="isolated-apex-preview";
+    return {chat:preview?(state("webSearch")===true?true:state("aiBackend")):state("aiBackend"),web:state("webSearch"),review:state("researchReview"),specialists:state("researchSpecialists"),
+      model:preview&&state("webSearch")===true&&/^gemini-[a-z0-9.-]+$/.test(data.model||"")?data.model:null};
   }
 
   var serviceCheckRunning=false;
@@ -1673,7 +1675,7 @@
     if(status)status.textContent="Configuratie controleren…";
     var controller=new AbortController();
     var timer=setTimeout(()=>controller.abort(),5000);
-    var snapshot=serviceSnapshot(null),received=false;
+    var snapshot=serviceSnapshot(null),received=false,approval="unknown";
     try{
       var response=await fetch(new URL("/health",WORKER_URL),{
         credentials:"omit",redirect:"error",cache:"no-store",signal:controller.signal
@@ -1683,6 +1685,7 @@
         if(data?.status==="ok"&&data.features&&typeof data.features==="object"){
           snapshot=serviceSnapshot(data);
           received=true;
+          if(IS_APEX&&data.environment==="isolated-apex-preview")approval=await WDAIAccess.checkDeviceApproval(WDAIAccess.storage,controller.signal);
         }
       }
     }catch(e){LOG("Dienstconfiguratie niet bereikbaar");}
@@ -1700,6 +1703,11 @@
       for(var [key,id] of [["chat","apexServiceChat"],["web","apexServiceWeb"],["review","apexServiceReview"],["specialists","apexServiceSpecialists"]]){
         var item=$(id);
         if(item){item.textContent=label(snapshot[key]);item.dataset.state=snapshot[key]===true?"configured":snapshot[key]===false?"missing":"unknown";}
+      }
+      if(IS_APEX){
+        const deviceStatus=$("apexDeviceStatus"),model=$("apexServiceModel");
+        if(deviceStatus)deviceStatus.textContent=({approved:"Apparaat goedgekeurd",pending:"Eenmalige goedkeuring door beheerder vereist",disabled:"AI-dienst uitgeschakeld",unknown:"Apparaattoegang niet bevestigd"})[approval];
+        if(model)model.textContent=snapshot.model||"Onbekend";
       }
       if(status)status.textContent=received?"Configuratie gemeld om "+new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})+". Geen live modeltest.":"Dienstcontrole niet beschikbaar. Probeer opnieuw.";
       updateApexStatus();
@@ -1736,7 +1744,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.48",
+    version: "v1.49",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

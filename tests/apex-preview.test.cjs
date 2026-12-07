@@ -82,3 +82,19 @@ test('device bearer requires exact allowlisted hash before protected core is inv
   assert.equal((await preview.fetch(request(),{...configured,APEX_DEVICE_SHA256:digest})).status,200);
   assert.equal(hits,1);
 });
+
+test('device status checks approval without calling the model or leaking the allowlist',async()=>{
+  const {preview,hits}=await fixture();
+  const token='apex-device-v1:'+'ab'.repeat(32);
+  const digest=require('node:crypto').createHash('sha256').update(token).digest('hex');
+  const env={...configured,APEX_DEVICE_SHA256:digest};
+  const request=(origin='https://wardesk.pages.dev',value=token,method='POST')=>new Request('https://preview.example.org/device-status',{method,headers:{Origin:origin,'X-Auth-Token':value}});
+  assert.equal((await preview.fetch(request('https://example.org'),env)).status,403);
+  assert.equal((await preview.fetch(request(undefined,undefined,'OPTIONS'),env)).status,204);
+  assert.equal((await preview.fetch(request(undefined,'bad'),env)).status,401);
+  assert.equal((await preview.fetch(request(),{...env,APEX_PREVIEW_ENABLED:'false'})).status,503);
+  const response=await preview.fetch(request(),env);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{approved:true,code:'DEVICE_APPROVED'});
+  assert.equal(hits.length,0);
+});
