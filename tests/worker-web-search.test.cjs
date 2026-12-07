@@ -31,8 +31,8 @@ test('uses Google Search and only returns valid citations from grounding metadat
 
 test('does not present ungrounded model output as a search result', async () => {
   const { searchWeb } = await import('../worker-web-search.mjs');
-  assert.equal(await searchWeb('Test', env, signal, async () =>
-    Response.json({ candidates: [{ content: { parts: [{ text: 'Zonder bronnen' }] } }] })), null);
+  await assert.rejects(searchWeb('Test', env, signal, async () =>
+    Response.json({ candidates: [{ content: { parts: [{ text: 'Zonder bronnen' }] } }] })),e=>e.reason==="NO_SOURCES");
 });
 
 test('research planner chooses bounded public analytical lenses without echoing user instructions', async () => {
@@ -156,26 +156,25 @@ test('truncated and blocked primary model output is not presented as completed r
   const {searchWeb}=await import('../worker-web-search.mjs');
   for(const finishReason of ['MAX_TOKENS','SAFETY']){
     let calls=0;
-    const result=await searchWeb('Analyseer economie',env,signal,async(_url,opts)=>{
+    await assert.rejects(searchWeb('Analyseer economie',env,signal,async(_url,opts)=>{
       calls++;
       assert.equal(JSON.parse(opts.body).generationConfig.maxOutputTokens,4096);
       return Response.json({candidates:[{finishReason,content:{parts:[{text:'Onvolledig'}]},
         groundingMetadata:{groundingChunks:[{web:{uri:'https://example.org/'}}]}}]});
-    });
-    assert.equal(result,null);
+    }),e=>e.reason===(finishReason==="SAFETY"?"RESTRICTED":"TRUNCATED"));
     assert.equal(calls,1);
   }
 });
 
 test('grounded research explicitly anchors relative time and distinguishes event from publication',async()=>{
   const {searchWeb}=await import('../worker-web-search.mjs');
-  await searchWeb('Wat is er afgelopen 24 uur in het culturele nieuws gebeurd?',env,signal,async(_url,options)=>{
+  await assert.rejects(searchWeb('Wat is er afgelopen 24 uur in het culturele nieuws gebeurd?',env,signal,async(_url,options)=>{
     const text=JSON.parse(options.body).systemInstruction.parts[0].text;
     assert.match(text,/Referentietijd van deze aanvraag \(UTC\): \d{4}-\d{2}-\d{2}T/);
     assert.match(text,/voortschrijdend venster/);
     assert.match(text,/oude gebeurtenis/);
     return Response.json({candidates:[]});
-  });
+  }),e=>e.reason==="NO_CANDIDATE");
 });
 
 test('Flash output reserves room for reasoning and does not apply its settings to other models',async()=>{
@@ -189,4 +188,13 @@ test('grounding HTTP failures do not expose provider error text and never retry'
   let calls=0;
   await assert.rejects(searchWeb('public',env,signal,async()=>{calls++;return new Response('private provider text',{status:429});}),error=>error instanceof GroundedProviderError&&error.status===429&&!error.message.includes('private'));
   assert.equal(calls,1);
+});
+
+test('provider block, missing text and missing candidates are distinct, with no retry or leaked response',async()=>{
+ const {searchWeb}=await import('../worker-web-search.mjs');
+ for(const [data,reason] of [[{promptFeedback:{blockReason:"SAFETY",blockReasonMessage:"private text"}},"RESTRICTED"],[{candidates:[]},"NO_CANDIDATE"],[{candidates:[{finishReason:"STOP",content:{parts:[{thought:true,text:"private text"}]}}]},"EMPTY"],[{candidates:[{finishReason:"OTHER"}]},"INCOMPLETE"]]){
+  let calls=0;
+  await assert.rejects(searchWeb("Public question",env,signal,async()=>{calls++;return Response.json(data)}),e=>e.reason===reason&&!e.message.includes("private text"));
+  assert.equal(calls,1);
+ }
 });

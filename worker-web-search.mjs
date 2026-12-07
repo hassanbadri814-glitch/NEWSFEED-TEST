@@ -163,8 +163,9 @@ export function groundedGenerationConfig(model, mode) {
   return {maxOutputTokens:deep?4096:2048};
 }
 export class GroundedProviderError extends Error {
-  constructor(status) {
+  constructor(status,reason="UPSTREAM") {
     super("Grounding provider failure");
+    this.reason=reason;
     this.name="GroundedProviderError";
     this.status=[400,401,403,404,429,500,502,503,504].includes(status)?status:502;
   }
@@ -210,13 +211,18 @@ export async function searchWeb(question, env, signal, transport = fetch) {
 
   const data = await response.json();
   const candidate = data.candidates?.[0];
-  if (signal?.aborted || (candidate?.finishReason && candidate.finishReason !== "STOP")) return null;
+  if(signal?.aborted)throw new GroundedProviderError(504,"TIMEOUT");
+  if(data.promptFeedback?.blockReason || ["SAFETY","BLOCKLIST","PROHIBITED_CONTENT","SPII","RECITATION","IMAGE_SAFETY"].includes(candidate?.finishReason))throw new GroundedProviderError(502,"RESTRICTED");
+  if(candidate?.finishReason==="MAX_TOKENS")throw new GroundedProviderError(502,"TRUNCATED");
+  if(!candidate)throw new GroundedProviderError(502,"NO_CANDIDATE");
+  if(candidate.finishReason && candidate.finishReason!=="STOP")throw new GroundedProviderError(502,"INCOMPLETE");
   const metadata = candidate?.groundingMetadata;
   const text = candidate?.content?.parts?.filter(part => !part.thought)
     .map(part => part.text || "").join("").trim();
-  if (!text || text.length > 12000) return null;
+  if(!text)throw new GroundedProviderError(502,"EMPTY");
+  if(text.length>12000)throw new GroundedProviderError(502,"OVERSIZE");
   const grounding = collectGrounding(text, metadata);
-  if (!grounding.sources.length) return null;
+  if(!grounding.sources.length)throw new GroundedProviderError(502,"NO_SOURCES");
   const [review, specialists] = await Promise.all([
     research.mode === "research"
       ? reviewResearch(question, text, grounding, env, signal, transport)

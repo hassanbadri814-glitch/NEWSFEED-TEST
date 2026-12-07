@@ -281,12 +281,28 @@ async function handleAi(request, env) {
     } catch(error) {
       // Only fixed messages; never expose upstream bodies, request headers, or secrets.
       if(error instanceof GroundedProviderError){
+        const messages={
+          TIMEOUT:["GROUNDING_TIMEOUT","Internetonderzoek heeft de maximale zoektijd bereikt."],
+          RESTRICTED:["GROUNDING_RESTRICTED","De zoekprovider heeft deze aanvraag of het antwoord geblokkeerd. Er is geen antwoord vrijgegeven."],
+          TRUNCATED:["GROUNDING_TRUNCATED","Het modelantwoord is afgekapt voordat het onderzoek was afgerond."],
+          NO_CANDIDATE:["GROUNDING_NO_CANDIDATE","De zoekprovider heeft geen antwoordkandidaat teruggestuurd."],
+          INCOMPLETE:["GROUNDING_INCOMPLETE","De zoekprovider heeft het antwoord niet volledig afgerond."],
+          EMPTY:["GROUNDING_EMPTY","De zoekprovider heeft geen antwoordtekst teruggestuurd."],
+          OVERSIZE:["GROUNDING_OVERSIZE","Het antwoord overschrijdt de maximale lengte voor broncontrole."],
+          NO_SOURCES:["GROUNDING_NO_SOURCES","De zoekprovider leverde geen bruikbare bronlinks in de bronmetadata. Er is geen ongegrond antwoord vrijgegeven."]
+        };
+        if(Object.hasOwn(messages,error.reason)){
+          const [code,message]=messages[error.reason];
+          return jsonResponse({error:message+" ("+code+")",code},error.reason==="TIMEOUT"?504:502,corsHeaders);
+        }
         if(error.status===429)return jsonResponse({error:"De zoekprovider heeft zijn aanvraaglimiet bereikt. Probeer later opnieuw.",code:"GROUNDING_QUOTA"},429,corsHeaders);
         if([400,401,403,404].includes(error.status))return jsonResponse({error:"Het ingestelde zoekmodel of de providerconfiguratie is niet beschikbaar.",code:"GROUNDING_CONFIG"},503,corsHeaders);
         return jsonResponse({error:"De zoekprovider is tijdelijk niet beschikbaar.",code:"GROUNDING_UPSTREAM"},502,corsHeaders);
       }
+      if(error?.name==="TimeoutError"||error?.name==="AbortError")return jsonResponse({error:"Internetonderzoek onderbroken of verlopen. (GROUNDING_TIMEOUT)",code:"GROUNDING_TIMEOUT"},504,corsHeaders);
+      return jsonResponse({error:"De zoekdienst kon het antwoord niet verwerken. (GROUNDING_PROCESSING)",code:"GROUNDING_PROCESSING"},502,corsHeaders);
     }
-    return jsonResponse({ error: "Internetzoeken gaf geen antwoord met verifieerbare bronlinks." }, 502, corsHeaders);
+    return jsonResponse({error:"De zoekdienst heeft geen bruikbaar antwoord geleverd. (GROUNDING_UNAVAILABLE)",code:"GROUNDING_UNAVAILABLE"},502,corsHeaders);
   }
 
   const backendUrl = env.AI_BACKEND_URL;

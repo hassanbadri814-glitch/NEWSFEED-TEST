@@ -5,9 +5,9 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 
 const source = readFileSync(join(__dirname, '../worker-ai.js'), 'utf8');
-function worker(fetch) {
+function worker(fetch,grounding={}) {
   return vm.runInNewContext(source.replace(/^import .*?;\n/, '').replace('export default {', '({').replace(/};\s*$/, '})'), {
-    fetch, URL, Response, TextDecoder, AbortSignal
+    fetch, URL, Response, TextDecoder, AbortSignal, ...grounding
   });
 }
 
@@ -209,4 +209,15 @@ test('legacy adapter cannot be used without a configured preview access token',a
   }
   const rejected=await app.fetch(post(),{...env,AUTH_TOKEN:'fixture-user'});
   assert.equal(rejected.status,401);
+});
+
+test('grounding failures produce separate sanitized user-readable messages without fallback',async()=>{
+ const {GroundedProviderError}=await import('../worker-web-search.mjs');
+ for(const reason of ['RESTRICTED','NO_SOURCES','TRUNCATED','EMPTY','NO_CANDIDATE','TIMEOUT']){
+  let calls=0;
+  const app=worker(()=>assert.fail('No legacy fallback'),{GroundedProviderError,searchWeb:async()=>{calls++;throw new GroundedProviderError(502,reason);}});
+  const r=await app.fetch(request('/ai',{method:'POST',headers:{'X-Auth-Token':'fixture-token'},body:JSON.stringify({message:'Public question',webSearch:true})}),{AI_RATE_LIMITER:limiter,AUTH_TOKEN:'fixture-token',GEMINI_API_KEY:'fixture-key',GEMINI_WEB_MODEL:'gemini-test'});
+  assert.equal(r.status,reason==='TIMEOUT'?504:502);
+  const d=await r.json();assert.equal(d.code,'GROUNDING_'+reason);assert.ok(d.error.includes(d.code));assert.equal(calls,1);
+ }
 });
