@@ -284,6 +284,54 @@ async function publicJson(url, signal, transport) {
     return {status:"ok",data:JSON.parse(raw)};
   }catch{return {status:signal?.aborted?"timeout":"unavailable",data:null};}
 }
+
+const PUBLIC_NEWS_FEEDS = Object.freeze([
+  ["BBC World","https://feeds.bbci.co.uk/news/world/rss.xml"],
+  ["Al Jazeera","https://www.aljazeera.com/xml/rss/all.xml"],
+  ["NOS","https://feeds.nos.nl/nosnieuwsalgemeen"]
+]);
+function decodeFeedText(raw) {
+  return String(raw||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g," ")
+    .replace(/&(amp|quot|apos|lt|gt|nbsp|#39);/g,(_,key)=>({amp:"&",quot:'"',apos:"'",lt:"<",gt:">",nbsp:" ","#39":"'"}[key]))
+    .replace(/\s+/g," ").trim();
+}
+function rssField(item,tag) {
+  const pattern=new RegExp("<"+tag+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+tag+"\\s*>","i");
+  return decodeFeedText(item.match(pattern)?.[1]);
+}
+export function parsePublicNewsFeed(xml,topic,now,hours) {
+  if(typeof xml!=="string"||xml.length>512000||/<!DOCTYPE|<!ENTITY/i.test(xml)||!/<rss(?:\s|>)/i.test(xml))return [];
+  const aliases={yemen:["yemen","jemen"],ukraine:["ukraine","oekraine"],syria:["syria","syrie"]};
+  const normalize=x=>String(x).normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
+  const tokens=normalize(topic).split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>=2).slice(0,8);
+  if(!tokens.length)return [];
+  const rows=[];
+  for(const match of xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item\s*>/gi)){
+    const item=match[1],title=safeTitle(rssField(item,"title")),link=publicLink(rssField(item,"link"));
+    const date=Date.parse(rssField(item,"pubDate"));
+    const text=normalize(title+" "+rssField(item,"description")).split(/[^\p{L}\p{N}]+/u);
+    if(!title||!link||!Number.isFinite(date)||date>now||date<now-hours*3600000||
+       !tokens.every(token=>(aliases[token]||[token]).some(term=>text.includes(term))))continue;
+    rows.push({title,link,date});
+    if(rows.length>=12)break;
+  }
+  return rows.sort((a,b)=>b.date-a.date);
+}
+async function publicFeed(name,url,topic,now,hours,signal,transport) {
+  try {
+    if(signal?.aborted)return {name,status:"timeout",rows:[]};
+    const deadline=AbortSignal.timeout(7000);
+    const combined=signal&&typeof AbortSignal.any==="function"?AbortSignal.any([signal,deadline]):deadline;
+    const r=await transport(url,{method:"GET",redirect:"error",signal:combined,headers:{Accept:"application/rss+xml, application/xml, text/xml","User-Agent":"WAR-DESK-APEX/1.0"}});
+    if(!r.ok||!r.body){try{await r.body?.cancel();}catch{}return {name,status:r.status===429?"limited":"unavailable",rows:[]};}
+    const reader=r.body.getReader(),decoder=new TextDecoder();let raw="",bytes=0;
+    try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>512000){await reader.cancel();return {name,status:"invalid",rows:[]};}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}
+    finally{reader.releaseLock();}
+    if(!/<rss(?:\s|>)/i.test(raw)||/<!DOCTYPE|<!ENTITY/i.test(raw))return {name,status:"invalid",rows:[]};
+    return {name,status:"ok",rows:parsePublicNewsFeed(raw,topic,now,hours)};
+  }catch{return {name,status:"unavailable",rows:[]};}
+}
+
 export async function searchPublicSources(question,env,signal,transport=fetch) {
   const query=freeResearchQuery(question);
   if(!query||query.unsupported)throw new GroundedProviderError(502,"FREE_QUERY");
@@ -293,9 +341,10 @@ export async function searchPublicSources(question,env,signal,transport=fetch) {
   gdelt.search=new URLSearchParams({query:'"'+topic+'"',mode:"artlist",format:"json",maxrecords:"20",timespan:(recent?hours:168)+"h",sort:"datedesc"}).toString();
   const wiki=new URL("https://nl.wikipedia.org/w/rest.php/v1/search/page");
   wiki.search=new URLSearchParams({q:topic,limit:"4"}).toString();
-  const [news,background]=await Promise.all([publicJson(gdelt.href,signal,transport),recent?Promise.resolve({status:"not_requested",data:null}):publicJson(wiki.href,signal,transport)]);
+  const now=Date.now();
+  const [news,background,feeds]=await Promise.all([publicJson(gdelt.href,signal,transport),recent?Promise.resolve({status:"not_requested",data:null}):publicJson(wiki.href,signal,transport),env.FREE_FEEDS_ENABLED==="true"?Promise.all(PUBLIC_NEWS_FEEDS.map(([name,url])=>publicFeed(name,url,topic,now,recent?hours:168,signal,transport))):Promise.resolve([])]);
   if(signal?.aborted)throw new GroundedProviderError(504,"TIMEOUT");
-  const sources=[],lines=[],seen=new Set(),now=Date.now();
+  const sources=[],lines=[],seen=new Set();
   function add(url,title,line){
     const link=publicLink(url);title=safeTitle(title);
     if(!link||!title||seen.has(link)||sources.length>=8)return;
@@ -307,7 +356,11 @@ export async function searchPublicSources(question,env,signal,transport=fetch) {
     const date=Date.parse(match.slice(1,4).join("-")+"T"+match.slice(4,7).join(":")+"Z");
     if(!Number.isFinite(date)||date>now||date<now-(recent?hours:168)*3600000)continue;
     add(a.url,a.title,(t,id)=>"["+id+"] "+t+" — geïndexeerd "+new Date(date).toISOString().slice(0,16).replace("T"," ")+" UTC");
-    if(sources.length>= (recent?8:4))break;
+    if(sources.length>= (feeds.some(f=>f.rows.length)?(recent?5:3):(recent?8:4)))break;
+  }
+  for(const feed of feeds){
+    const row=feed.rows.find(a=>!seen.has(a.link));
+    if(row&&sources.length<(recent?8:4))add(row.link,row.title,(t,id)=>"["+id+"] "+t+" — "+feed.name+", publicatiedatum volgens RSS "+new Date(row.date).toISOString().slice(0,16).replace("T"," ")+" UTC");
   }
   const newsCount=sources.length;
   for(const a of Array.isArray(background.data?.pages)?background.data.pages.slice(0,4):[]){
@@ -319,6 +372,7 @@ export async function searchPublicSources(question,env,signal,transport=fetch) {
   const response=["Gratis bronnenonderzoek: "+topic,
     recent?"Zoekvenster: afgelopen "+hours+" uur (UTC).":"Nieuwsvenster: afgelopen 7 dagen, aangevuld met achtergrond indien beschikbaar.",
     ...lines,
+    ...(feeds.length?["Bronstatus: "+["GDELT: "+news.status,...feeds.map(f=>f.name+": "+(f.status==="ok"?f.rows.length+" passende titels":f.status))].join(" · ")]:[]),
     "Beperkingen: "+(newsCount?"GDELT-indexering is niet hetzelfde als publicatie- of gebeurtenisdatum. ":"Geen bruikbare actuele nieuwslinks gevonden. ")+
     "Alleen openbare titels en links opgehaald; geen artikelen gelezen, geen onafhankelijke verificatie en geen AI-analyse uitgevoerd. Zoekdekking is onvolledig."].join("\n\n");
   return {response,sources,provider:"APEX · gratis openbare bronnen",model:"",webGrounded:true,
