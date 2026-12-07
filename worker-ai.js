@@ -303,11 +303,15 @@ async function handleAi(request, env) {
           NO_SOURCES:["GROUNDING_NO_SOURCES","De zoekprovider leverde geen bruikbare bronlinks in de bronmetadata. Er is geen ongegrond antwoord vrijgegeven."],
           FREE_QUERY:["FREE_QUERY","Deze vraag of periode wordt niet ondersteund door gratis bronnenonderzoek. Kies een algemeen openbaar onderwerp en een periode van maximaal zeven dagen."],
           FREE_LIMITED:["FREE_LIMITED","De gratis nieuwsindex heeft zijn tijdelijke limiet bereikt. Er wordt niet overgeschakeld op betaalde diensten."],
-          FREE_NO_SOURCES:["FREE_NO_SOURCES","Geen bruikbare gratis bronlinks beschikbaar. Er wordt geen antwoord of bron verzonnen."]
+          FREE_NO_SOURCES:["FREE_NO_SOURCES","Geen passende bronlinks binnen de gevraagde periode. Er wordt geen antwoord of bron verzonnen."],
+          FREE_UNAVAILABLE:["FREE_UNAVAILABLE","De gratis zoekbronnen zijn momenteel niet bereikbaar of geven ongeldige gegevens. Geen betaalde terugval."]
         };
         if(Object.hasOwn(messages,error.reason)){
           const [code,message]=messages[error.reason];
-          return jsonResponse({error:message+" ("+code+")",code},error.reason==="TIMEOUT"?504:502,corsHeaders);
+          const allowedProviders=["GDELT","BBC World","Al Jazeera","NOS","Google Nieuws RSS EN","Google Nieuws RSS NL","Wikipedia"];
+          const allowedStatuses={ok:"bereikbaar",limited:"limiet",unavailable:"niet bereikbaar",invalid:"ongeldig",timeout:"time-out"};
+          const details=Array.isArray(error.sourceStatus)?error.sourceStatus.filter(x=>allowedProviders.includes(x?.provider)&&Object.hasOwn(allowedStatuses,x?.status)).slice(0,7).map(x=>x.provider+": "+allowedStatuses[x.status]+(Number.isInteger(x.matches)&&x.matches>=0&&x.matches<=12?" ("+x.matches+" treffers)":"")):[];
+          return jsonResponse({error:message+(details.length?" Bronstatus: "+details.join(" · ")+".":"")+" ("+code+")",code},error.reason==="TIMEOUT"?504:502,corsHeaders);
         }
         if(error.status===429)return jsonResponse({error:"De zoekprovider heeft zijn aanvraaglimiet bereikt. Probeer later opnieuw.",code:"GROUNDING_QUOTA"},429,corsHeaders);
         if([400,401,403,404].includes(error.status))return jsonResponse({error:"Het ingestelde zoekmodel of de providerconfiguratie is niet beschikbaar.",code:"GROUNDING_CONFIG"},503,corsHeaders);
