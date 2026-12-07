@@ -1662,3 +1662,12 @@ html[data-accent="titanium"] .wd-launch,html[data-accent="crimson"] .wd-launch,h
 .atlas-audit-references li { padding:.35rem 0; overflow-wrap:anywhere; }
 .atlas-audit-references a { display:inline; padding:0; text-decoration:underline; font-size:.75rem; }
 .atlas-audit-references span { display:block; font-size:.7rem; color:var(--ink-2); }
+
+/* Civilian governance history stays separate from territorial comparison. */
+.territory-civic-archive { margin:.6rem .8rem; border-top:1px solid var(--line); padding:.55rem 0; color:var(--ink-2); font-size:.78rem; line-height:1.55; }
+.territory-civic-archive summary { cursor:pointer; font-weight:650; color:var(--ink); }
+.territory-civic-archive summary:focus-visible { outline:2px solid #6ac2da; outline-offset:3px; }
+.territory-civic-archive h3 { font-size:.85rem; color:var(--ink); margin:.7rem 0 .3rem; }
+.territory-civic-archive p { margin:.35rem 0; }
+.territory-civic-archive ul { padding-inline-start:1.1rem; margin:.4rem 0; }
+.territory-civic-archive a { color:var(--ink); text-decoration:underline; overflow-wrap:anywhere; }
