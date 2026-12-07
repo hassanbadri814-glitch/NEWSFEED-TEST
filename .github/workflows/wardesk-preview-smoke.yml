@@ -1,4 +1,4 @@
-name: Wardesk disabled preview HTTP smoke
+name: Wardesk preview configuration HTTP smoke
 on:
   push:
     branches:
@@ -19,4 +19,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: node scripts/check-apex-preview.mjs 96bb52a1defe59da2153b17c8e2270e09f522dcd
+      - run: node scripts/check-apex-preview.mjs c23a29146952dbee802ce5bcfc23ab5ecc79488e configured
