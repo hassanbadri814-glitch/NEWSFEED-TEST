@@ -155,3 +155,21 @@ test("public news detail dialog restores focus and contains keyboard navigation"
   assert.match(source,/e\.shiftKey && document\.activeElement===first/);
   assert.match(source,/\$\("wdDetailClose"\)\.focus\(\{preventScroll:true\}\)/);
 });
+
+test("public news symbols are original static SVGs and prototype keys cannot select markup",()=>{
+  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+  const source=fs.readFileSync(path.join(__dirname,"../map-v11.10.js"),"utf8");
+  const body=source.slice(source.indexOf("  var ICONS = Object.freeze("),source.indexOf("  function resolveTypeConfig("));
+  const icon=vm.runInNewContext(body+";iconFor");
+  const values=["crime","politiek","protest","civiel"].map(icon);
+  assert.equal(new Set(values).size,4);
+  for(const svg of values){
+    assert.match(svg,/^<svg viewBox="0 0 24 24"/);
+    assert.doesNotMatch(svg,/<script|onload|https?:|<image/i);
+  }
+  assert.equal(icon("__proto__"),icon("civiel"));
+  assert.equal(icon("constructor"),icon("civiel"));
+  assert.match(source,/publicNewsMarker = \["crime","politiek","protest","civiel"\]\.includes\(cat\)/);
+  assert.match(source,/iconSize: publicNewsMarker \? \[24, 24\] : \[12, 12\]/);
+  assert.match(source,/\.wd-public-news-marker \.wd-marker-pulse\{display:none\}/);
+});
