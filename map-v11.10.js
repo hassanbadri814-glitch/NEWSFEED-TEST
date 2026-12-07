@@ -337,11 +337,17 @@
     } catch(e){}
   }
 
+  var detailReturnFocus = null;
+
   function ensureDetailModal(){
     if($("wdDetailModal")) return;
     var modal = document.createElement("div");
     modal.id = "wdDetailModal";
     modal.className = "wd-detail-modal";
+    modal.setAttribute("role","dialog");
+    modal.setAttribute("aria-modal","true");
+    modal.setAttribute("aria-labelledby","wdDetailType");
+    modal.setAttribute("aria-describedby","wdDetailMeta");
     modal.innerHTML =
       '<div class="wd-detail-box">' +
         '<div class="wd-detail-head">' +
@@ -361,6 +367,14 @@
       '</div>';
     document.body.appendChild(modal);
     modal.addEventListener("click", function(e){ if(e.target === modal) closeDetail(); });
+    modal.addEventListener("keydown", function(e){
+      if(e.key !== "Tab" || !modal.classList.contains("show")) return;
+      const controls = [...modal.querySelectorAll("button:not([disabled]),a[href]")].filter(el=>el.getClientRects().length);
+      if(!controls.length) return;
+      const first=controls[0],last=controls[controls.length-1];
+      if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+    });
     $("wdDetailClose").addEventListener("click", closeDetail);
     $("wdDetailCloseBtn").addEventListener("click", closeDetail);
     $("wdDetailShowOnMap").addEventListener("click", function(){
@@ -499,12 +513,18 @@
       }
     }
 
-    $("wdDetailModal").classList.add("show");
+    const modal = $("wdDetailModal");
+    if(!modal.classList.contains("show")) detailReturnFocus = document.activeElement;
+    modal.classList.add("show");
+    $("wdDetailClose").focus({preventScroll:true});
   }
 
   function closeDetail(){
     var modal = $("wdDetailModal");
-    if(modal) modal.classList.remove("show");
+    if(!modal || !modal.classList.contains("show")) return;
+    modal.classList.remove("show");
+    if(detailReturnFocus?.isConnected && typeof detailReturnFocus.focus === "function") detailReturnFocus.focus({preventScroll:true});
+    detailReturnFocus = null;
   }
 
   function showEventOnMap(event){
