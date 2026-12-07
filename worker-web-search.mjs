@@ -171,6 +171,7 @@ export class GroundedProviderError extends Error {
   }
 }
 export async function searchWeb(question, env, signal, transport = fetch) {
+  if(env.FREE_RESEARCH_ENABLED === "true")return searchPublicSources(question,env,signal,transport);
   const model = env.GEMINI_WEB_MODEL;
   if (!env.GEMINI_API_KEY || !/^gemini-[a-z0-9.-]+$/.test(model || "")) return null;
 
@@ -233,4 +234,93 @@ export async function searchWeb(question, env, signal, transport = fetch) {
     research: { mode: research.mode, lenses: research.lenses, attributionStatus: grounding.attributionStatus,
       passages: grounding.passages, independentlyVerified: false, review,
       fusion: fuseResearch(grounding, review), specialists } };
+}
+
+// Cost-free, keyless public-source discovery. No model calls, no article crawling,
+// no automatic retries, and no fabricated summaries or independent verification.
+export function freeResearchQuery(question) {
+  const clean=String(question||"").normalize("NFKC").slice(0,4000);
+  // Only public, non-operational research. Do not route requests for actionable
+  // military details, targeting, weapon construction or evasion to discovery.
+  if(/\b(?:doelwit(?:ten|locaties)?|co[oö]rdinaten|troepenposities|tactische|aanvalsplan|target(?:ing| coordinates)?|troop positions?|weapon construction|bypass|ontwijk|bomb(?:making| making))\b/i.test(clean))return null;
+  const recent=/\b(?:afgelopen|laatste|vandaag|gisteren|actueel|recent|nieuws|heden|past|last|today|yesterday|latest|news)\b/i.test(clean)||/\b\d+\s*(?:uur|hours?|dagen|days?)\b/i.test(clean);
+  let hours=24;
+  const period=clean.match(/(\d{1,2})\s*(uur|hours?|dagen|days?|weken|weeks?)\b/i);
+  if(period)hours=Number(period[1])*(/dag|day/i.test(period[2])?24:/week|weken/i.test(period[2])?168:1);
+  else if(/\b(?:week|weken)\b/i.test(clean))hours=168;
+  const unsupported=recent&&(hours<1||hours>168||/\b(?:gisteren|yesterday|vandaag|today|maand|month|jaar|year)\b/i.test(clean));
+  let topic=clean.replace(/\b(?:afgelopen|laatste|past|last)\s+\d{1,2}\s*(?:uur|hours?|dagen|days?|weken|weeks?)\b/gi," ")
+    .replace(/\b(?:wat|is|er|in|het|de|een|van|over|met|zijn|gebeurd|gebeurt|gebeurtenissen|afgelopen|afgelooen|laatste|nieuws|actueel|recente?|vandaag|gisteren|onderzoek|analyseer|analyse|vertel|mij|geef|bronnen|bronlinks|informatie|achtergrond|geschiedenis|hoe|waarom|wie|welke|en|te|op|the|what|happened|in|latest|news|today|yesterday|about|of|and|explain|history)\b/gi," ")
+    .replace(/\bJemen\b/gi,"Yemen").replace(/\bOekraïne\b/gi,"Ukraine").replace(/\bSyrië\b/gi,"Syria")
+    .replace(/[^\p{L}\p{N}\s-]/gu," ").replace(/\b\d+\s*(?:uur|hours?|dagen|days?|weken|weeks?)\b/gi," ")
+    .trim().split(/\s+/).filter(Boolean).slice(0,8).join(" ");
+  if(!topic||topic.length<3||topic.length>120)return null;
+  return {topic,recent,hours,unsupported};
+}
+function publicLink(value) {
+  try {
+    const url=new URL(value);
+    if(url.protocol!=="https:"||url.username||url.password||url.port||url.href.length>2000||
+      !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname)||/^(?:localhost|.*\.(?:local|internal|onion|test))$/i.test(url.hostname))return null;
+    return url.href;
+  }catch{return null;}
+}
+function safeTitle(value) {
+  if(typeof value!=="string")return "";
+  return value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").replace(/[<>]/g,"").trim().slice(0,200);
+}
+async function publicJson(url, signal, transport) {
+  if(signal?.aborted)return {status:"timeout",data:null};
+  try {
+    const deadline=AbortSignal.timeout(9000);
+    const combined=signal&&typeof AbortSignal.any==="function"?AbortSignal.any([signal,deadline]):deadline;
+    const r=await transport(url,{method:"GET",redirect:"error",signal:combined,headers:{Accept:"application/json","User-Agent":"WAR-DESK-APEX/1.0 (https://github.com/hassanbadri814-glitch/NEWSFEED-TEST)"}});
+    if(!r.ok){try{await r.body?.cancel();}catch{}return {status:r.status===429?"limited":"unavailable",data:null};}
+    const reader=r.body?.getReader();
+    if(!reader)return {status:"invalid",data:null};
+    const decoder=new TextDecoder();let raw="",bytes=0;
+    try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>256000){await reader.cancel();return {status:"invalid",data:null};}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}
+    finally{reader.releaseLock();}
+    return {status:"ok",data:JSON.parse(raw)};
+  }catch{return {status:signal?.aborted?"timeout":"unavailable",data:null};}
+}
+export async function searchPublicSources(question,env,signal,transport=fetch) {
+  const query=freeResearchQuery(question);
+  if(!query||query.unsupported)throw new GroundedProviderError(502,"FREE_QUERY");
+  const {topic,recent,hours}=query;
+  const gdelt=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
+  // Only sanitized topic terms, no arbitrary GDELT operators or URLs.
+  gdelt.search=new URLSearchParams({query:'"'+topic+'"',mode:"artlist",format:"json",maxrecords:"20",timespan:(recent?hours:168)+"h",sort:"datedesc"}).toString();
+  const wiki=new URL("https://nl.wikipedia.org/w/rest.php/v1/search/page");
+  wiki.search=new URLSearchParams({q:topic,limit:"4"}).toString();
+  const [news,background]=await Promise.all([publicJson(gdelt.href,signal,transport),recent?Promise.resolve({status:"not_requested",data:null}):publicJson(wiki.href,signal,transport)]);
+  if(signal?.aborted)throw new GroundedProviderError(504,"TIMEOUT");
+  const sources=[],lines=[],seen=new Set(),now=Date.now();
+  function add(url,title,line){
+    const link=publicLink(url);title=safeTitle(title);
+    if(!link||!title||seen.has(link)||sources.length>=8)return;
+    seen.add(link);sources.push({link,title});lines.push(line(title,sources.length));
+  }
+  for(const a of Array.isArray(news.data?.articles)?news.data.articles.slice(0,20):[]){
+    const match=typeof a?.seendate==="string"&&a.seendate.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+    if(!match)continue;
+    const date=Date.parse(match.slice(1,4).join("-")+"T"+match.slice(4,7).join(":")+"Z");
+    if(!Number.isFinite(date)||date>now||date<now-(recent?hours:168)*3600000)continue;
+    add(a.url,a.title,(t,id)=>"["+id+"] "+t+" — geïndexeerd "+new Date(date).toISOString().slice(0,16).replace("T"," ")+" UTC");
+    if(sources.length>= (recent?8:4))break;
+  }
+  const newsCount=sources.length;
+  for(const a of Array.isArray(background.data?.pages)?background.data.pages.slice(0,4):[]){
+    if(typeof a?.key!=="string"||!a.key||a.key.length>250)continue;
+    add("https://nl.wikipedia.org/wiki/"+encodeURIComponent(a.key),a.title,(t,id)=>"["+id+"] "+t+" — Wikipedia, achtergrond (geen actuele nieuwsbron)");
+  }
+  if(!sources.length)throw new GroundedProviderError(502,news.status==="limited"?"FREE_LIMITED":"FREE_NO_SOURCES");
+  const research=planResearch(question);
+  const response=["Gratis bronnenonderzoek: "+topic,
+    recent?"Zoekvenster: afgelopen "+hours+" uur (UTC).":"Nieuwsvenster: afgelopen 7 dagen, aangevuld met achtergrond indien beschikbaar.",
+    ...lines,
+    "Beperkingen: "+(newsCount?"GDELT-indexering is niet hetzelfde als publicatie- of gebeurtenisdatum. ":"Geen bruikbare actuele nieuwslinks gevonden. ")+
+    "Alleen openbare titels en links opgehaald; geen artikelen gelezen, geen onafhankelijke verificatie en geen AI-analyse uitgevoerd. Zoekdekking is onvolledig."].join("\n\n");
+  return {response,sources,provider:"APEX · gratis openbare bronnen",model:"",webGrounded:true,
+    research:{mode:research.mode,lenses:research.lenses,attributionStatus:"source_links_only",passages:[],independentlyVerified:false,review:{status:"unavailable",issues:[],independentlyVerified:false},fusion:{status:"review_incomplete",reviewStatus:"unavailable",sourceCount:sources.length,attributedPassageCount:0,findings:[],independentlyVerified:false},specialists:[]}};
 }
