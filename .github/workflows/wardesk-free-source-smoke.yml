@@ -38,7 +38,7 @@ jobs:
             }
           };
           try{
-            const r=await searchWeb('Latest 7 days climate',{FREE_RESEARCH_ENABLED:'true',FREE_FEEDS_ENABLED:'true',FREE_TOPIC_RSS_ENABLED:'true',FREE_EXTRA_FEEDS_ENABLED:'true'},AbortSignal.timeout(30000),transport);
+            const r=await searchWeb('Wat is er afgelopen 24 gebeurt in yemen',{FREE_RESEARCH_ENABLED:'true',FREE_FEEDS_ENABLED:'true',FREE_TOPIC_RSS_ENABLED:'true',FREE_EXTRA_FEEDS_ENABLED:'true'},AbortSignal.timeout(30000),transport);
             console.log(JSON.stringify({result:'public_links_found',count:r.sources.length,providers:observed}));
             if(!r.sources.length)process.exitCode=1;
           }catch(e){
