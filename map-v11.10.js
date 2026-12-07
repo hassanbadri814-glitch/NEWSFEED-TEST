@@ -368,36 +368,27 @@
     });
   }
 
+  // Source links are evidence of publication, not evidence that a claim is true.
+  function eventEvidence(event, now = Date.now()){
+    const out=[], seen=new Set();
+    function add(row){
+      if(!row||typeof row!=="object")return;
+      const link=window.WDNewsProvenance?.articleKey(row.link||row.url);
+      if(!link||!link.startsWith("https:")||seen.has(link)||out.length>=8)return;
+      seen.add(link);
+      const time=Date.parse(row.date);
+      out.push({link,publisher:String(row.publisher||row.source||row.name||"Bron").slice(0,100),
+        publishedAt:Number.isFinite(time)&&time<=now?new Date(time).toISOString():null});
+    }
+    add({link:event?.url||event?.link,publisher:event?.source,date:event?.date});
+    for(const row of Array.isArray(event?.evidence)?event.evidence.slice(0,12):[])add(row);
+    for(const row of Array.isArray(event?.sources)?event.sources.slice(0,12):[])add(row);
+    // Do not guess links by partial headline matches or count syndication as independent.
+    return out;
+  }
+
   function findArticleUrlForEvent(event){
-    if(!event) return "";
-    var url = String(event.url || event.link || "").trim();
-    if(/^https?:\/\//i.test(url)) return url;
-    try {
-      var items = (window.State && window.State.items) || [];
-      var title = String(event.title || "").toLowerCase().trim();
-      if (title.length < 10) return "";
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        if (!it) continue;
-        var itTitle = String(it.title || "").toLowerCase().trim();
-        if (itTitle === title) {
-          var link = String(it.link || it.url || "").trim();
-          if (/^https?:\/\//i.test(link)) return link;
-        }
-      }
-      var needle = title.slice(0, Math.max(20, Math.floor(title.length * 0.6)));
-      for (var j = 0; j < items.length; j++) {
-        var it2 = items[j];
-        if (!it2) continue;
-        var itTitle2 = String(it2.title || "").toLowerCase().trim();
-        if (itTitle2.length < 10) continue;
-        if (itTitle2.indexOf(needle) !== -1 || needle.indexOf(itTitle2.slice(0, 20)) !== -1) {
-          var link2 = String(it2.link || it2.url || "").trim();
-          if (/^https?:\/\//i.test(link2)) return link2;
-        }
-      }
-    } catch(e){}
-    return "";
+    return eventEvidence(event)[0]?.link||"";
   }
 
   function openDetail(event){
@@ -412,12 +403,15 @@
 
     var metaParts = [];
     if(event.country) metaParts.push(event.country);
-    if(event.date) metaParts.push(timeAgo(event.date));
+    var published = Date.parse(event.date);
+    if(Number.isFinite(published) && published <= Date.now()) metaParts.push("Publicatie: " + new Date(published).toLocaleString("nl-NL"));
+    else metaParts.push("Publicatiedatum onbekend");
     if(event.source) metaParts.push(event.source);
     if(event.isCluster && event.sources && event.sources.length > 1){
       metaParts.push(event.sources.length + " bronnen");
     }
     $("wdDetailMeta").textContent = metaParts.join(" · ");
+    var evidenceRows = eventEvidence(event);
 
     var detailText = event.fullDescription || event.title || "(geen beschrijving)";
     var translatedTitle = null;
@@ -446,18 +440,29 @@
 
     var srcList = $("wdDetailSources");
     if(srcList){
-      if(event.isCluster && event.sources && event.sources.length > 1){
-        var html = '<strong>Bronnen (' + event.sources.length + '):</strong><br>';
-        event.sources.slice(0, 8).forEach(function(s){
-          html += '• ' + escapeHtml(s.name) + '<br>';
-        });
-        if(event.sources.length > 8){
-          html += '• ... en ' + (event.sources.length - 8) + ' meer';
-        }
-        srcList.innerHTML = html;
-        srcList.style.display = 'block';
-      } else {
-        srcList.style.display = 'none';
+      srcList.replaceChildren();
+      srcList.style.display = "block";
+      var heading = document.createElement("strong");
+      heading.textContent = "SI · Bronstatus";
+      var note = document.createElement("p");
+      note.textContent = "Openbare berichtgeving; inhoud en brononafhankelijkheid niet onafhankelijk bevestigd. Publicatiedatum is geen gebeurtenisdatum.";
+      srcList.append(heading,note);
+      if(!evidenceRows.length){
+        var empty = document.createElement("p");
+        empty.textContent = "Geen herleidbare bronlink beschikbaar.";
+        srcList.append(empty);
+      }
+      for(const row of evidenceRows){
+        var item = document.createElement("div");
+        var link = document.createElement("a");
+        link.href = row.link;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = row.publisher;
+        var date = document.createElement("span");
+        date.textContent = row.publishedAt ? " · " + new Date(row.publishedAt).toLocaleString("nl-NL") : " · datum onbekend";
+        item.append(link,date);
+        srcList.append(item);
       }
     }
 
@@ -809,7 +814,7 @@
   }
 
   function escapeHtml(s){
-    return (s || "").replace(/[&<>"']/g, function(c){
+    return String(s || "").replace(/[&<>"']/g, function(c){
       return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
     });
   }
