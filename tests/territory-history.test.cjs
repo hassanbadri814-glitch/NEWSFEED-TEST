@@ -175,3 +175,12 @@ test('historical governance context is separate from territorial records and inc
   const archive=require('../map-data/territory-archive.json');
   assert.ok(archive.snapshots.every(record=>!Object.keys(record.byGid).some(key=>key.startsWith('TLS|'))));
 });
+
+test('historical archive shading stays above land but below place labels',()=>{
+  const atlas=fs.readFileSync(path.join(__dirname,'../map-atlas.js'),'utf8');
+  const history=fs.readFileSync(path.join(__dirname,'../territory-history.js'),'utf8');
+  const land=Number(atlas.match(/land\.style\.zIndex = "(\d+)"/)[1]);
+  const labels=Number(atlas.match(/const pane = map\.createPane\("atlasLabels"\);\s*pane\.style\.zIndex = "(\d+)"/)[1]);
+  const overlay=Number(history.match(/pane\.style\.zIndex = "(\d+)"/)[1]);
+  assert.ok(land<overlay && overlay<labels);
+});
