@@ -133,3 +133,20 @@ test('APEX signing preflight rejects fallback keys and unknown variants',()=>{
   assert.notEqual(apex.status,0);assert.match(apex.stderr,/permanente lokale ondertekeningssleutel/);
   assert.notEqual(run('unknown').status,0);
 });
+
+test('release wrapper rejects missing, ambiguous or mismatched revision before touching signing keys',()=>{
+  const {spawnSync}=require('node:child_process');
+  const script=path.join(__dirname,'../android/build-apex-release.sh');
+  const run=args=>spawnSync('bash',[script,...args],{encoding:'utf8'});
+  assert.equal(run([]).status,2);
+  assert.match(run(['HEAD','unused.apk','unused-output']).stderr,/Exacte commit-SHA/);
+  const mismatch=run(['0'.repeat(40),'unused.apk','unused-output']);
+  assert.notEqual(mismatch.status,0);
+  assert.match(mismatch.stderr,/Checkout wijkt af/);
+  const code=read('android/build-apex-release.sh');
+  assert.match(code,/APK_ALLOW_NEW_TEST_KEY=0/);
+  assert.match(code,/check-update\.sh/);
+  assert.match(code,/sha256sum -c SHA256SUMS/);
+  assert.ok(code.indexOf('check-update.sh')<code.indexOf('scripts/preflight.sh'));
+  assert.ok(code.indexOf('scripts/preflight.sh')<code.indexOf('build-apk.sh'));
+});
