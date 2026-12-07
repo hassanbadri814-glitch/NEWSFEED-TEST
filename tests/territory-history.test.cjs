@@ -163,3 +163,15 @@ test('historical coverage distinguishes absent observations, missing boundaries 
   const code=fs.readFileSync(path.join(__dirname,'../territory-history.js'),'utf8');
   assert.match(code,/Geen getoonde wijziging is geen bewijs/);
 });
+
+test('historical governance context is separate from territorial records and includes source links',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const section=html.match(/<details class="territory-civic-archive">([\s\S]*?)<\/details>/)[1];
+  assert.match(section,/Oost-Timor · 20 mei 2002/);
+  assert.match(section,/niet als gebiedswijziging op de kaart ingekleurd/);
+  assert.match(section,/timor-leste\.gov\.tl/);
+  assert.match(section,/unny\.embassy\.gov\.au/);
+  assert.match(section,/peacekeeping\.un\.org/);
+  const archive=require('../map-data/territory-archive.json');
+  assert.ok(archive.snapshots.every(record=>!Object.keys(record.byGid).some(key=>key.startsWith('TLS|'))));
+});
