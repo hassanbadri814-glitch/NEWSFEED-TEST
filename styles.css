@@ -771,7 +771,32 @@ html.light .atlas-frame {
   --atlas-halo: #f8f6ea;
   --atlas-dot: #196477;
 }
-html[data-oled="true"] .atlas-frame { --atlas-water: #000; --atlas-land: #242824; }
+/* OLED affects the surrounding UI, not geographic legibility. */
+html[data-oled="true"] .atlas-frame {
+  --atlas-water: #122f49;
+  --atlas-land: #4a5967;
+  --atlas-border: #b6c8d6;
+  --atlas-grid: #63849e;
+  --atlas-name: #f5f9ff;
+  --atlas-country: #e1edf8;
+  --atlas-halo: #081522;
+  --atlas-dot: #a4efff;
+}
+/* Do not dim already rendered street labels or alter event/territory colors. */
+html[data-oled="true"] #map.atlas-tile-dark .leaflet-tile-pane { filter: none; }
+html[data-oled="true"] .atlas-label span {
+  text-shadow: -1px -1px var(--atlas-halo), 1px -1px var(--atlas-halo),
+    -1px 1px var(--atlas-halo), 1px 1px var(--atlas-halo), 0 0 3px var(--atlas-halo);
+}
+html[data-oled="true"] .atlas-label--land { font-size: .73rem; letter-spacing: .035em; }
+html[data-oled="true"] .atlas-land-shape { stroke-width: 1.15; }
+html[data-oled="true"] .atlas-frame :is(.map-ctrl, .atlas-layers summary, .atlas-layer-options) {
+  border-color: #687b8f;
+}
+html[data-oled="true"] .atlas-frame .leaflet-control-scale-line {
+  background: #122f49;
+  color: #f5f9ff;
+}
 #map {
   width: 100%; height: clamp(360px, 60vh, 710px);
   background: var(--atlas-water);
