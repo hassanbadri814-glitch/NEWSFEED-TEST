@@ -87,3 +87,21 @@ test("atlas country selector is populated from bundled countries and city naviga
   assert.equal(calls[0][0],"bounds");
   assert.match(source,/if \(place.kind === "land" && bounds\?\.isValid\(\)/);
 });
+
+test("OLED atlas preserves readable labels, boundaries and unfiltered street tiles",()=>{
+ const css=require("node:fs").readFileSync(require("node:path").join(__dirname,"../styles.css"),"utf8");
+ const rule=css.match(/html\[data-oled="true"\] \.atlas-frame\s*\{([^}]+)\}/)[1];
+ const color=key=>rule.match(new RegExp("--atlas-"+key+":\\s*(#[0-9a-f]{6})","i"))[1];
+ function luminance(hex){
+   return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+    .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+    .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+ }
+ function contrast(a,b){const x=luminance(color(a)),y=luminance(color(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+ for(const background of ["water","land"]){
+   for(const foreground of ["name","country","dot"])assert.ok(contrast(foreground,background)>=4.5,foreground+" / "+background);
+   assert.ok(contrast("border",background)>=3);
+ }
+ assert.match(css,/html\[data-oled="true"\] #map\.atlas-tile-dark \.leaflet-tile-pane\s*\{\s*filter: none;/);
+ assert.match(css,/html\[data-oled="true"\]\s*\{\s*--bg:#000000;/);
+});
