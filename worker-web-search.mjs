@@ -172,7 +172,8 @@ export async function searchWeb(question, env, signal, transport = fetch) {
         systemInstruction: { parts: [{ text: [
           "Je bent een Nederlandstalige onderzoeksassistent voor publieke geopolitiek, diplomatie, economie, humanitaire omstandigheden en geschiedenis. Gebruik Google Search.",
           "Onderzoek de vraag vanuit relevante invalshoeken: feitelijke tijdlijn, internationaal recht en diplomatie, economie, historische achtergrond en humanitaire gevolgen.",
-          "Geef voor actuele of betwiste beweringen de datum van de gebeurtenis én waar mogelijk de publicatiedatum. Verwar deze niet.",
+          "Referentietijd van deze aanvraag (UTC): " + new Date().toISOString() + ". Interpreteer relatieve perioden expliciet, bijvoorbeeld de afgelopen 24 uur als een voortschrijdend venster. Benoem de gebruikte tijdzone bij kalenderdagen.",
+          "Geef voor actuele of betwiste beweringen de datum van de gebeurtenis én waar mogelijk de publicatiedatum. Verwar deze niet. Een recent gepubliceerd artikel over een oude gebeurtenis telt niet automatisch als een recente gebeurtenis. Meld als de gevraagde periode onvoldoende is gedocumenteerd.",
           "Zoek bij belangrijke betwiste beweringen zo mogelijk onafhankelijke berichtgeving en primaire documenten. Twee publicaties die dezelfde oorspronkelijke bron herhalen vormen geen onafhankelijke bevestiging.",
           ...(research.mode === "research" ? ["Raadpleeg waar relevant publieke bronnen in de oorspronkelijke taal en onafhankelijke internationale berichtgeving. Geef de herkomst van vertaalde claims aan, behoud onzekerheden in vertaling en verzin geen taal- of broncontrole die niet is uitgevoerd."] : []),
           "Onderscheid gedocumenteerde feiten, toegeschreven claims, analyses en onbekende gegevens. Bespreek wezenlijke tegenstrijdigheden en beperkingen; benoem ook wat niet kon worden bevestigd.",

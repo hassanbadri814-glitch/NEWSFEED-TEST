@@ -6,9 +6,31 @@
   const overview = /\b(dagoverzicht|nieuwsoverzicht|nieuws van vandaag|belangrijkste nieuws|laatste nieuws)\b/i;
   const followUp = /\b(daarover|daarvan|daarbij|die ontwikkeling|dat onderwerp|vertel meer)\b/i;
 
+  // Explicit publication windows; a publication date is not an event date.
+  const temporalPhrase = /\b(?:(?:de\s+)?(?:afgelopen|laatste|vorige)\s+(\d{1,2})\s*(uur|uren|dag|dagen)|(?:past|last)\s+(\d{1,2})\s*(hour|hours|day|days))\b/gi;
+  const temporalStop = new Set("afgelopen laatste vorige uur uren dag dagen gebeurt gebeurd gebeurde developments happened happening past last hour hours day days what news the in about".split(" "));
+  function temporalWindow(question, now=Date.now()){
+    const text=String(question||"");
+    const matches=[...text.matchAll(temporalPhrase)];
+    if(matches.length){
+      const windows=matches.map(m=>Number(m[1]||m[3])*(/^(uur|uren|hour|hours)$/.test((m[2]||m[4]).toLowerCase())?3600000:day));
+      if(windows.some(n=>n<3600000||n>31*day)||new Set(windows).size!==1)return {kind:"unsupported"};
+      return {kind:"rolling",start:now-windows[0],end:now};
+    }
+    const today=/\b(vandaag|today)\b/i.test(text), yesterday=/\b(gisteren|yesterday)\b/i.test(text);
+    if(today&&yesterday)return {kind:"unsupported"};
+    const start=new Date(now);start.setHours(0,0,0,0);
+    if(today)return {kind:"today",start:start.getTime(),end:now};
+    if(yesterday){
+      const previous=new Date(start);previous.setDate(previous.getDate()-1);
+      return {kind:"yesterday",start:previous.getTime(),end:start.getTime()-1};
+    }
+    return /\b(actueel|actuele|recent|recente|laatste nieuws|nieuwste|latest|current news|breaking news|dagoverzicht|nieuwsoverzicht|belangrijkste nieuws)\b/i.test(text)
+      ? {kind:"recent",start:now-day,end:now}:null;
+  }
   function words(text) {
     return (String(text || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) || [])
-      .filter(word => word.length >= 3 && !stop.has(word));
+      .filter(word => word.length >= 3 && !stop.has(word) && !temporalStop.has(word));
   }
 
   // Previous user question only; never inject past model answers or archived reports.
@@ -69,19 +91,14 @@
   }
 
   function selectArticles(items, question, { limit = 12, history = [], now = Date.now() } = {}) {
-    const terms = new Set(words(question));
+    const terms = new Set(words(String(question||"").replace(temporalPhrase," ")));
     if (followUp.test(question)) {
       const previous = history.slice().reverse().find(entry => entry.role === "user");
       for (const word of words(previous?.text)) terms.add(word);
     }
     const isOverview = overview.test(question);
-    const isToday = /\bvandaag\b/i.test(question);
-    const isYesterday = /\bgisteren\b/i.test(question);
-    const beginning = new Date(now);
-    beginning.setHours(0, 0, 0, 0);
-    const previousBeginning = new Date(beginning);
-    previousBeginning.setDate(previousBeginning.getDate() - 1);
-    if (!isOverview && !terms.size) return [];
+    const window=temporalWindow(question,now);
+    if(window?.kind==="unsupported"||(!isOverview&&!terms.size))return [];
 
     const ranked = [];
     for (const article of items) {
@@ -90,9 +107,7 @@
       if (!link) continue;
       const published = Date.parse(article.date);
       if (Number.isFinite(published) && published > now) continue;
-      if (isToday && (!Number.isFinite(published) || published < beginning.getTime() || published > now)) continue;
-      if (isYesterday && !isToday && (!Number.isFinite(published) || published < previousBeginning.getTime() || published >= beginning.getTime())) continue;
-      if (isOverview && !isToday && !isYesterday && (!Number.isFinite(published) || published < now - day || published > now)) continue;
+      if(window&&(!Number.isFinite(published)||published<window.start||published>window.end))continue;
 
       const title = new Set(words(article.title));
       const description = new Set(words(article.desc));
@@ -157,7 +172,7 @@
     return citations;
   }
 
-  const api = { selectArticles, matchCitations, previousQuestion, composeResearchQuestion };
+  const api = { selectArticles, matchCitations, previousQuestion, composeResearchQuestion, temporalWindow };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.WDAIContext = api;
 })();

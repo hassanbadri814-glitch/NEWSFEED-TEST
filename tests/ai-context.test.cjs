@@ -93,3 +93,20 @@ test('web follow-up avoids partial or hidden context and leaves full-sized quest
   const long='x'.repeat(4000);
   assert.deepEqual(composeResearchQuestion(long,'Vorige vraag'),{message:long,usedContext:false});
 });
+
+test('rolling 24-hour news window rejects older, undated and future articles',()=>{
+  const {temporalWindow}=require('../ai-context.js');
+  const current=article('recent','Museum opent tentoonstelling',recent);
+  const items=[current,article('old','Museum opent zaal',older),article('undated','Museum nieuws',''),article('future','Museum opent gebouw',new Date(now+10000).toISOString()),article('irrelevant','Sport vandaag',recent)];
+  for(const question of ['Wat is er afgelopen 24 uur in het museum gebeurd?','What happened in the museum in the past 24 hours?']){
+    assert.deepEqual(temporalWindow(question,now),{kind:'rolling',start:now-86400000,end:now});
+    assert.deepEqual(selectArticles(items,question,{now}).map(x=>x.link),[current.link]);
+  }
+});
+test('explicit time windows reject unsupported or contradictory requests',()=>{
+  const {temporalWindow}=require('../ai-context.js');
+  assert.equal(temporalWindow('Museum afgelopen 99 dagen',now).kind,'unsupported');
+  assert.equal(temporalWindow('Museum vandaag en gisteren',now).kind,'unsupported');
+  assert.deepEqual(selectArticles([art],'Museum afgelopen 24 uur en afgelopen 2 dagen',{now}),[]);
+  assert.equal(temporalWindow('Hoe werkt een museum?',now),null);
+});

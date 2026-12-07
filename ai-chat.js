@@ -1423,6 +1423,7 @@
       return;
     }
     var message=composed.message;
+    var freshness=WDAIContext.temporalWindow(originalQuestion);
     if(follow)follow.checked=false;
     var history = AI.history.slice(-6).map(function(turn){
       return { role: turn.role, text: String(turn.text || "").slice(0, 4000) };
@@ -1447,9 +1448,13 @@
 
     try {
       if (!webSearch) articles = await WDAIAccess.withAbort(buildArticleContext(message, MAX_ARTICLES, history), signal);
-      var cacheKey = hashMessage(JSON.stringify([message, history, articles, webSearch, "research-v1"]));
+      // Never send an empty current-news context to the legacy model as if it were current evidence.
+      if(!webSearch&&freshness&&(!articles.length||freshness.kind==="unsupported")){
+        throw new Error(freshness.kind==="unsupported"?"De gevraagde periode is niet eenduidig. Kies één periode.":"Geen passende gedateerde publicaties in de gevraagde periode in de lokale nieuwscontext. Dit betekent niet dat er niets is gebeurd. Gebruik internetonderzoek zodra de live dienst beschikbaar is.");
+      }
+      var cacheKey = hashMessage(JSON.stringify([message, history, articles, webSearch, "research-v2"]));
       var cached = responseCache[cacheKey];
-      if (!webSearch && cached && (Date.now() - cached.t) < CACHE_MAX_AGE && cacheKey.indexOf(DAYOVERVIEW_CACHE_PREFIX) !== 0){
+      if (!webSearch && !freshness && cached && (Date.now() - cached.t) < CACHE_MAX_AGE && cacheKey.indexOf(DAYOVERVIEW_CACHE_PREFIX) !== 0){
         LOG("Antwoord uit cache");
         AI.streaming.text = cached.text;
         updateStreamingDom(cached.text);
@@ -1470,9 +1475,9 @@
       LOG("Verstuur met", articles.length, "artikelen (streaming)");
 
       var payload = webSearch ? { message: message, webSearch: true, stream: false } : {
-        message: message,
+        message: freshness ? "Beantwoord uitsluitend op basis van de aangeleverde gedateerde publicaties. Publicatiedatum is niet gebeurtenisdatum. Benoem ontbrekende informatie en beperkingen; geen onbevestigde actuele claims.\n\n"+message : message,
         articles: articles,
-        history: history,
+        history: freshness ? [] : history,
         clientDate: new Date().toISOString(),
         stream: true
       };
@@ -1529,7 +1534,7 @@
       if (AI.history.length > 80) AI.history = AI.history.slice(-80);
       saveHistory();
 
-      if (!webSearch) responseCache[cacheKey] = {
+      if (!webSearch && !freshness) responseCache[cacheKey] = {
         text: finalText,
         sources: sources,
         provider: AI.streaming.provider || "",
@@ -1721,7 +1726,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.46",
+    version: "v1.47",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

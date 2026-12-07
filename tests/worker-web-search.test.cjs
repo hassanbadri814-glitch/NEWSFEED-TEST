@@ -166,3 +166,14 @@ test('truncated and blocked primary model output is not presented as completed r
     assert.equal(calls,1);
   }
 });
+
+test('grounded research explicitly anchors relative time and distinguishes event from publication',async()=>{
+  const {searchWeb}=await import('../worker-web-search.mjs');
+  await searchWeb('Wat is er afgelopen 24 uur in het culturele nieuws gebeurd?',env,signal,async(_url,options)=>{
+    const text=JSON.parse(options.body).systemInstruction.parts[0].text;
+    assert.match(text,/Referentietijd van deze aanvraag \(UTC\): \d{4}-\d{2}-\d{2}T/);
+    assert.match(text,/voortschrijdend venster/);
+    assert.match(text,/oude gebeurtenis/);
+    return Response.json({candidates:[]});
+  });
+});
