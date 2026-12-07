@@ -1702,6 +1702,10 @@
       if(button)button.disabled=false;
       // Preserve a previously confirmed mode on a transient connection error.
       // An explicit false from the worker overrides the previous result.
+      if(IS_APEX&&snapshot.freeResearch===true){
+        const detail=control.querySelector("small");
+        if(detail)detail.textContent="Gratis publieke bronnen · AI-indeling binnen gratis quotum";
+      }
       if(snapshot.web!==null){
         control.hidden=!snapshot.web;
         if(!IS_APEX&&!snapshot.web&&$("aiWebSearch"))$("aiWebSearch").checked=false;
