@@ -270,9 +270,9 @@ test('free search still delivers source links when the optional AI model fails',
  let modelCalls=0,searchCalls=0;
  const result=await searchWeb('Laatste 24 uur economie',{FREE_RESEARCH_ENABLED:'true',FREE_AI_ENABLED:'true',FREE_AI:{run:async()=>{modelCalls++;throw Error('quota')}}},signal,async(url)=>{
   searchCalls++;assert.equal(new URL(url).hostname,'api.gdeltproject.org');
-  return Response.json({articles:[{url:'https://example.org/news',title:'Economic headline',seendate:seen}]});
+  return Response.json({articles:[{url:'https://example.org/news',title:'Economic headline',seendate:seen},{url:'https://example.net/report',title:'Economic report',seendate:seen}]});
  });
- assert.equal(modelCalls,1);assert.equal(searchCalls,1);assert.equal(result.sources.length,1);assert.equal(result.research.freeClassification,'unavailable');assert.match(result.response,/Geen betaalde terugval/);
+ assert.equal(modelCalls,1);assert.equal(searchCalls,1);assert.equal(result.sources.length,2);assert.equal(result.research.freeClassification,'unavailable');assert.match(result.response,/Geen betaalde terugval/);
 });
 
 test('topic RSS discovers current matching results in two editions without Gemini',async()=>{
@@ -320,4 +320,16 @@ test('actual device query with 24vuur does not send the typo as a mandatory news
  });
  assert.equal(result.sources.length,1);
  assert.equal(result.sources[0].link,'https://example.org/aid');
+});
+
+test('a single public headline is not presented as a thematic overview or event-location verification',async()=>{
+ const {searchWeb}=await import('../worker-web-search.mjs');
+ const seen=new Date(Date.now()-60000).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+ const result=await searchWeb('Laatste 24 uur cultuur',{FREE_RESEARCH_ENABLED:'true',FREE_AI_ENABLED:'true',FREE_AI:{run:async()=>assert.fail('Unnecessary model call')}},signal,async()=>Response.json({articles:[{url:'https://example.org/news',title:'Museum in another city mentions culture',seendate:seen}]}));
+ assert.equal(result.sources.length,1);
+ assert.equal(result.research.freeClassification,'insufficient_sources');
+ assert.equal(result.model,'');
+ assert.match(result.response,/één bronverwijzing/);
+ assert.match(result.response,/geen vaststelling van de plaats of datum/);
+ assert.doesNotMatch(result.response,/AI-thematische indeling \(op basis van titels\)/);
 });
