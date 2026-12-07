@@ -105,3 +105,24 @@ test("OLED atlas preserves readable labels, boundaries and unfiltered street til
  assert.match(css,/html\[data-oled="true"\] #map\.atlas-tile-dark \.leaflet-tile-pane\s*\{\s*filter: none;/);
  assert.match(css,/html\[data-oled="true"\]\s*\{\s*--bg:#000000;/);
 });
+
+test("SI event evidence retains direct source links, deduplicates and never guesses a source",()=>{
+  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+  const source=fs.readFileSync(path.join(__dirname,"../map-v11.10.js"),"utf8");
+  const body=source.slice(source.indexOf("  function eventEvidence("),source.indexOf("  function openDetail("));
+  const evidence=vm.runInNewContext(body+";eventEvidence",{window:{WDNewsProvenance:provenance},Date,Set});
+  const now=Date.parse("2026-12-07T12:00:00Z");
+  const rows=evidence({url:"https://example.org/article?utm_source=x",source:"Redactie",date:"2026-12-07T11:00:00Z",
+    evidence:[{link:"https://example.org/article",publisher:"Kopie"},
+      {link:"https://example.net/story",publisher:"Andere redactie",date:"2026-12-08"},
+      {link:"javascript:alert(1)",publisher:"Ongeldig"},{link:"https://u:p@example.net/",publisher:"Ongeldig"}],
+    sources:[{name:"Zonder bronlink"}]},now);
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].link,"https://example.org/article");
+  assert.equal(rows[0].publisher,"Redactie");
+  assert.equal(rows[0].publishedAt,"2026-12-07T11:00:00.000Z");
+  assert.equal(rows[1].publishedAt,null);
+  assert.equal(evidence({title:"Geen bron"},now).length,0);
+  assert.doesNotMatch(body,/slice\(0, 20\)|needle|State\.items/);
+  assert.match(source,/Publicatiedatum is geen gebeurtenisdatum/);
+});
