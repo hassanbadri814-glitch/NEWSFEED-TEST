@@ -142,3 +142,24 @@ test('busy domains leave room for other feeds and all configured feeds are proce
   assert.equal(started[3], feeds[2].url);
   assert.equal(started.length, feeds.length);
 });
+
+test('news reset cancels outstanding rendering and releases old image observers',()=>{
+  const s=readFileSync(join(__dirname,'../news-v27.js'),'utf8');
+  const start=s.indexOf('  let _renderChunkTimer = null;');
+  const end=s.indexOf('  const renderNewsChunked',start);
+  assert.ok(start>=0&&end>start);
+  const cancelled=[],grid={innerHTML:'old cards'};
+  let disconnected=0;
+  const ctx={imageObserver:{disconnect(){disconnected++;}},cancelAnimationFrame:id=>cancelled.push(id),grid};
+  vm.runInNewContext(s.slice(start,end)+';_renderChunkTimer=0;resetNewsRender(grid);resetNewsRender(grid);',ctx);
+  assert.deepEqual(cancelled,[0]);assert.equal(disconnected,2);assert.equal(grid.innerHTML,'');
+});
+test('news cards receive their original handlers before progressive insertion',()=>{
+  const s=readFileSync(join(__dirname,'../news-v27.js'),'utf8');
+  const start=s.indexOf('const renderNewsChunked');
+  const end=s.indexOf('const bindCardEvents',start);
+  const render=s.slice(start,end);
+  assert.ok(render.indexOf('bindCardEvents(article,it)')>=0);
+  assert.ok(render.indexOf('bindCardEvents(article,it)')<render.indexOf('fragment.appendChild(article)'));
+  assert.ok(!render.includes('bindCardEvents(list)'));
+});

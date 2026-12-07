@@ -59,3 +59,15 @@ test('topic groups keep all items and sort verified publication times before mis
   assert.equal(groups.flatMap(g=>g.items).length,rows.length);
   assert.equal(publicationTime(rows[2],now),null);
 });
+
+test('chronological sort reads each publication date once and preserves existing ordering and input',()=>{
+  const {sortNewest,publicationTime}=require('../news-provenance.js');
+  const now=Date.parse('2026-12-07T12:00:00Z');
+  let reads=0;
+  const rows=Array.from({length:2000},(_,i)=>({link:'article-'+String(i).padStart(4,'0'),get date(){reads++;return i%7===0?'':i%11===0?'2026-12-08':new Date(now-(i%73)*1000).toISOString();}}));
+  const result=sortNewest(rows,now);
+  assert.equal(reads,rows.length);
+  const old=[...rows].sort((a,b)=>(publicationTime(b,now)??-Infinity)-(publicationTime(a,now)??-Infinity)||a.link.localeCompare(b.link));
+  assert.deepEqual(result.map(x=>x.link),old.map(x=>x.link));
+  assert.equal(rows[0].link,'article-0000');
+});

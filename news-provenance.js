@@ -121,6 +121,11 @@
     const time=dateValue(article?.date);
     return time!==null&&time<=now?time:null;
   }
+  // Parse each publication date once per sort, rather than twice per comparison.
+  function sortNewest(items,now=Date.now()){
+    return items.map(article=>({article,time:publicationTime(article,now)??-Infinity,link:String(article.link||"")}))
+      .sort((a,b)=>b.time-a.time||a.link.localeCompare(b.link)).map(row=>row.article);
+  }
   function groupTopics(items,now=Date.now()){
     const groups=new Map();
     for(const article of items){
@@ -128,11 +133,11 @@
       if(!groups.has(topic.id))groups.set(topic.id,{id:topic.id,label:topic.label,items:[]});
       groups.get(topic.id).items.push(article);
     }
-    const newest=article=>publicationTime(article,now)??-Infinity;
-    for(const group of groups.values())group.items.sort((a,b)=>newest(b)-newest(a)||String(a.link||"").localeCompare(String(b.link||"")));
-    return [...groups.values()].sort((a,b)=>(a.id==="other")-(b.id==="other")||newest(b.items[0])-newest(a.items[0])||a.id.localeCompare(b.id));
+    for(const group of groups.values())group.items=sortNewest(group.items,now);
+    return [...groups.values()].map(group=>({group,time:publicationTime(group.items[0],now)??-Infinity}))
+      .sort((a,b)=>(a.group.id==="other")-(b.group.id==="other")||b.time-a.time||a.group.id.localeCompare(b.group.id)).map(row=>row.group);
   }
-  const api = { articleKey, mergeArticles, mergeReferences, classifyTopic, publicationTime, groupTopics };
+  const api = { articleKey, mergeArticles, mergeReferences, classifyTopic, publicationTime, sortNewest, groupTopics };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.WDNewsProvenance = api;
 })();
