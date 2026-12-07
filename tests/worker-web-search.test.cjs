@@ -223,3 +223,28 @@ test('free public research labels encyclopedia context separately and rejects un
  assert.equal(calls,2);assert.equal(r.sources[0].link,'https://nl.wikipedia.org/wiki/Rome');assert.match(r.response,/geen actuele nieuwsbron/);
  await assert.rejects(searchWeb('Laatste 30 dagen Jemen',{FREE_RESEARCH_ENABLED:'true'},signal,async()=>assert.fail()),e=>e.reason==='FREE_QUERY');
 });
+
+test('keyless RSS fallback returns dated matching sources when GDELT is limited',async()=>{
+ const {searchWeb}=await import('../worker-web-search.mjs');
+ const date=new Date(Date.now()-60000).toUTCString();
+ const xml='<rss version="2.0"><channel><item><title>Nieuws over Jemen &amp; hulp</title><link>https://example.org/yemen</link><pubDate>'+date+'</pubDate></item><item><title>Other topic</title><link>https://example.org/other</link><pubDate>'+date+'</pubDate></item></channel></rss>';
+ const hosts=[];
+ const result=await searchWeb('Wat is er de afgelopen 24 uur in Jemen gebeurd?',{FREE_RESEARCH_ENABLED:'true',FREE_FEEDS_ENABLED:'true'},signal,async(url,options)=>{
+   const host=new URL(url).hostname;hosts.push(host);
+   assert.equal(options.headers['x-goog-api-key'],undefined);
+   assert.equal(options.redirect,'error');
+   if(host==='api.gdeltproject.org')return new Response('limited',{status:429});
+   if(host==='feeds.nos.nl')return new Response(xml);
+   return new Response('offline',{status:503});
+ });
+ assert.equal(hosts.length,4);assert.equal(result.sources.length,1);assert.equal(result.sources[0].link,'https://example.org/yemen');
+ assert.match(result.response,/NOS, publicatiedatum volgens RSS/);assert.match(result.response,/GDELT: limited/);assert.match(result.response,/geen AI-analyse uitgevoerd/);
+});
+test('RSS parser rejects entity declarations, irrelevant topics, undated and stale entries',async()=>{
+ const {parsePublicNewsFeed}=await import('../worker-web-search.mjs');const now=Date.now();
+ const item=(title,date,link='https://example.org/article')=>'<item><title>'+title+'</title><link>'+link+'</link><pubDate>'+date+'</pubDate></item>';
+ const wrap=x=>'<rss><channel>'+x+'</channel></rss>';
+ assert.deepEqual(parsePublicNewsFeed('<!DOCTYPE rss>'+wrap(item('Yemen',new Date(now-1000).toUTCString())),'Yemen',now,24),[]);
+ assert.deepEqual(parsePublicNewsFeed(wrap(item('Yemen','')+item('Yemen',new Date(now-172800000).toUTCString())+item('Rome',new Date(now-1000).toUTCString())+item('Yemen',new Date(now-1000).toUTCString(),'http://example.org/')),'Yemen',now,24),[]);
+ assert.equal(parsePublicNewsFeed(wrap(item('Jemen',new Date(now-1000).toUTCString())),'Yemen',now,24).length,1);
+});
