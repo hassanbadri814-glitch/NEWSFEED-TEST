@@ -436,11 +436,15 @@ export async function searchPublicSources(question,env,signal,transport=fetch) {
     throw error;
   }
   const research=planResearch(question);
-  const classification=await analyzeFreeSources(sources,env,signal);
+  // One headline does not justify a thematic overview or an extra model call.
+  const classification=sources.length===1
+    ? {status:"insufficient_sources",groups:[]}
+    : await analyzeFreeSources(sources,env,signal);
   if(signal?.aborted)throw new GroundedProviderError(504,"TIMEOUT");
-  const themes=classification.status==="classified"?["AI-thematische indeling (op basis van titels):",...classification.groups.map(g=>PUBLIC_THEMES[g.theme]+": "+g.ids.map(id=>"["+id+"]").join(", "))]:classification.status!=="disabled"?["AI-indeling niet beschikbaar; uitsluitend bronnen getoond. Geen betaalde terugval."]:[];
+  const themes=classification.status==="insufficient_sources"?["Beperkte zoekdekking: één bronverwijzing. Geen thematische AI-indeling uitgevoerd; meerdere publicaties of onafhankelijke bevestiging ontbreken."]:classification.status==="classified"?["AI-thematische indeling (op basis van titels):",...classification.groups.map(g=>PUBLIC_THEMES[g.theme]+": "+g.ids.map(id=>"["+id+"]").join(", "))]:classification.status!=="disabled"?["AI-indeling niet beschikbaar; uitsluitend bronnen getoond. Geen betaalde terugval."]:[];
   const response=["Gratis bronnenonderzoek: "+topic,
     recent?"Zoekvenster: afgelopen "+hours+" uur (UTC).":"Nieuwsvenster: afgelopen 7 dagen, aangevuld met achtergrond indien beschikbaar.",
+    ...(recent?["De zoekterm is een onderwerpfilter, geen vaststelling van de plaats of datum van de beschreven gebeurtenis."]:[]),
     ...lines,
     ...themes,
     ...(feeds.length?["Bronstatus: "+sourceStatus.map(f=>f.provider+": "+(f.status==="ok"&&Number.isInteger(f.matches)?f.matches+" passende titels":f.status)).join(" · ")]:[]),
