@@ -9,12 +9,27 @@
 
   function availableSnapshots(records, now = Date.now()) {
     const cutoff = now - 7 * DAY_MS;
-    return records.filter(record => {
+    return (Array.isArray(records) ? records : []).filter(record => {
       if (!record || typeof record.date !== "string" || !Number.isFinite(record.timestamp)) return false;
-      const day = Date.parse(record.date + "T00:00:00Z");
+      const day = strictDay(record.date);
       return Number.isFinite(day) && day <= cutoff && record.timestamp <= cutoff &&
-        record.byGid && Object.keys(record.byGid).length > 0;
+        record.byGid && typeof record.byGid === "object" && !Array.isArray(record.byGid) && Object.keys(record.byGid).length > 0;
     }).sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  // A slow or broken local store must not prevent the reviewed archive from opening.
+  async function boundedRead(read, timeoutMs = 5000) {
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.resolve().then(read),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("Historische gegevens laden duurde te lang")), timeoutMs);
+        })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function normalize(name) {
@@ -151,7 +166,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType, archiveColors, archiveCoverage, archiveComparisonCoverage };
+    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType, archiveColors, archiveCoverage, archiveComparisonCoverage, boundedRead };
     return;
   }
 
@@ -441,7 +456,11 @@
     legend.hidden = true;
     archiveStatus.textContent = "";
     status.textContent = "Momentopnamen laden…";
-    const [archive, local] = await Promise.allSettled([loadArchive(), window.ConsensusHistory?.listSnapshots() || []]);
+    for (const select of [dataset, from, to, actor]) select.disabled = true;
+    const [archive, local] = await Promise.allSettled([
+      boundedRead(loadArchive),
+      boundedRead(() => window.ConsensusHistory?.listSnapshots() || [])
+    ]);
     if (generation !== loadGeneration) return;
     localSnapshots = local.status === "fulfilled" ? availableSnapshots(local.value) : [];
     archiveSnapshots = archive.status === "fulfilled" ? archive.value : [];
@@ -453,6 +472,7 @@
     archiveStatus.textContent = archive.status === "rejected" ? "Het gedeelde kaartenarchief is tijdelijk onbereikbaar."
       : archiveSnapshots.length < 2 ? "Het gedeelde archief heeft nog geen twee beoordeelde peildatums."
       : "Dekking historisch archief: " + regions.join(" · ") + ". Andere gebieden zijn niet opgenomen; ontbrekende gegevens betekenen niet dat er geen verandering was.";
+    if (local.status === "rejected") archiveStatus.textContent += " Lokale momentopnamen zijn tijdelijk niet beschikbaar.";
     loading = false;
     chooseSnapshots();
   });
