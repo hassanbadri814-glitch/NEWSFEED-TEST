@@ -1568,3 +1568,39 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 @media(min-width:700px){#viewVod .vod-sidebar{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:370px){.wd-iptv-field{flex-basis:100%}#viewVod .vod-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#viewAi .ai-input-wrap{gap:.3rem}}
 @media(prefers-reduced-motion:reduce){.vod-poster,.iptv-ch,.iptv-group-item{transition:none!important}.vod-skeleton-img,.vod-skeleton-line{animation:none!important}}
+
+/* Premium material palettes: app chrome only; preserve semantic map and status colors. */
+html[data-accent="titanium"]{--amber:#c1cedd;--amber-2:#f0f5ff;--amber-3:#758495;--accent-glow:rgba(193,206,221,.22);--accent-glow-strong:rgba(193,206,221,.35)}
+html[data-accent="crimson"]{--amber:#ff7486;--amber-2:#ffd4d9;--amber-3:#9b3046;--accent-glow:rgba(255,116,134,.23);--accent-glow-strong:rgba(255,116,134,.36)}
+html[data-accent="aurora"]{--amber:#c6a9ff;--amber-2:#eee5ff;--amber-3:#7860a9;--accent-glow:rgba(198,169,255,.22);--accent-glow-strong:rgba(198,169,255,.36)}
+html[data-accent="titanium"]:not(.light):not([data-oled="true"]){--bg:#090b0e;--bg-2:#12161c;--bg-3:#1d242d;--card:#161b22;--card-hover:#242d37;--line:#28313c;--line-2:#414d5b;--ink:#eff3f9;--ink-2:#b7c3d0;--ink-3:#94a2b3}
+html[data-accent="crimson"]:not(.light):not([data-oled="true"]){--bg:#110a0e;--bg-2:#1d1118;--bg-3:#30202a;--card:#251821;--card-hover:#38242e;--line:#3c2935;--line-2:#634653;--ink:#fff1f4;--ink-2:#d5bfc9;--ink-3:#bba2af}
+html[data-accent="aurora"]:not(.light):not([data-oled="true"]){--bg:#0e0b19;--bg-2:#181325;--bg-3:#292039;--card:#211a30;--card-hover:#332746;--line:#3a2f4d;--line-2:#58496e;--ink:#f4edff;--ink-2:#cfc3e2;--ink-3:#b0a1c8}
+html.light[data-accent="titanium"]{--amber:#46576b;--amber-2:#8794a2;--amber-3:#283a4e}
+html.light[data-accent="crimson"]{--amber:#a62340;--amber-2:#df7185;--amber-3:#76152b}
+html.light[data-accent="aurora"]{--amber:#624394;--amber-2:#9d83cb;--amber-3:#452c73}
+html[data-accent="titanium"] .wd-launch,html[data-accent="crimson"] .wd-launch,html[data-accent="aurora"] .wd-launch{border-top-color:var(--amber);background:linear-gradient(145deg,var(--card-hover),var(--card) 54%,var(--bg-2))}
+.accent-dot[data-color="titanium"],.accent-preview[data-color="titanium"]{background:linear-gradient(135deg,#242b33,#f0f5ff 45%,#758495 52%,#20262e);color:#c1cedd}
+.accent-dot[data-color="crimson"],.accent-preview[data-color="crimson"]{background:linear-gradient(135deg,#9b3046,#f0f5ff 42%,#ff7486 50%,#541624);color:#ff7486}
+.accent-dot[data-color="aurora"],.accent-preview[data-color="aurora"]{background:linear-gradient(135deg,#392755,#eee5ff 42%,#c6a9ff 50%,#533a80);color:#c6a9ff}
+.accent-dots-grid.open{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));justify-items:center;gap:.65rem}
+.accent-dot{width:44px;height:44px}
+.wd-palette-name{margin-left:auto;color:var(--ink-2);font-size:.72rem}
+.accent-picker-row:focus-visible,.accent-dot:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+.header .brand-text .name{background:none;-webkit-text-fill-color:var(--ink);color:var(--ink);filter:none}
+.header,.bottom-tabs{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg-2)}
+.header::after{opacity:.42}
+#viewNews .news-card{border-radius:13px;border-color:var(--line-2);box-shadow:none}
+#viewNews .card-title{font-family:system-ui,sans-serif;font-weight:720;line-height:1.4}
+#viewNews .card-desc{line-height:1.5}
+#viewNews .card-meta{color:var(--ink-2)}
+#viewNews .card-action,#viewNews .card-fav{min-width:40px;min-height:40px}
+#viewNews .news-card.read{opacity:.83}
+#viewNews .news-card:hover{transform:none;box-shadow:none}
+#viewMap .atlas-header .wd-module-heading{flex:1}
+#viewMap .atlas-header .wd-module-heading h2{margin:.16rem 0 0;font:780 1.15rem/1.3 system-ui,sans-serif;letter-spacing:.015em}
+.wd-history-heading{border-bottom:1px solid var(--line);padding-bottom:.55rem}
+.wd-history-heading h2{margin-top:.2rem;font-family:system-ui,sans-serif}
+.wd-history-note{line-height:1.5;border:1px solid var(--line-2);background:var(--bg-2);border-radius:8px;padding:.55rem}
+@media (hover:none){.news-card:hover,.vod-poster:hover,.iptv-ch:hover{transform:none;box-shadow:none}.news-card:hover .card-thumb img{transform:none}}
+@media(prefers-reduced-motion:reduce){.news-card,.card-thumb img,.accent-dot,.header,.bottom-tabs{transition:none!important}}

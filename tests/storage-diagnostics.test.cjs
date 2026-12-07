@@ -64,3 +64,21 @@ for(const name of ['config.js', 'index.html']) {
     assert.equal(window.__wdLogBuffer.length,500);
   });
 }
+
+test('debug panel coalesces rendering and skips hidden views',()=>{
+ const html=source('index.html');
+ const start=html.indexOf('  var MAX_ENTRIES = 500;\n  var debugFrame');
+ const end=html.indexOf('  function fmtTime()',start);
+ assert.ok(start>=0&&end>start);
+ let visible=false,renders=0;
+ const queue=[];
+ const ctx={logEl:{},panel:{classList:{contains:()=>visible}},document:{hidden:false},requestAnimationFrame:fn=>{queue.push(fn);return queue.length;},render:()=>renders++};
+ vm.runInNewContext(html.slice(start,end),ctx);
+ for(let i=0;i<100;i++)ctx.scheduleDebugRender();
+ assert.equal(queue.length,0);
+ visible=true;
+ for(let i=0;i<100;i++)ctx.scheduleDebugRender();
+ assert.equal(queue.length,1);
+ queue.shift()();assert.equal(renders,1);
+ ctx.scheduleDebugRender();visible=false;queue.shift()();assert.equal(renders,1);
+});

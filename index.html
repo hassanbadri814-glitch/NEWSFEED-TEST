@@ -45,7 +45,7 @@ if (androidAppVersion) {
     var ac = localStorage.getItem("wardesk_accent_color") || "goud";
     var map = { amber:"goud", blue:"saffier", green:"smaragd", red:"koraal", mono:"parel" };
     if (map[ac]) { ac = map[ac]; try{ localStorage.setItem("wardesk_accent_color", ac); }catch(e){} }
-    if (["goud","saffier","smaragd","kobalt","koraal","parel"].indexOf(ac) < 0) ac = "goud";
+    if (["goud","saffier","smaragd","kobalt","koraal","parel","titanium","crimson","aurora"].indexOf(ac) < 0) ac = "goud";
     if (["small","medium","large","xlarge"].indexOf(fs) < 0) fs = "medium";
     document.documentElement.setAttribute("data-font-size", fs);
     document.documentElement.setAttribute("data-accent", ac);
@@ -132,7 +132,7 @@ if (androidAppVersion) {
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=17.6">
+<link rel="stylesheet" href="styles.css?v=17.7">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -271,7 +271,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
   <section class="view" id="viewMap" role="tabpanel" aria-labelledby="tabMap" hidden>
     <div class="map-page">
       <header class="atlas-header">
-        <h2>Wereldatlas</h2>
+        <div class="wd-module-heading"><span class="wd-eyebrow">WAR DESK / ATLAS</span><h2>Wereldatlas</h2></div>
         <form class="atlas-search" id="atlasSearchForm" role="search" aria-label="Plaatsen zoeken">
           <label for="atlasSearch" class="atlas-sr-only">Zoek een land of stad</label>
           <span class="atlas-search-icon" aria-hidden="true">⌕</span>
@@ -306,14 +306,14 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         </div>
       </div>
       <section id="territoryPanel" class="territory-card" aria-labelledby="territoryTitle" hidden>
-        <h2 id="territoryTitle">Terreinwinst en -verlies</h2>
+        <div class="wd-history-heading"><span class="wd-eyebrow">Historische vergelijking</span><h2 id="territoryTitle">Terreinwinst en -verlies</h2></div>
         <div class="territory-filters">
           <label>Gegevens <select id="territoryDataset" disabled></select></label>
           <label>Van <select id="territoryFrom" disabled></select></label>
           <label>Tot <select id="territoryTo" disabled></select></label>
           <label>Partij <select id="territoryActor" disabled></select></label>
         </div>
-        <p class="territory-note">Bij elke wijziging staan de bronnen voor beide peildatums. In het beoordeelde historische archief is blauw winst en rood verlies voor de gekozen partij. Gegeneraliseerde grenzen, geen exacte historische frontlijn.</p>
+        <p class="territory-note wd-history-note">Bij elke wijziging staan de bronnen voor beide peildatums. In het beoordeelde historische archief is blauw winst en rood verlies voor de gekozen partij. Gegeneraliseerde grenzen, geen exacte historische frontlijn.</p>
         <p id="territoryArchiveStatus" class="territory-note"></p>
         <p id="territoryStatus" class="territory-note" role="status"></p>
         <ul id="territoryLegend" class="territory-legend" hidden>
@@ -552,8 +552,8 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         <button class="sheet-item active" id="viewCards">Kaarten</button>
         <button class="sheet-item" id="viewList">Lijst</button>
       </div>
-      <div class="accent-picker-row" id="accentPickerRow" role="button" tabindex="0" style="margin-top:.6rem">
-        <span class="accent-label">Accentkleur</span>
+      <div class="accent-picker-row" id="accentPickerRow" role="button" tabindex="0" aria-expanded="false" aria-controls="accentDotsGrid" style="margin-top:.6rem">
+        <span class="accent-label">Kleur &amp; materiaal</span><span id="wdPaletteName" class="wd-palette-name">Goud</span>
         <span class="accent-preview" id="accentPreview" data-color="goud"></span>
         <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="6 9 12 15 18 9"/></svg>
       </div>
@@ -564,6 +564,9 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         <button class="accent-dot" data-color="kobalt" aria-label="Kobalt"></button>
         <button class="accent-dot" data-color="koraal" aria-label="Koraal"></button>
         <button class="accent-dot" data-color="parel" aria-label="Parel"></button>
+        <button class="accent-dot" data-color="titanium" aria-label="Titanium · zwart en chroom"></button>
+        <button class="accent-dot" data-color="crimson" aria-label="Crimson · rood en chroom"></button>
+        <button class="accent-dot" data-color="aurora" aria-label="Aurora · violet en zilver"></button>
       </div>
       <div class="segmented font-segmented" style="margin-top:.6rem">
         <button class="sheet-item" data-font="small" onclick="if(window.__setFontSize)window.__setFontSize('small')">Aa Klein</button>
@@ -722,7 +725,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     });
   };
   window.__setAccentColor = function(color){
-    if(["goud","saffier","smaragd","kobalt","koraal","parel"].indexOf(color) < 0) return;
+    if(["goud","saffier","smaragd","kobalt","koraal","parel","titanium","crimson","aurora"].indexOf(color) < 0) return;
     document.documentElement.setAttribute("data-accent", color);
     if(window.WDStorage) WDStorage.set("accent_color", color);
     document.querySelectorAll("[data-color]").forEach(function(b){
@@ -730,7 +733,9 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     });
     var prev = document.getElementById("accentPreview");
     if(prev) prev.setAttribute("data-color", color);
-    var names = {goud:"Goud", saffier:"Saffier", smaragd:"Smaragd", kobalt:"Kobalt", koraal:"Koraal", parel:"Parel"};
+    var names = {goud:"Goud", saffier:"Saffier", smaragd:"Smaragd", kobalt:"Kobalt", koraal:"Koraal", parel:"Parel",titanium:"Titanium",crimson:"Crimson",aurora:"Aurora"};
+    var name=document.getElementById("wdPaletteName");if(name)name.textContent=names[color]||color;
+    document.querySelectorAll(".accent-dot").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.color===color));});
     if(window.showToast) window.showToast("Thema: " + (names[color] || color));
   };
   window.__isOledActive = function(){
@@ -757,6 +762,8 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
     });
     var prev = document.getElementById("accentPreview");
     if(prev) prev.setAttribute("data-color", ac);
+    var paletteName=document.getElementById("wdPaletteName");
+    document.querySelectorAll(".accent-dot").forEach(function(b){var active=b.dataset.color===ac;b.setAttribute("aria-pressed",String(active));if(active&&paletteName)paletteName.textContent=b.getAttribute("aria-label").split(" · ")[0];});
     var oledRow = document.getElementById("toggleOledRow");
     if(oledRow) oledRow.classList.toggle("active", window.__isOledActive());
 
@@ -767,7 +774,9 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         e.stopPropagation();
         var isOpen = dotsGrid.classList.toggle("open");
         pickerRow.classList.toggle("open", isOpen);
+        pickerRow.setAttribute("aria-expanded",String(isOpen));
       });
+      pickerRow.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();pickerRow.click();}});
     }
     document.querySelectorAll(".accent-dot").forEach(function(b){
       b.addEventListener("click", function(e){
@@ -775,7 +784,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         window.__setAccentColor(b.dataset.color);
         setTimeout(function(){
           if(dotsGrid) dotsGrid.classList.remove("open");
-          if(pickerRow) pickerRow.classList.remove("open");
+          if(pickerRow){pickerRow.classList.remove("open");pickerRow.setAttribute("aria-expanded","false");}
         }, 250);
       });
     });
@@ -783,7 +792,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
       if(!dotsGrid || !pickerRow) return;
       if(dotsGrid.contains(e.target) || pickerRow.contains(e.target)) return;
       dotsGrid.classList.remove("open");
-      pickerRow.classList.remove("open");
+      pickerRow.classList.remove("open");pickerRow.setAttribute("aria-expanded","false");
     });
 
     var notifRow = document.getElementById("toggleNotificationsRow");
@@ -809,14 +818,18 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
   window.__wdLog = [];
   var logEl = null, panel = null;
   var MAX_ENTRIES = 500;
-
+  var debugFrame=null;
+  function scheduleDebugRender(){
+    if(!logEl||!panel?.classList.contains("show")||document.hidden||debugFrame!==null)return;
+    debugFrame=requestAnimationFrame(function(){debugFrame=null;if(panel?.classList.contains("show")&&!document.hidden)render();});
+  }
   function fmtTime(){ return new Date().toTimeString().slice(0,8); }
 
   function add(type, msg){
     var entry = { time: fmtTime(), type: type, msg: typeof msg === "string" ? msg : String(msg) };
     window.__wdLog.push(entry);
     if(window.__wdLog.length > MAX_ENTRIES) window.__wdLog.shift();
-    if(logEl) render();
+    scheduleDebugRender();
   }
 
   function render(){
@@ -861,6 +874,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
 
   document.addEventListener("DOMContentLoaded", function(){
     if(DEBUG){
+      document.addEventListener("visibilitychange",scheduleDebugRender);
       document.documentElement.classList.add("wd-debug-on");
       logEl = document.getElementById("wdDebugLog");
       panel = document.getElementById("wdDebugPanel");
@@ -868,14 +882,14 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
       if(document.getElementById("wdDebugBtn")){
         document.getElementById("wdDebugBtn").addEventListener("click", function(){
           panel.classList.toggle("show");
-          render();
+          scheduleDebugRender();
         });
       }
       if(document.getElementById("wdDebugClose")){
         document.getElementById("wdDebugClose").addEventListener("click", function(){ panel.classList.remove("show"); });
       }
       if(document.getElementById("wdDebugClear")){
-        document.getElementById("wdDebugClear").addEventListener("click", function(){ window.__wdLog=[]; render(); });
+        document.getElementById("wdDebugClear").addEventListener("click", function(){ window.__wdLog=[]; scheduleDebugRender(); });
       }
       if(document.getElementById("wdDebugReload")){
         document.getElementById("wdDebugReload").addEventListener("click", function(){ location.reload(); });

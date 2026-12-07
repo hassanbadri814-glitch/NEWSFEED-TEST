@@ -67,3 +67,16 @@ test('media and AI workspace keep all existing controls with compact accessible 
   assert.match(ai,/approval==="pending"/);
   assert.match(ai,/navigator.clipboard.writeText\(value\)/);
 });
+
+test('three new material palettes are available at startup and in settings without removing original choices',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../styles.css'),'utf8');
+ for(const color of ['goud','saffier','smaragd','kobalt','koraal','parel','titanium','crimson','aurora']){
+   assert.match(html,new RegExp('class="accent-dot" data-color="'+color+'"'));
+   assert.ok(css.includes('html[data-accent="'+color+'"]'));
+ }
+ for(const color of ['titanium','crimson','aurora'])assert.ok(css.includes('html.light[data-accent="'+color+'"]'));
+ assert.equal(html.split('["goud","saffier","smaragd","kobalt","koraal","parel","titanium","crimson","aurora"]').length,3);
+ assert.ok(html.includes('aria-expanded="false" aria-controls="accentDotsGrid"'));
+ assert.ok(html.includes('pickerRow.addEventListener("keydown"'));
+});
