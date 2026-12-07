@@ -1,4 +1,4 @@
-import { searchWeb } from "./worker-web-search.mjs";
+import { searchWeb, GroundedProviderError } from "./worker-web-search.mjs";
 
 /* ============================================================
    WAR DESK — Cloudflare Worker v2.1
@@ -276,9 +276,16 @@ async function handleAi(request, env) {
       return jsonResponse({ error: "Internetzoeken is nog niet ingesteld." }, 503, corsHeaders);
     }
     try {
-      const result = await searchWeb(payload.message, env, resourceSignal(request, 25000));
+      const result = await searchWeb(payload.message, env, resourceSignal(request, 35000));
       if (result) return jsonResponse(result, 200, corsHeaders);
-    } catch {}
+    } catch(error) {
+      // Only fixed messages; never expose upstream bodies, request headers, or secrets.
+      if(error instanceof GroundedProviderError){
+        if(error.status===429)return jsonResponse({error:"De zoekprovider heeft zijn aanvraaglimiet bereikt. Probeer later opnieuw.",code:"GROUNDING_QUOTA"},429,corsHeaders);
+        if([400,401,403,404].includes(error.status))return jsonResponse({error:"Het ingestelde zoekmodel of de providerconfiguratie is niet beschikbaar.",code:"GROUNDING_CONFIG"},503,corsHeaders);
+        return jsonResponse({error:"De zoekprovider is tijdelijk niet beschikbaar.",code:"GROUNDING_UPSTREAM"},502,corsHeaders);
+      }
+    }
     return jsonResponse({ error: "Internetzoeken gaf geen antwoord met verifieerbare bronlinks." }, 502, corsHeaders);
   }
 

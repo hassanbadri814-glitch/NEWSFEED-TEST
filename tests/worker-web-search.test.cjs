@@ -177,3 +177,16 @@ test('grounded research explicitly anchors relative time and distinguishes event
     return Response.json({candidates:[]});
   });
 });
+
+test('Flash output reserves room for reasoning and does not apply its settings to other models',async()=>{
+  const {groundedGenerationConfig}=await import('../worker-web-search.mjs');
+  assert.deepEqual(groundedGenerationConfig('gemini-2.5-flash','brief'),{maxOutputTokens:4096,thinkingConfig:{thinkingBudget:1024},candidateCount:1});
+  assert.equal(groundedGenerationConfig('gemini-2.5-flash','research').thinkingConfig.thinkingBudget,2048);
+  assert.deepEqual(groundedGenerationConfig('gemini-test','research'),{maxOutputTokens:4096});
+});
+test('grounding HTTP failures do not expose provider error text and never retry',async()=>{
+  const {searchWeb,GroundedProviderError}=await import('../worker-web-search.mjs');
+  let calls=0;
+  await assert.rejects(searchWeb('public',env,signal,async()=>{calls++;return new Response('private provider text',{status:429});}),error=>error instanceof GroundedProviderError&&error.status===429&&!error.message.includes('private'));
+  assert.equal(calls,1);
+});

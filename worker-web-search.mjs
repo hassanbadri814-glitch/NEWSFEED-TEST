@@ -156,6 +156,19 @@ export async function runSpecialists(question, text, grounding, research, env, s
   }));
 }
 
+// Model-specific resource budgets; do not send unsupported configuration to other models.
+export function groundedGenerationConfig(model, mode) {
+  const deep=mode==="research";
+  if(model==="gemini-2.5-flash")return {maxOutputTokens:deep?6144:4096,thinkingConfig:{thinkingBudget:deep?2048:1024},candidateCount:1};
+  return {maxOutputTokens:deep?4096:2048};
+}
+export class GroundedProviderError extends Error {
+  constructor(status) {
+    super("Grounding provider failure");
+    this.name="GroundedProviderError";
+    this.status=[400,401,403,404,429,500,502,503,504].includes(status)?status:502;
+  }
+}
 export async function searchWeb(question, env, signal, transport = fetch) {
   const model = env.GEMINI_WEB_MODEL;
   if (!env.GEMINI_API_KEY || !/^gemini-[a-z0-9.-]+$/.test(model || "")) return null;
@@ -186,11 +199,14 @@ export async function searchWeb(question, env, signal, transport = fetch) {
         ].join(" ") }] },
         contents: [{ role: "user", parts: [{ text: question }] }],
         tools: [{ google_search: {} }],
-        generationConfig: { maxOutputTokens: research.mode === "research" ? 4096 : 2048 }
+        generationConfig: groundedGenerationConfig(model,research.mode)
       })
     }
   );
-  if (!response.ok) return null;
+  if (!response.ok) {
+    try { await response.body?.cancel(); } catch {}
+    throw new GroundedProviderError(response.status);
+  }
 
   const data = await response.json();
   const candidate = data.candidates?.[0];
