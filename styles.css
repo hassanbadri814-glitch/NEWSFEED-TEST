@@ -1635,3 +1635,9 @@ html[data-accent="titanium"] .wd-launch,html[data-accent="crimson"] .wd-launch,h
 .atlas-country-picker select { min-width:0; width:100%; min-height:40px; padding:.45rem .65rem; border:1px solid currentColor; border-radius:9px; background:var(--surface, transparent); color:inherit; font:inherit; }
 .atlas-country-picker select:focus-visible { outline:2px solid #6ac2da; outline-offset:2px; }
 @media(max-width:600px){.atlas-country-picker{flex:1 1 100%;}.atlas-country-picker select{flex:1;}}
+
+/* SI publication evidence: legible in light, dark and OLED themes. */
+.si-source-reference { display:grid; gap:.18rem; padding:.65rem .1rem; border-top:1px solid var(--line-2); overflow-wrap:anywhere; }
+.si-source-reference a { color:var(--ink); font-size:.86rem; font-weight:650; text-decoration:underline; text-underline-offset:.2em; }
+.si-source-reference a:focus-visible { outline:2px solid #6ac2da; outline-offset:3px; border-radius:3px; }
+.si-source-reference span,.si-source-channel { color:var(--ink-2); font-size:.75rem; line-height:1.45; }
