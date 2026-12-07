@@ -128,6 +128,22 @@
       .sort((a, b) => a.iso.localeCompare(b.iso));
   }
 
+  // Describe archive coverage separately from changes. Missing observations
+  // or unmatched boundaries never mean that a place remained unchanged.
+  function archiveComparisonCoverage(before, after, boundaries, documented) {
+    const first = new Set(Object.keys(before?.byGid || {}));
+    const last = new Set(Object.keys(after?.byGid || {}));
+    const shared = [...first].filter(key => last.has(key));
+    const matched = shared.filter(key => boundaries.has(key)).length;
+    return {
+      firstOnly: [...first].filter(key => !last.has(key)).length,
+      lastOnly: [...last].filter(key => !first.has(key)).length,
+      shared: shared.length,
+      unmatched: shared.length - matched,
+      documented: Math.max(0, Math.min(matched, Number.isInteger(documented) ? documented : 0))
+    };
+  }
+
   function changeType(change, actor) {
     if (change.disputed) return "disputed";
     if (!actor) return "switch";
@@ -135,7 +151,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType, archiveColors, archiveCoverage };
+    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType, archiveColors, archiveCoverage, archiveComparisonCoverage };
     return;
   }
 
@@ -273,6 +289,24 @@
       : !documented ? "Deze momentopnamen bevatten te weinig onafhankelijke bronnen om de gebieden te vergelijken."
       : party ? gains + " geschatte winst · " + losses + " geschat verlies · " + disputed + " met betwisting · " + coverage
       : (visible.length - disputed) + " geschatte wissels · " + disputed + " met betwisting · " + coverage;
+
+    if (reviewed) {
+      const counts = archiveComparisonCoverage(before, after, regions, documented);
+      const note = document.createElement("li");
+      note.className = "territory-coverage-note";
+      const title = document.createElement("strong");
+      title.textContent = "SI · Dekking van de historische vergelijking";
+      const detail = document.createElement("span");
+      detail.textContent = counts.documented + " van " + counts.shared +
+        " gedeelde archiefrecords met gekoppelde grens en brongegevens. " +
+        counts.firstOnly + " alleen op de begindatum · " +
+        counts.lastOnly + " alleen op de einddatum · " +
+        counts.unmatched + " zonder passende kaartgrens.";
+      const caveat = document.createElement("span");
+      caveat.textContent = "Geen getoonde wijziging is geen bewijs dat een gebied onveranderd bleef. Niet opgenomen gebieden blijven onbekend.";
+      note.append(title, detail, caveat);
+      list.append(note);
+    }
 
     legend.hidden = visible.length === 0;
     for (const item of legend.children) {
