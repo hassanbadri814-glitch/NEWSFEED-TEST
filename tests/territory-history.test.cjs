@@ -131,3 +131,19 @@ test('reviewed historical map palette distinguishes gain blue, loss red and disp
   assert.equal(archiveColors.gain,'#2878f0');assert.equal(archiveColors.loss,'#e33345');
   assert.notEqual(archiveColors.disputed,archiveColors.gain);assert.notEqual(archiveColors.disputed,archiveColors.loss);
 });
+
+test('reviewed map coverage reports only documented countries and distinct valid dates',()=>{
+  const {archiveCoverage}=require('../territory-history.js');
+  const records=[{date:'1990-09-06',byGid:{'KWT|@country':{},'KWT|Region':{},'invalid':{}}},
+    {date:'1991-04-03',byGid:{'KWT|@country':{}}},
+    {date:'1991-02-31',byGid:{'ZZZ|@country':{}}}];
+  assert.deepEqual(archiveCoverage(records),[{iso:'KWT',dates:['1990-09-06','1991-04-03']}]);
+  assert.deepEqual(archiveCoverage(null),[]);
+  assert.deepEqual(archiveCoverage([{date:'1990-09-06',byGid:{}}]),[]);
+});
+test('historical view does not automatically choose a party or reposition the world map',()=>{
+  const code=fs.readFileSync(path.join(__dirname,'../territory-history.js'),'utf8');
+  assert.doesNotMatch(code,/actor\.value\s*=\s*actors\[0\]/);
+  assert.doesNotMatch(code,/focusMap\(map,\s*overlay\.getBounds\(\)\)/);
+  assert.match(code,/ontbrekende gegevens betekenen niet dat er geen verandering was/);
+});
