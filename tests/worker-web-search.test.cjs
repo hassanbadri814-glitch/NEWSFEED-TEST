@@ -274,3 +274,27 @@ test('free search still delivers source links when the optional AI model fails',
  });
  assert.equal(modelCalls,1);assert.equal(searchCalls,1);assert.equal(result.sources.length,1);assert.equal(result.research.freeClassification,'unavailable');assert.match(result.response,/Geen betaalde terugval/);
 });
+
+test('topic RSS discovers current matching results in two editions without Gemini',async()=>{
+ const {searchWeb,freeResearchQuery}=await import('../worker-web-search.mjs');
+ assert.equal(freeResearchQuery('Wat is er afgelooen 24 uur gebeurt in Jemen?').topic,'Yemen');
+ assert.equal(freeResearchQuery('Laatste 1000 uur economie').unsupported,true);
+ const now=new Date(Date.now()-60000).toUTCString();
+ const xml='<rss><channel>'+[1,2,3].map(i=>'<item><title>Economy news '+i+'</title><link>https://news.google.com/rss/articles/'+i+'</link><pubDate>'+now+'</pubDate><source>Example Publisher</source></item>').join('')+'</channel></rss>';
+ const hosts=[];
+ const result=await searchWeb('Latest 24 hours economy',{FREE_RESEARCH_ENABLED:'true',FREE_TOPIC_RSS_ENABLED:'true'},signal,async(url,opts)=>{
+  const u=new URL(url);hosts.push(u.hostname);
+  assert.equal(opts.headers['x-goog-api-key'],undefined);
+  if(u.hostname==='api.gdeltproject.org'){assert.equal(u.searchParams.get('query'),'economy');return new Response('offline',{status:503});}
+  assert.equal(u.hostname,'news.google.com');assert.equal(u.searchParams.get('q'),'economy when:1d');
+  return new Response(xml);
+ });
+ assert.equal(hosts.length,3);assert.equal(result.sources.length,3);
+ assert.match(result.response,/aggregatorlink/);assert.match(result.response,/Example Publisher/);
+});
+test('free research reports unavailable sources separately from an empty valid response',async()=>{
+ const {searchWeb}=await import('../worker-web-search.mjs');
+ const env={FREE_RESEARCH_ENABLED:'true',FREE_TOPIC_RSS_ENABLED:'true'};
+ await assert.rejects(searchWeb('Latest 24 hours economy',env,signal,async()=>new Response('offline',{status:503})),e=>e.reason==='FREE_UNAVAILABLE'&&e.sourceStatus.length===3&&e.sourceStatus.every(x=>x.status==='unavailable'));
+ await assert.rejects(searchWeb('Latest 24 hours economy',env,signal,async url=>new URL(url).hostname==='api.gdeltproject.org'?Response.json({articles:[]}):new Response('<rss><channel></channel></rss>')),e=>e.reason==='FREE_NO_SOURCES'&&e.sourceStatus.every(x=>x.status==='ok'));
+});
