@@ -140,3 +140,18 @@ test("SI channel labels are based on real host boundaries, not claims about reli
   assert.match(channel("https://fake-x.com/"),/uitgever niet geverifieerd/);
   assert.equal(channel("invalid"),"Onbekend kanaal");
 });
+
+test("public news detail dialog restores focus and contains keyboard navigation",()=>{
+  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+  const source=fs.readFileSync(path.join(__dirname,"../map-v11.10.js"),"utf8");
+  const close=source.slice(source.indexOf("  function closeDetail(){"),source.indexOf("  function showEventOnMap("));
+  let removed=0,focused=0;
+  const modal={classList:{contains:()=>true,remove:()=>removed++}};
+  const ctx={ $:()=>modal,detailReturnFocus:{isConnected:true,focus:()=>focused++} };
+  vm.runInNewContext(close+";closeDetail()",ctx);
+  assert.equal(removed,1);assert.equal(focused,1);assert.equal(ctx.detailReturnFocus,null);
+  assert.match(source,/modal\.setAttribute\("role","dialog"\)/);
+  assert.match(source,/modal\.setAttribute\("aria-modal","true"\)/);
+  assert.match(source,/e\.shiftKey && document\.activeElement===first/);
+  assert.match(source,/\$\("wdDetailClose"\)\.focus\(\{preventScroll:true\}\)/);
+});
