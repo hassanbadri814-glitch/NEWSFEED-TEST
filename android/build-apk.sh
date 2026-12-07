@@ -9,8 +9,8 @@ platform_jar="${ANDROID_PLATFORM_JAR:-$sdk_dir/platforms/android-35/android.jar}
 tools_dir="${ANDROID_BUILD_TOOLS_DIR:-$sdk_dir/build-tools/35.0.0}"
 variant="${APK_VARIANT:-legacy}"
 case "$variant" in
-  legacy) package_name=nl.wardesk.app; default_output=WAR-DESK-1.2.0-test.apk ;;
-  apex) package_name=nl.wardesk.apex; default_output=WAR-DESK-APEX-1.2.0.apk ;;
+  legacy) package_name=nl.wardesk.app; default_output=WAR-DESK-1.2.1-test.apk ;;
+  apex) package_name=nl.wardesk.apex; default_output=WAR-DESK-APEX-1.2.1.apk ;;
   *) echo "Onbekende APK-variant: $variant" >&2; exit 2 ;;
 esac
 output="${1:-$android_dir/build/$default_output}"
@@ -35,7 +35,7 @@ command -v keytool >/dev/null || { echo "keytool is vereist voor ondertekening."
 
 if [[ "$check_signing_only" != 1 ]]; then
   if [[ ! -f "$platform_jar" ]]; then
-    echo "Android SDK Platform 35 is vereist." >&2; exit 1
+    echo "Android-platformbestand ontbreekt; controleer ANDROID_PLATFORM_JAR." >&2; exit 1
   fi
   for tool in aapt2 d8 zipalign apksigner; do
     [[ -x "$tools_dir/$tool" ]] || { echo "Build tool ontbreekt: $tool" >&2; exit 1; }
