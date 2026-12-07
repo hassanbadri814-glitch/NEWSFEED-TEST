@@ -137,7 +137,28 @@
     return [...groups.values()].map(group=>({group,time:publicationTime(group.items[0],now)??-Infinity}))
       .sort((a,b)=>(a.group.id==="other")-(b.group.id==="other")||b.time-a.time||a.group.id.localeCompare(b.group.id)).map(row=>row.group);
   }
-  const api = { articleKey, mergeArticles, mergeReferences, classifyTopic, publicationTime, sortNewest, groupTopics };
+  // Publication metadata audit only: a domain or link count cannot establish truth.
+  function auditPublication(article, now = Date.now()) {
+    const refs = mergeReferences(references(article || {}));
+    const hosts = new Set();
+    let dated = 0;
+    for (const ref of refs) {
+      hosts.add(new URL(ref.link).hostname.toLowerCase().replace(/^www\./, ""));
+      if (publicationTime(ref, now) !== null) dated++;
+    }
+    const published = publicationTime(article, now);
+    const gaps = [];
+    if (!refs.length) gaps.push("Geen herleidbare bronverwijzing");
+    if (published === null) gaps.push("Publicatiedatum ontbreekt of is ongeldig");
+    if (refs.length > dated) gaps.push("Niet alle bronverwijzingen hebben een geldige publicatiedatum");
+    if (refs.length > 1 && hosts.size === 1) gaps.push("Bronlinks verwijzen naar hetzelfde domein");
+    gaps.push("Inhoud en brononafhankelijkheid niet onafhankelijk vastgesteld");
+    return { linkCount: refs.length, domainCount: hosts.size, datedCount: dated,
+      publicationDate: published === null ? null : new Date(published).toISOString(),
+      status: refs.length ? "Bronmetadata beschikbaar" : "Bronmetadata onvolledig", gaps };
+  }
+
+  const api = { articleKey, mergeArticles, mergeReferences, classifyTopic, publicationTime, sortNewest, groupTopics, auditPublication };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.WDNewsProvenance = api;
 })();
