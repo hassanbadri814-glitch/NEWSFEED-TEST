@@ -308,9 +308,9 @@ async function handleAi(request, env) {
         };
         if(Object.hasOwn(messages,error.reason)){
           const [code,message]=messages[error.reason];
-          const allowedProviders=["GDELT","BBC World","Al Jazeera","NOS","Google Nieuws RSS EN","Google Nieuws RSS NL","Wikipedia"];
+          const allowedProviders=["GDELT","BBC World","Al Jazeera","NOS","Google Nieuws RSS EN","Google Nieuws RSS NL","The Guardian World","UN News","Wikipedia"];
           const allowedStatuses={ok:"bereikbaar",limited:"limiet",unavailable:"niet bereikbaar",invalid:"ongeldig",timeout:"time-out"};
-          const details=Array.isArray(error.sourceStatus)?error.sourceStatus.filter(x=>allowedProviders.includes(x?.provider)&&Object.hasOwn(allowedStatuses,x?.status)).slice(0,7).map(x=>x.provider+": "+allowedStatuses[x.status]+(Number.isInteger(x.matches)&&x.matches>=0&&x.matches<=12?" ("+x.matches+" treffers)":"")):[];
+          const details=Array.isArray(error.sourceStatus)?error.sourceStatus.filter(x=>allowedProviders.includes(x?.provider)&&Object.hasOwn(allowedStatuses,x?.status)).slice(0,9).map(x=>x.provider+": "+allowedStatuses[x.status]+(Number.isInteger(x.matches)&&x.matches>=0&&x.matches<=12?" ("+x.matches+" treffers)":"")):[];
           return jsonResponse({error:message+(details.length?" Bronstatus: "+details.join(" · ")+".":"")+" ("+code+")",code},error.reason==="TIMEOUT"?504:502,corsHeaders);
         }
         if(error.status===429)return jsonResponse({error:"De zoekprovider heeft zijn aanvraaglimiet bereikt. Probeer later opnieuw.",code:"GROUNDING_QUOTA"},429,corsHeaders);
