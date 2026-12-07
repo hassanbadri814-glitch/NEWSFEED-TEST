@@ -147,3 +147,19 @@ test('historical view does not automatically choose a party or reposition the wo
   assert.doesNotMatch(code,/focusMap\(map,\s*overlay\.getBounds\(\)\)/);
   assert.match(code,/ontbrekende gegevens betekenen niet dat er geen verandering was/);
 });
+
+test('historical coverage distinguishes absent observations, missing boundaries and documented comparisons',()=>{
+  const {archiveComparisonCoverage}=require('../territory-history.js');
+  const before={byGid:{A:{},B:{},C:{},D:{}}};
+  const after={byGid:{A:{},B:{},C:{},E:{}}};
+  const boundaries=new Map([['A',{}],['B',{}]]);
+  assert.deepEqual(archiveComparisonCoverage(before,after,boundaries,1),{
+    firstOnly:1,lastOnly:1,shared:3,unmatched:1,documented:1
+  });
+  assert.equal(archiveComparisonCoverage(before,after,boundaries,99).documented,2);
+  assert.deepEqual(archiveComparisonCoverage(null,null,new Map(),0),{
+    firstOnly:0,lastOnly:0,shared:0,unmatched:0,documented:0
+  });
+  const code=fs.readFileSync(path.join(__dirname,'../territory-history.js'),'utf8');
+  assert.match(code,/Geen getoonde wijziging is geen bewijs/);
+});
