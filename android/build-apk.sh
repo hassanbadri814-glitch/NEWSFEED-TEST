@@ -9,8 +9,8 @@ platform_jar="${ANDROID_PLATFORM_JAR:-$sdk_dir/platforms/android-35/android.jar}
 tools_dir="${ANDROID_BUILD_TOOLS_DIR:-$sdk_dir/build-tools/35.0.0}"
 variant="${APK_VARIANT:-legacy}"
 case "$variant" in
-  legacy) package_name=nl.wardesk.app; default_output=WAR-DESK-1.2.1-test.apk ;;
-  apex) package_name=nl.wardesk.apex; default_output=WAR-DESK-APEX-1.2.1.apk ;;
+  legacy) package_name=nl.wardesk.app; default_output=WAR-DESK-1.2.2-test.apk ;;
+  apex) package_name=nl.wardesk.apex; default_output=WAR-DESK-APEX-1.2.2.apk ;;
   *) echo "Onbekende APK-variant: $variant" >&2; exit 2 ;;
 esac
 output="${1:-$android_dir/build/$default_output}"
