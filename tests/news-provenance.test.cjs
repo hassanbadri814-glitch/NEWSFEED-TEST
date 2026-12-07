@@ -91,3 +91,17 @@ test('SI publication audit separates link counts, domains, dates and unknown rel
   assert.equal(auditPublication({date:'2026-12-08'},now).publicationDate,null);
   assert.equal(auditPublication(null,now).linkCount,0);
 });
+
+test('publication dates reject ambiguous local timestamps and impossible calendar days',()=>{
+  const {publicationTime,auditPublication}=require('../news-provenance.js');
+  const now=Date.parse('2026-12-07T12:00:00Z');
+  for(const date of ['2026-02-30','2026-04-31T12:00:00Z','2026-12-07T09:00:00','12/07/2026','2026-12-07T24:00:00Z',42]){
+    assert.equal(publicationTime({date},now),null,String(date));
+  }
+  for(const date of ['2026-12-07','2026-12-07T09:00:00+01:00','Mon, 07 Dec 2026 09:00:00 GMT']){
+    assert.notEqual(publicationTime({date},now),null,date);
+  }
+  const audit=auditPublication({source:'Redactie',link:'https://example.org/original',date:'2026-12-07',evidence:[{publisher:'Other',link:'javascript:bad'}]},now);
+  assert.equal(audit.linkCount,1);
+  assert.equal(audit.datedCount,1);
+});
