@@ -1667,7 +1667,7 @@
     const features=data?.status==="ok"&&data.features&&typeof data.features==="object"?data.features:null;
     const state=key=>typeof features?.[key]==="boolean"?features[key]:null;
     const preview=data?.status==="ok"&&data.environment==="isolated-apex-preview";
-    return {chat:preview?(state("webSearch")===true?true:state("aiBackend")):state("aiBackend"),web:state("webSearch"),review:state("researchReview"),specialists:state("researchSpecialists"),
+    return {chat:preview?(state("webSearch")===true?true:state("aiBackend")):state("aiBackend"),web:state("webSearch"),review:state("researchReview"),specialists:state("researchSpecialists"),freeResearch:state("freeResearch"),freeClassification:state("freeClassification"),
       model:preview&&state("webSearch")===true&&/^gemini-[a-z0-9.-]+$/.test(data.model||"")?data.model:null};
   }
 
@@ -1714,14 +1714,14 @@
       if(IS_APEX){
         const deviceStatus=$("apexDeviceStatus"),model=$("apexServiceModel");
         if(deviceStatus)deviceStatus.textContent=({approved:"Apparaat goedgekeurd",pending:"Eenmalige goedkeuring door beheerder vereist",disabled:"AI-dienst uitgeschakeld",unknown:"Apparaattoegang niet bevestigd"})[approval];
-        if(model)model.textContent=snapshot.model||"Onbekend";
+        if(model)model.textContent=snapshot.freeResearch===true?(snapshot.freeClassification===true?"Gratis Workers AI · titelindeling":"Gratis bronnen · geen AI-model"):snapshot.model||"Onbekend";
       }
       if(compact){
         let label="Niet bevestigd",state="unknown";
         if(received&&snapshot.web===false){label="Zoeken niet ingesteld";state="missing";}
         else if(IS_APEX&&approval==="pending"){label="Goedkeuring vereist";state="missing";}
         else if(IS_APEX&&approval==="disabled"){label="Dienst uitgeschakeld";state="missing";}
-        else if(received&&snapshot.web===true&&(!IS_APEX||approval==="approved")){label="Zoeken ingesteld";state="configured";}
+        else if(received&&snapshot.web===true&&(!IS_APEX||approval==="approved")){label=snapshot.freeResearch===true?"Gratis zoeken ingesteld":"Zoeken ingesteld";state="configured";}
         compact.textContent=label;compact.dataset.state=state;
       }
       if(status)status.textContent=received?"Configuratie gemeld om "+new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})+". Geen live modeltest.":"Dienstcontrole niet beschikbaar. Probeer opnieuw.";
