@@ -198,3 +198,28 @@ test('provider block, missing text and missing candidates are distinct, with no 
   assert.equal(calls,1);
  }
 });
+
+test('free public research uses only keyless endpoints and preserves date and attribution limitations',async()=>{
+ const {searchWeb,freeResearchQuery}=await import('../worker-web-search.mjs');
+ assert.deepEqual(freeResearchQuery('Wat is er de afgelopen 24 uur in Jemen gebeurd?'),{topic:'Yemen',recent:true,hours:24,unsupported:false});
+ const seen=new Date(Date.now()-60000).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+ const calls=[];
+ const r=await searchWeb('Wat is er de afgelopen 24 uur in Jemen gebeurd?',{...env,FREE_RESEARCH_ENABLED:'true',AI_REVIEW_ENABLED:'true',AI_SPECIALISTS_ENABLED:'true'},signal,async(url,opts)=>{
+  calls.push(url);assert.equal(new URL(url).hostname,'api.gdeltproject.org');assert.equal(new URL(url).searchParams.get('timespan'),'24h');assert.equal(opts.headers['x-goog-api-key'],undefined);
+  return Response.json({articles:[{url:'https://example.org/news',title:'Public news headline',seendate:seen},{url:'http://example.org/unsafe',title:'Unsecured',seendate:seen},{url:'https://example.org/old',title:'Old',seendate:'20000101T010000Z'}]});
+ });
+ assert.equal(calls.length,1);assert.equal(r.sources.length,1);assert.equal(r.webGrounded,true);assert.match(r.response,/geen AI-analyse uitgevoerd/);assert.match(r.response,/niet hetzelfde als publicatie- of gebeurtenisdatum/);assert.equal(r.research.independentlyVerified,false);assert.equal(r.research.specialists.length,0);
+});
+test('free public research handles provider limits without paid fallback',async()=>{
+ const {searchWeb}=await import('../worker-web-search.mjs');let calls=0;
+ await assert.rejects(searchWeb('Laatste 24 uur Jemen',{FREE_RESEARCH_ENABLED:'true'},signal,async()=>{calls++;return new Response('limit',{status:429});}),e=>e.reason==='FREE_LIMITED');
+ assert.equal(calls,1);
+});
+test('free public research labels encyclopedia context separately and rejects unsupported periods',async()=>{
+ const {searchWeb}=await import('../worker-web-search.mjs');let calls=0;
+ const r=await searchWeb('Geschiedenis van Rome',{FREE_RESEARCH_ENABLED:'true'},signal,async(url)=>{
+  calls++;return new URL(url).hostname==='nl.wikipedia.org'?Response.json({pages:[{key:'Rome',title:'Rome'}]}):Response.json({articles:[]});
+ });
+ assert.equal(calls,2);assert.equal(r.sources[0].link,'https://nl.wikipedia.org/wiki/Rome');assert.match(r.response,/geen actuele nieuwsbron/);
+ await assert.rejects(searchWeb('Laatste 30 dagen Jemen',{FREE_RESEARCH_ENABLED:'true'},signal,async()=>assert.fail()),e=>e.reason==='FREE_QUERY');
+});
