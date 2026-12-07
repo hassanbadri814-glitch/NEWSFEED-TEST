@@ -176,3 +176,17 @@ test("public news symbols are original static SVGs and prototype keys cannot sel
   assert.match(source,/iconAnchor: publicNewsMarker \? \[9, 9\] : \[6, 6\]/);
   assert.match(source,/\.wd-public-news-marker \.wd-marker-pulse\{display:none\}/);
 });
+
+test("public news reader supports language selection while keeping dates and publisher limits",()=>{
+  const now=Date.parse("2026-12-07T12:00:00Z");
+  const article=(id,lang,source,date="2026-12-07T09:00:00Z")=>({title:"Artikel "+id,link:"https://example.org/"+id,lang,source,date});
+  const rows=[article("ar","ar","A"),article("nl","nl","B"),article("en","en","C"),
+    article("en2","en","C"),article("en3","en","C"),article("future","en","D","2026-12-08")];
+  const select=language=>selectArticles(rows,provenance,now,{language});
+  assert.deepEqual(select("nl").map(x=>x.lang),["nl"]);
+  assert.equal(select("en").length,2);
+  assert.equal(select("all").length,4);
+  assert.equal(select("unknown")[0].lang,"ar");
+  const html=require("node:fs").readFileSync(require("node:path").join(__dirname,"../index.html"),"utf8");
+  assert.equal((html.match(/id="mapSourceLanguage"/g)||[]).length,1);
+});
