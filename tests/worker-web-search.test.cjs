@@ -298,3 +298,11 @@ test('free research reports unavailable sources separately from an empty valid r
  await assert.rejects(searchWeb('Latest 24 hours economy',env,signal,async()=>new Response('offline',{status:503})),e=>e.reason==='FREE_UNAVAILABLE'&&e.sourceStatus.length===3&&e.sourceStatus.every(x=>x.status==='unavailable'));
  await assert.rejects(searchWeb('Latest 24 hours economy',env,signal,async url=>new URL(url).hostname==='api.gdeltproject.org'?Response.json({articles:[]}):new Response('<rss><channel></channel></rss>')),e=>e.reason==='FREE_NO_SOURCES'&&e.sourceStatus.every(x=>x.status==='ok'));
 });
+
+test('implicit hours in short Dutch and English questions are normalized without polluting search terms',async()=>{
+ const {freeResearchQuery}=await import('../worker-web-search.mjs');
+ assert.deepEqual(freeResearchQuery('Wat is er afgelopen 24 gebeurt in Nederland'),{topic:'Nederland',recent:true,hours:24,unsupported:false});
+ assert.deepEqual(freeResearchQuery('Geef nieuws over economie'),{topic:'economie',recent:true,hours:168,unsupported:false});
+ assert.equal(freeResearchQuery('Laatste 48 uur klimaat').hours,48);
+ assert.equal(freeResearchQuery('Laatste 24 dagen klimaat').unsupported,true);
+});
