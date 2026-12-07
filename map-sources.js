@@ -97,6 +97,25 @@
         note.textContent = gap;
         details.append(note);
       }
+      if (audit.references.length) {
+        const heading = document.createElement("strong");
+        heading.textContent = "Oorspronkelijke verwijzingen";
+        const refs = document.createElement("ol");
+        refs.className = "atlas-audit-references";
+        for (const ref of audit.references) {
+          const entry = document.createElement("li");
+          const original = document.createElement("a");
+          original.href = ref.link;
+          original.target = "_blank";
+          original.rel = "noopener noreferrer";
+          original.textContent = ref.publisher + " · " + ref.host;
+          const timestamp = document.createElement("span");
+          timestamp.textContent = ref.publishedAt ? dateFormat.format(new Date(ref.publishedAt)) : "Publicatiedatum onbekend";
+          entry.append(original, timestamp);
+          refs.append(entry);
+        }
+        details.append(heading, refs);
+      }
       row.append(details);
       list.append(row);
     }
