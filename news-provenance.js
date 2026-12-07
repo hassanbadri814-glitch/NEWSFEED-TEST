@@ -168,7 +168,10 @@
     gaps.push("Inhoud en brononafhankelijkheid niet onafhankelijk vastgesteld");
     return { linkCount: refs.length, domainCount: hosts.size, datedCount: dated,
       publicationDate: published === null ? null : new Date(published).toISOString(),
-      status: refs.length ? "Bronmetadata beschikbaar" : "Bronmetadata onvolledig", gaps };
+      status: refs.length ? "Bronmetadata beschikbaar" : "Bronmetadata onvolledig", gaps,
+      references: refs.map(ref => ({ publisher: ref.publisher, link: ref.link,
+        host: new URL(ref.link).hostname,
+        publishedAt: publicationTime(ref, now) === null ? null : new Date(publicationTime(ref, now)).toISOString() })) };
   }
 
   const api = { articleKey, mergeArticles, mergeReferences, classifyTopic, publicationTime, sortNewest, groupTopics, auditPublication };
