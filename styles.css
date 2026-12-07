@@ -1646,3 +1646,9 @@ html[data-accent="titanium"] .wd-launch,html[data-accent="crimson"] .wd-launch,h
 .territory-results .territory-coverage-note { border-inline-start:3px solid var(--line-2); background:var(--card); gap:.35rem; }
 .territory-coverage-note strong { font-size:.84rem; color:var(--ink); }
 .territory-coverage-note span { line-height:1.5; color:var(--ink-2); }
+
+/* Compact, optional SI source audit; metadata is not a credibility score. */
+.atlas-publication-audit { margin:.3rem 0 .45rem; color:var(--ink-2); font-size:.75rem; line-height:1.45; }
+.atlas-publication-audit summary { cursor:pointer; padding:.35rem .15rem; color:var(--ink); font-weight:600; }
+.atlas-publication-audit summary:focus-visible { outline:2px solid #6ac2da; outline-offset:2px; }
+.atlas-publication-audit p { margin:.25rem .15rem; overflow-wrap:anywhere; }
