@@ -221,3 +221,27 @@ test('grounding failures produce separate sanitized user-readable messages witho
   const d=await r.json();assert.equal(d.code,'GROUNDING_'+reason);assert.ok(d.error.includes(d.code));assert.equal(calls,1);
  }
 });
+
+test('grounding can start on older Workers with no incoming Request.signal',async()=>{
+ const {GroundedProviderError}=await import('../worker-web-search.mjs');
+ let calls=0;
+ const app=worker(()=>assert.fail('unexpected legacy fetch'),{GroundedProviderError,searchWeb:async(question,env,signal)=>{
+  calls++;assert.equal(question,'Public test question');assert.equal(signal.aborted,false);
+  return {response:'Synthetic test answer',webGrounded:true,sources:[{link:'https://example.org/'}]};
+ }});
+ const req=request('/ai',{method:'POST',headers:{'X-Auth-Token':'fixture-token'},body:JSON.stringify({message:'Public test question',webSearch:true})});
+ Object.defineProperty(req,'signal',{value:undefined});
+ const res=await app.fetch(req,{AI_RATE_LIMITER:limiter,AUTH_TOKEN:'fixture-token',GEMINI_API_KEY:'fixture-key',GEMINI_WEB_MODEL:'gemini-test'});
+ assert.equal(res.status,200);assert.equal(calls,1);assert.equal((await res.json()).webGrounded,true);
+});
+test('resource deadline remains bounded when AbortSignal.any is unavailable',()=>{
+ const start=source.indexOf('function resourceSignal('),end=source.indexOf('\n/*',start);
+ const deadline=new AbortController(),incoming=new AbortController();
+ const combined=vm.runInNewContext(source.slice(start,end)+';resourceSignal',{AbortController,AbortSignal:{timeout:ms=>{assert.equal(ms,35000);return deadline.signal;}}});
+ assert.equal(combined({},35000),deadline.signal);
+ const result=combined({signal:incoming.signal},35000);
+ assert.equal(result.aborted,false);
+ incoming.abort('client disconnected');assert.equal(result.aborted,true);assert.equal(result.reason,'client disconnected');
+ const result2=combined({signal:new AbortController().signal},35000);
+ deadline.abort('deadline');assert.equal(result2.aborted,true);assert.equal(result2.reason,'deadline');
+});

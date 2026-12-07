@@ -129,7 +129,18 @@ function parseProxyDestination(value, allowedHosts, base) {
 }
 
 function resourceSignal(request, timeout = RESOURCE_TIMEOUT_MS) {
-  return AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]);
+  const deadline = AbortSignal.timeout(timeout);
+  // Incoming Request.signal is compatibility-gated on older Cloudflare Workers.
+  const incoming = request.signal;
+  if (!incoming) return deadline;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([incoming, deadline]);
+  const controller = new AbortController();
+  const abort = signal => { if (!controller.signal.aborted) controller.abort(signal.reason); };
+  for (const signal of [incoming, deadline]) {
+    if (signal.aborted) abort(signal);
+    else signal.addEventListener("abort", () => abort(signal), { once: true });
+  }
+  return controller.signal;
 }
 
 /* ============================================================
