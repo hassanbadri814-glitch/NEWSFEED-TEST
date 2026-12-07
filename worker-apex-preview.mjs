@@ -65,6 +65,8 @@ export function createPreviewHandler(worker = core) {
           features: {
             aiBackend: enabled && features.aiBackend === true,
             webSearch: enabled && features.webSearch === true,
+            freeResearch: enabled && features.freeResearch === true,
+            freeClassification: enabled && features.freeClassification === true,
             researchReview: enabled && features.researchReview === true,
             researchSpecialists: enabled && features.researchSpecialists === true,
             proxy: false,
