@@ -239,7 +239,7 @@ export async function searchWeb(question, env, signal, transport = fetch) {
 // Cost-free, keyless public-source discovery. No model calls, no article crawling,
 // no automatic retries, and no fabricated summaries or independent verification.
 export function freeResearchQuery(question) {
-  const clean=String(question||"").normalize("NFKC").slice(0,4000).replace(/\bafgeloo(?:en|pen)\b/gi,"afgelopen").replace(/\b(afgelopen|laatste|past|last)\s+(24|48|72)\b(?!\s*(?:uur|hours?|dagen|days?|weken|weeks?|maanden|months?|jaar|years?)\b)/gi,"$1 $2 uur");
+  const clean=String(question||"").normalize("NFKC").slice(0,4000).replace(/\bafgeloo(?:en|pen)\b/gi,"afgelopen").replace(/\b(afgelopen|laatste|past|last)\s+(\d{1,4})\s*(?:vuur|vuu?r|uurr|ur)\b/gi,"$1 $2 uur").replace(/\b(afgelopen|laatste|past|last)\s+(24|48|72)\b(?!\s*(?:uur|hours?|dagen|days?|weken|weeks?|maanden|months?|jaar|years?)\b)/gi,"$1 $2 uur");
   // Only public, non-operational research. Do not route requests for actionable
   // military details, targeting, weapon construction or evasion to discovery.
   if(/\b(?:doelwit(?:ten|locaties)?|co[oö]rdinaten|troepenposities|tactische|aanvalsplan|target(?:ing| coordinates)?|troop positions?|weapon construction|bypass|ontwijk|bomb(?:making| making))\b/i.test(clean))return null;
