@@ -13,9 +13,10 @@
   }
 
   function selectArticles(items, provenance, now = Date.now()) {
-    const sorted = items.filter(item => item?.lang === "ar" && item.title && item.link &&
-      Date.parse(item.date) >= now - 7 * day && Date.parse(item.date) <= now)
-      .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+    const sorted = items.filter(item => item?.lang === "ar" && item.title && item.link)
+      .map(article => ({article, time: provenance.publicationTime(article, now)}))
+      .filter(row => row.time !== null && row.time >= now - 7 * day)
+      .sort((a,b) => b.time - a.time).map(row => row.article);
     const publishers = new Map();
     const articles = [];
     for (const article of provenance.mergeArticles(sorted)) {
@@ -44,6 +45,7 @@
   let translationFrame;
 
   function render() {
+    const expanded = new Set([...list.querySelectorAll("details[open][data-article]")].map(el=>el.dataset.article));
     list.replaceChildren();
     if (!items.length) {
       const empty = document.createElement("li");
@@ -78,6 +80,8 @@
       const audit = window.WDNewsProvenance.auditPublication(article);
       const details = document.createElement("details");
       details.className = "atlas-publication-audit";
+      details.dataset.article = article.link;
+      details.open = expanded.has(article.link);
       const summary = document.createElement("summary");
       summary.textContent = "SI · " + audit.status;
       const stats = document.createElement("p");
