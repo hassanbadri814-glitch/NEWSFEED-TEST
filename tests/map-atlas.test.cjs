@@ -56,3 +56,34 @@ test("places a city name on the other side when its standard position is occupie
   assert.deepEqual(visibleLabels(places, 4, { x: 200, y: 120 }, ([x,y]) => ({ x, y }))
     .map(place => [place.id, place.labelLeft]), [["a", false], ["b", true]]);
 });
+
+test("atlas country selector is populated from bundled countries and city navigation stays city-scoped",()=>{
+  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+  const source=fs.readFileSync(path.join(__dirname,"../map-atlas.js"),"utf8");
+  const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+  assert.equal((html.match(/id="atlasCountrySelect"/g)||[]).length,1);
+  const elements=new Map();
+  class Element {
+    constructor(){this.value="";this.listeners={};this.children=[];}
+    addEventListener(type,fn){this.listeners[type]=fn;}
+    replaceChildren(...children){this.children=children;}
+  }
+  for(const id of ["atlasSearchForm","atlasSearch","atlasResults","atlasSearchStatus","atlasCountrySelect"])elements.set(id,new Element());
+  const body=source.slice(source.indexOf("  function mountSearch("),source.indexOf("  async function mount("));
+  const mount=vm.runInNewContext(body+";mountSearch",{
+    document:{getElementById:id=>elements.get(id)},indexPlaces,searchPlaces,normalize:s=>s.toLowerCase(),compareNames:new Intl.Collator("nl"),
+    Option:class{constructor(text,value){this.text=text;this.value=value;}}
+  });
+  const calls=[];
+  const map={fitBounds:(...args)=>calls.push(["bounds",...args]),setView:(...args)=>calls.push(["view",...args])};
+  const country=places.find(p=>p.kind==="land"&&p.name==="Jemen");
+  const city=places.find(p=>p.name==="Taïz");
+  const bounds={isValid:()=>true,getEast:()=>50,getWest:()=>40};
+  mount(map,[country,city],new Map([[country.code,bounds],[city.code,bounds]]),()=>{});
+  const select=elements.get("atlasCountrySelect");
+  assert.equal(select.children.length,2);
+  assert.equal(select.children[1].text,"Jemen");
+  select.value=country.code;select.listeners.change();
+  assert.equal(calls[0][0],"bounds");
+  assert.match(source,/if \(place.kind === "land" && bounds\?\.isValid\(\)/);
+});
