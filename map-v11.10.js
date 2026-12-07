@@ -387,6 +387,20 @@
     return out;
   }
 
+  // Classify the publication channel, never the truth of a claim or the
+  // independence of its author. A social account can belong to any publisher.
+  function publicationChannel(link){
+    try {
+      const host=new URL(link).hostname.toLowerCase().replace(/^(www|mobile|m)\./,"");
+      const matches=domain=>host===domain||host.endsWith("."+domain);
+      if(matches("x.com")||matches("twitter.com"))return "X · sociaal bericht";
+      if(matches("t.me")||matches("telegram.me"))return "Telegram · sociaal bericht";
+      if(matches("news.google.com")||matches("api.gdeltproject.org"))return "Nieuwsindex · oorspronkelijke herkomst controleren";
+      if(matches("un.org")||matches("reliefweb.int"))return "Institutionele publicatie · herkomst controleren";
+      return "Website · uitgever niet geverifieerd";
+    }catch{return "Onbekend kanaal";}
+  }
+
   function findArticleUrlForEvent(event){
     return eventEvidence(event)[0]?.link||"";
   }
@@ -407,11 +421,9 @@
     if(Number.isFinite(published) && published <= Date.now()) metaParts.push("Publicatie: " + new Date(published).toLocaleString("nl-NL"));
     else metaParts.push("Publicatiedatum onbekend");
     if(event.source) metaParts.push(event.source);
-    if(event.isCluster && event.sources && event.sources.length > 1){
-      metaParts.push(event.sources.length + " bronnen");
-    }
-    $("wdDetailMeta").textContent = metaParts.join(" · ");
     var evidenceRows = eventEvidence(event);
+    if(evidenceRows.length) metaParts.push(evidenceRows.length + " herleidbare bronlink(s)");
+    $("wdDetailMeta").textContent = metaParts.join(" · ");
 
     var detailText = event.fullDescription || event.title || "(geen beschrijving)";
     var translatedTitle = null;
@@ -461,7 +473,11 @@
         link.textContent = row.publisher;
         var date = document.createElement("span");
         date.textContent = row.publishedAt ? " · " + new Date(row.publishedAt).toLocaleString("nl-NL") : " · datum onbekend";
-        item.append(link,date);
+        var channel = document.createElement("small");
+        channel.className = "si-source-channel";
+        channel.textContent = publicationChannel(row.link);
+        item.className = "si-source-reference";
+        item.append(link,date,channel);
         srcList.append(item);
       }
     }
