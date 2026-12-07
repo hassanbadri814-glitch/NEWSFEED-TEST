@@ -71,3 +71,23 @@ test('chronological sort reads each publication date once and preserves existing
   assert.deepEqual(result.map(x=>x.link),old.map(x=>x.link));
   assert.equal(rows[0].link,'article-0000');
 });
+
+test('SI publication audit separates link counts, domains, dates and unknown reliability',()=>{
+  const {auditPublication}=require('../news-provenance.js');
+  const now=Date.parse('2026-12-07T12:00:00Z');
+  const article={date:'2026-12-07T09:00:00Z',evidence:[
+    {publisher:'A',link:'https://example.org/a',date:'2026-12-07T09:00:00Z'},
+    {publisher:'A mirror',link:'https://example.org/a?utm_source=rss',date:'2026-12-07T09:00:00Z'},
+    {publisher:'B',link:'https://www.example.org/b',date:'2026-12-08'},
+    {publisher:'Invalid',link:'javascript:alert(1)',date:'2026-12-07'}
+  ]};
+  const result=auditPublication(article,now);
+  assert.equal(result.linkCount,2);
+  assert.equal(result.domainCount,1);
+  assert.equal(result.datedCount,1);
+  assert.equal(result.publicationDate,'2026-12-07T09:00:00.000Z');
+  assert.ok(result.gaps.includes('Bronlinks verwijzen naar hetzelfde domein'));
+  assert.ok(result.gaps.includes('Inhoud en brononafhankelijkheid niet onafhankelijk vastgesteld'));
+  assert.equal(auditPublication({date:'2026-12-08'},now).publicationDate,null);
+  assert.equal(auditPublication(null,now).linkCount,0);
+});
