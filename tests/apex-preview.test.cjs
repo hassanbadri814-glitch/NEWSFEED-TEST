@@ -98,3 +98,15 @@ test('device status checks approval without calling the model or leaking the all
   assert.deepEqual(await response.json(),{approved:true,code:'DEVICE_APPROVED'});
   assert.equal(hits.length,0);
 });
+
+// Regression: the isolated preview must opt in on its pinned runtime date.
+test('APEX preview supports request cancellation and rejects credential-bearing redirects',()=>{
+  const fs=require('node:fs');
+  const path=require('node:path');
+  const config=fs.readFileSync(path.join(__dirname,'..','wrangler.apex-preview.toml'),'utf8');
+  const match=config.match(/^\s*compatibility_flags\s*=\s*(\[[^\r\n]*\])/m);
+  assert.ok(match,'Preview must explicitly declare compatibility flags');
+  const flags=JSON.parse(match[1]);
+  assert.ok(flags.includes('enable_request_signal'));
+  assert.ok(flags.includes('fetch_redirect_error'));
+});
