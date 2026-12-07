@@ -48,15 +48,16 @@
     return CATEGORIES[cat] ? CATEGORIES[cat].color : CATEGORIES.civiel.color;
   }
 
-  var ICONS = {
+  // Original SVG symbols for public news categories. No third-party artwork.
+  var ICONS = Object.freeze({
     militair: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 L22 21 L2 21 Z"/></svg>',
-    crime:    '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/></svg>',
-    politiek: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 L22 8 L22 10 L2 10 L2 8 Z M4 12 L4 20 L8 20 L8 12 Z M10 12 L10 20 L14 20 L14 12 Z M16 12 L16 20 L20 20 L20 12 Z M2 20 L22 20 L22 22 L2 22 Z"/></svg>',
-    protest:  '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 L14 9 L21 9 L15.5 13.5 L17.5 21 L12 16.5 L6.5 21 L8.5 13.5 L3 9 L10 9 Z"/></svg>',
-    civiel:   '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>'
-  };
+    crime: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 6v6c0 4-4 7-8 9-4-2-8-5-8-9V6z"/><path d="M12 8v5m0 3h.01"/></svg>',
+    politiek: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 9-5 9 5M3 9h18M5 11v7m7-7v7m7-7v7M3 21h18"/></svg>',
+    protest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v5h5l11 4V6L8 10zM8 15l2 5m12-10v5"/></svg>',
+    civiel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>'
+  });
 
-  function iconFor(cat){ return ICONS[cat] || ICONS.civiel; }
+  function iconFor(cat){ return Object.hasOwn(ICONS,cat) ? ICONS[cat] : ICONS.civiel; }
 
   function resolveTypeConfig(e){
     if(!e) return { color: CATEGORIES.civiel.color, filter: "civiel", label: "Onbekend" };
@@ -235,6 +236,10 @@
       ".wd-marker-inner{position:relative;width:12px;height:12px;display:grid;place-items:center}" +
       ".wd-marker-icon{width:10px;height:10px;display:grid;place-items:center;position:relative;z-index:2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85)) drop-shadow(0 0 3px currentColor);}" +
       ".wd-marker-icon svg{width:100%;height:100%;display:block;stroke:#070c16;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;}" +
+      ".wd-public-news-marker{width:24px;height:24px;border-radius:50%;background:currentColor;border:1.5px solid white;box-shadow:0 1px 5px #0008;box-sizing:border-box}" +
+      ".wd-public-news-marker .wd-marker-icon{color:white;width:15px;height:15px;filter:none}" +
+      ".wd-public-news-marker .wd-marker-icon svg{stroke:currentColor;stroke-width:2}" +
+      ".wd-public-news-marker .wd-marker-pulse{display:none}" +
       ".wd-marker-pulse{position:absolute;inset:0;border-radius:50%;background:currentColor;opacity:.22;z-index:1;animation:wdMarkerPulse 2.6s ease-out infinite}" +
       "@keyframes wdMarkerPulse{0%{transform:scale(.5);opacity:.35}100%{transform:scale(2);opacity:0}}" +
       "@media (prefers-reduced-motion: reduce){.wd-marker-pulse{animation:none!important;opacity:.15!important}}" +
@@ -693,11 +698,12 @@
       var cat = e.category || "civiel";
       var color = resolveColor(e);
       var glyph = iconFor(cat);
+      var publicNewsMarker = ["crime","politiek","protest","civiel"].includes(cat);
 
       var icon = L.divIcon({
         className: "wd-marker",
-        html: '<div class="wd-marker-inner" style="color:' + color + '"><span class="wd-marker-pulse"></span><span class="wd-marker-icon">' + glyph + '</span></div>',
-        iconSize: [12, 12], iconAnchor: [6, 6], popupAnchor: [0, -8]
+        html: '<div class="wd-marker-inner' + (publicNewsMarker ? ' wd-public-news-marker' : '') + '" style="color:' + color + '"><span class="wd-marker-pulse"></span><span class="wd-marker-icon">' + glyph + '</span></div>',
+        iconSize: publicNewsMarker ? [24, 24] : [12, 12], iconAnchor: publicNewsMarker ? [12, 12] : [6, 6], popupAnchor: publicNewsMarker ? [0, -14] : [0, -8]
       });
       var marker = L.marker([e.lat, e.lng], {icon: icon});
 
