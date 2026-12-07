@@ -79,3 +79,23 @@ Includes the compact module launcher, nine palettes, direct news region/topic fi
 ## 1.2.2 / versionCode 14 — free research update candidate
 
 The isolated APEX preview uses keyless GDELT, direct RSS and Wikipedia discovery. The optional fixed Workers AI model uses one bounded invocation for classification of existing public headline IDs only; unknown/duplicate/missing IDs are rejected and a failure preserves sources without paid fallback. It does not claim article reading, independent verification, source-level AI synthesis or specialist review. Never enable on an account whose free-only billing constraint has not been confirmed by the operator. Do not enable Gemini grounding, paid gateways, extra subscriptions or a new signing key. Direct RSS is not a deployed RSSHub instance; SearXNG requires an approved existing endpoint and is not included. Health flags indicate configuration, not measured success. Verify actual free-mode device results, cancellation, quota exhaustion and source links before release acceptance. Build only on the existing Debian ARM64 host using the permanent original APEX signing key and an exact green SHA, with update-reference preflight and APK integrity verification. No signed APK is implied by web/staging CI.
+
+## GeoEvent device acceptance and release procedure
+
+The offline acceptance run 47871089198 at 14925424acabc3ac75728d76789bc1a61d0b610d completed successfully. New commits require fresh acceptance. These checks cover source provenance presentation, country selection, OLED palette contrast and keyboard focus; they are not physical-device measurements.
+
+On the Pixel 8, verify:
+- Select a country and search for a city; confirm the correct viewport, two-finger zoom, reset and fullscreen controls.
+- Toggle OLED on and off, including optional street detail; compare label readability, border contrast, marker visibility and all existing palettes.
+- Open a public news item; check publication date, original source links, duplicate-link removal and unknown source status. Do not equate multiple links or a social-media post with verified facts.
+- Verify the historical comparison only describes the documented closed-period archive, clearly labels geographic generalization and shows unavailable coverage as unknown.
+- Check keyboard focus, Back navigation, reopening and source links; record actual WebView version, startup performance and memory.
+- Confirm the free research service works on the approved device without any paid fallback. Do not infer this from mocked tests.
+
+On the existing Debian ARM64 build host, keep the permanent APEX signing configuration local. After CI is green on the chosen exact commit and the checkout is clean, run:
+
+```sh
+bash android/build-apex-release.sh <exact-green-commit> <installed-APEX-base.apk> <new-output-directory>
+```
+
+The wrapper validates the reference APK and original signing certificate, runs offline preflight, builds the isolated APEX variant, verifies the APK via the existing build script and records its SHA-256, signer and source revision. It never creates a key or installs an APK. Existing locked backend dependencies and Android SDK tools must already be present. The output directory must not exist. Physical-device and live-service acceptance remain separate gates.
