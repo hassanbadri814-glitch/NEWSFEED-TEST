@@ -111,6 +111,23 @@
     };
   }
 
+  // Only identify regions already represented by reviewed records; never infer control
+  // from country boundaries or from missing dates.
+  function archiveCoverage(records) {
+    const countries = new Map();
+    for (const record of Array.isArray(records) ? records : []) {
+      if (!Number.isFinite(strictDay(record?.date)) || !record.byGid) continue;
+      for (const key of Object.keys(record.byGid)) {
+        const match = key.match(/^([A-Z]{3})\|[^|]+$/);
+        if (!match) continue;
+        if (!countries.has(match[1])) countries.set(match[1], new Set());
+        countries.get(match[1]).add(record.date);
+      }
+    }
+    return [...countries].map(([iso, dates]) => ({ iso, dates: [...dates].sort() }))
+      .sort((a, b) => a.iso.localeCompare(b.iso));
+  }
+
   function changeType(change, actor) {
     if (change.disputed) return "disputed";
     if (!actor) return "switch";
@@ -118,7 +135,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType, archiveColors };
+    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType, archiveColors, archiveCoverage };
     return;
   }
 
@@ -224,7 +241,7 @@
     const actors = [...new Set(changes.flatMap(change => [change.from, change.to]))].sort((a, b) => a.localeCompare(b, "nl"));
     fill(actor, actors.length ? [["", "Alle partijen"], ...actors.map(name => [name, name])] : []);
 
-    if(reviewed && !actor.value && actors.length && !actor.dataset.explicit)actor.value=actors[0];
+    // All parties stays the explicit neutral default; no implicit selection of a side.
     const party = actor.value;
     const visible = changes.filter(change => !party || change.from === party || change.to === party);
     const types = new Map(visible.map(change => [change.feature, changeType(change, party)]));
@@ -243,7 +260,7 @@
             dashArray: type === "disputed" ? "5 5" : null };
         }
       }).addTo(map);
-      if (focusArchive && changes.length === 1) focusMap(map, overlay.getBounds());
+      // Keep the user’s existing viewport; the explicit Toon op kaart action focuses an archive result.
       focusArchive = false;
     }
 
@@ -396,8 +413,11 @@
     const options = [["local", "Lokale momentopnamen"]];
     if (archiveSnapshots.length >= 2) options.unshift(["reviewed", "Beoordeeld kaartenarchief"]);
     fill(dataset, options);
+    const coverage = archiveCoverage(archiveSnapshots);
+    const regions = coverage.map(item => (window.WDAtlas?.countryName(item.iso) || item.iso) + " (" + item.dates.length + " peildatums)");
     archiveStatus.textContent = archive.status === "rejected" ? "Het gedeelde kaartenarchief is tijdelijk onbereikbaar."
-      : archiveSnapshots.length < 2 ? "Het gedeelde archief heeft nog geen twee beoordeelde peildatums." : "";
+      : archiveSnapshots.length < 2 ? "Het gedeelde archief heeft nog geen twee beoordeelde peildatums."
+      : "Dekking historisch archief: " + regions.join(" · ") + ". Andere gebieden zijn niet opgenomen; ontbrekende gegevens betekenen niet dat er geen verandering was.";
     loading = false;
     chooseSnapshots();
   });
