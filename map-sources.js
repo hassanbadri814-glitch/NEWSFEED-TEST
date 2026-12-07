@@ -12,8 +12,9 @@
     return "Website";
   }
 
-  function selectArticles(items, provenance, now = Date.now()) {
-    const sorted = items.filter(item => item?.lang === "ar" && item.title && item.link)
+  function selectArticles(items, provenance, now = Date.now(), options = {}) {
+    const language = ["ar","nl","en","all"].includes(options.language) ? options.language : "ar";
+    const sorted = items.filter(item => item && (language === "all" || item.lang === language) && item.title && item.link)
       .map(article => ({article, time: provenance.publicationTime(article, now)}))
       .filter(row => row.time !== null && row.time >= now - 7 * day)
       .sort((a,b) => b.time - a.time).map(row => row.article);
@@ -43,14 +44,17 @@
   const dateFormat = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   let items = [];
   let translationFrame;
+  const languageSelect = document.getElementById("mapSourceLanguage");
+  const sourceStatus = document.getElementById("mapSourceStatus");
 
   function render() {
     const expanded = new Set([...list.querySelectorAll("details[open][data-article]")].map(el=>el.dataset.article));
     list.replaceChildren();
+    if (sourceStatus) sourceStatus.textContent = items.length + " artikelen · afgelopen 7 dagen · geen onafhankelijke verificatie";
     if (!items.length) {
       const empty = document.createElement("li");
       empty.className = "atlas-source-empty";
-      empty.textContent = "Er zijn nog geen recente Arabischtalige artikelen geladen.";
+      empty.textContent = "Geen recente artikelen beschikbaar voor deze taal.";
       list.append(empty);
       return;
     }
@@ -64,7 +68,7 @@
       meta.className = "atlas-source-meta";
       meta.textContent = [article.publisher, article.platform, dateFormat.format(new Date(article.date))].join(" · ");
       const headline = document.createElement("strong");
-      headline.lang = "ar";
+      if (typeof article.lang === "string" && /^[a-z]{2}(?:-[a-zA-Z]{2})?$/.test(article.lang)) headline.lang = article.lang;
       headline.dir = "auto";
       headline.textContent = article.title;
       link.append(meta, headline);
@@ -99,11 +103,13 @@
   }
 
   function update() {
-    items = selectArticles(window.State?.items || [], window.WDNewsProvenance);
+    if (!window.WDNewsProvenance) return;
+    items = selectArticles(window.State?.items || [], window.WDNewsProvenance, Date.now(), {language: languageSelect?.value});
     render();
     window.NewsAPI?.ensureTranslations(items);
   }
 
+  languageSelect?.addEventListener("change", update);
   window.WarDesk?.events?.on("news:loaded", () => { if (!document.getElementById("viewMap")?.hidden) update(); });
   for (const event of ["translation:added", "translation:toggle"]) {
     window.WarDesk?.events?.on(event, () => {
