@@ -248,3 +248,29 @@ test('RSS parser rejects entity declarations, irrelevant topics, undated and sta
  assert.deepEqual(parsePublicNewsFeed(wrap(item('Yemen','')+item('Yemen',new Date(now-172800000).toUTCString())+item('Rome',new Date(now-1000).toUTCString())+item('Yemen',new Date(now-1000).toUTCString(),'http://example.org/')),'Yemen',now,24),[]);
  assert.equal(parsePublicNewsFeed(wrap(item('Jemen',new Date(now-1000).toUTCString())),'Yemen',now,24).length,1);
 });
+
+test('free AI categorizes only existing source IDs with one bounded call',async()=>{
+ const {analyzeFreeSources,validatePublicThemes}=await import('../worker-web-search.mjs');
+ let calls=0;
+ const sources=[{title:'Public economic headline',link:'https://example.org/a'},{title:'Public aid headline',link:'https://example.org/b'}];
+ const env={FREE_AI_ENABLED:'true',FREE_AI:{run:async(model,body)=>{
+  calls++;assert.equal(model,'@cf/meta/llama-3.1-8b-instruct-fp8');assert.equal(body.max_tokens,256);assert.equal(body.tools,undefined);assert.equal(body.stream,false);
+  assert.deepEqual(JSON.parse(body.messages[1].content),[{id:1,title:sources[0].title},{id:2,title:sources[1].title}]);
+  return {response:JSON.stringify({groups:[{theme:'economy',ids:[1]},{theme:'humanitarian',ids:[2]}]})};
+ }}};
+ assert.deepEqual(await analyzeFreeSources(sources,env,signal),{status:'classified',groups:[{theme:'economy',ids:[1]},{theme:'humanitarian',ids:[2]}]});
+ assert.equal(calls,1);
+ for(const groups of [[{theme:'unknown',ids:[1,2]}],[{theme:'other',ids:[1,1]}],[{theme:'other',ids:[1,3]}],[{theme:'other',ids:[1]}]])assert.equal(validatePublicThemes({groups},2),null);
+ assert.deepEqual(await analyzeFreeSources(sources,{...env,FREE_AI:{run:async()=>{throw Error('quota')}}},signal),{status:'unavailable',groups:[]});
+ assert.deepEqual(await analyzeFreeSources(sources,{...env,FREE_AI_ENABLED:'false'},signal),{status:'disabled',groups:[]});
+});
+test('free search still delivers source links when the optional AI model fails',async()=>{
+ const {searchWeb}=await import('../worker-web-search.mjs');
+ const seen=new Date(Date.now()-60000).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+ let modelCalls=0,searchCalls=0;
+ const result=await searchWeb('Laatste 24 uur economie',{FREE_RESEARCH_ENABLED:'true',FREE_AI_ENABLED:'true',FREE_AI:{run:async()=>{modelCalls++;throw Error('quota')}}},signal,async(url)=>{
+  searchCalls++;assert.equal(new URL(url).hostname,'api.gdeltproject.org');
+  return Response.json({articles:[{url:'https://example.org/news',title:'Economic headline',seendate:seen}]});
+ });
+ assert.equal(modelCalls,1);assert.equal(searchCalls,1);assert.equal(result.sources.length,1);assert.equal(result.research.freeClassification,'unavailable');assert.match(result.response,/Geen betaalde terugval/);
+});
