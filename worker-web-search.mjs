@@ -333,7 +333,7 @@ async function publicFeed(name,url,topic,now,hours,signal,transport) {
 }
 
 
-const FREE_AI_MODEL="@cf/meta/llama-3.1-8b-instruct-fp8";
+const FREE_AI_MODEL="@cf/meta/llama-3.1-8b-instruct-fast";
 const PUBLIC_THEMES=Object.freeze({
   diplomacy:"Diplomatie en bestuur",humanitarian:"Humanitaire omstandigheden",
   economy:"Economie en maatschappij",history:"Historische achtergrond",
