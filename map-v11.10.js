@@ -236,8 +236,8 @@
       ".wd-marker-inner{position:relative;width:12px;height:12px;display:grid;place-items:center}" +
       ".wd-marker-icon{width:10px;height:10px;display:grid;place-items:center;position:relative;z-index:2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85)) drop-shadow(0 0 3px currentColor);}" +
       ".wd-marker-icon svg{width:100%;height:100%;display:block;stroke:#070c16;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;}" +
-      ".wd-public-news-marker{width:24px;height:24px;border-radius:50%;background:currentColor;border:1.5px solid white;box-shadow:0 1px 5px #0008;box-sizing:border-box}" +
-      ".wd-public-news-marker .wd-marker-icon{color:white;width:15px;height:15px;filter:none}" +
+      ".wd-public-news-marker{width:18px;height:18px;border-radius:50%;background:currentColor;border:1px solid white;box-shadow:0 1px 3px #0008;box-sizing:border-box}" +
+      ".wd-public-news-marker .wd-marker-icon{color:white;width:12px;height:12px;filter:none}" +
       ".wd-public-news-marker .wd-marker-icon svg{stroke:currentColor;stroke-width:2}" +
       ".wd-public-news-marker .wd-marker-pulse{display:none}" +
       ".wd-marker-pulse{position:absolute;inset:0;border-radius:50%;background:currentColor;opacity:.22;z-index:1;animation:wdMarkerPulse 2.6s ease-out infinite}" +
@@ -703,7 +703,7 @@
       var icon = L.divIcon({
         className: "wd-marker",
         html: '<div class="wd-marker-inner' + (publicNewsMarker ? ' wd-public-news-marker' : '') + '" style="color:' + color + '"><span class="wd-marker-pulse"></span><span class="wd-marker-icon">' + glyph + '</span></div>',
-        iconSize: publicNewsMarker ? [24, 24] : [12, 12], iconAnchor: publicNewsMarker ? [12, 12] : [6, 6], popupAnchor: publicNewsMarker ? [0, -14] : [0, -8]
+        iconSize: publicNewsMarker ? [18, 18] : [12, 12], iconAnchor: publicNewsMarker ? [9, 9] : [6, 6], popupAnchor: publicNewsMarker ? [0, -11] : [0, -8]
       });
       var marker = L.marker([e.lat, e.lng], {icon: icon});
 
