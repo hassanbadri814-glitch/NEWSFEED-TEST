@@ -1076,7 +1076,7 @@
       list.sort((a, b) => b._score - a._score);
     } else {
       const now=Date.now();
-      list.sort((a,b)=>(WDNewsProvenance.publicationTime(b,now)??-Infinity)-(WDNewsProvenance.publicationTime(a,now)??-Infinity)||String(a.link).localeCompare(String(b.link)));
+      list.sort((a,b)=>(window.WDNewsProvenance.publicationTime(b,now)??-Infinity)-(window.WDNewsProvenance.publicationTime(a,now)??-Infinity)||String(a.link).localeCompare(String(b.link)));
     }
     return list;
   };
@@ -1265,7 +1265,7 @@
     const useGroups=grouped&&$("newsTopicToggle")?.checked!==false;
     let toShow=list.slice(0,100), headings=new Map();
     if(useGroups){
-      const groups=WDNewsProvenance.groupTopics(toShow);
+      const groups=window.WDNewsProvenance.groupTopics(toShow);
       toShow=[];
       for(const group of groups){
         headings.set(toShow.length,group.label+" · "+group.items.length);
