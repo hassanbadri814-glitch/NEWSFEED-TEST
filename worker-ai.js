@@ -576,6 +576,8 @@ async function handleHealth(request, env) {
       proxyRateLimiter: !!env?.PROXY_RATE_LIMITER,
       newsBackend: !!env?.NEWS_BACKEND,
       webSearch: webConfigured,
+      freeResearch: freeResearch && webConfigured,
+      freeClassification: freeResearch && webConfigured && env?.FREE_AI_ENABLED === "true" && typeof env?.FREE_AI?.run === "function",
       researchReview: !freeResearch && webConfigured && reviewModelConfigured && env?.AI_REVIEW_ENABLED === "true",
       researchSpecialists: !freeResearch && webConfigured && reviewModelConfigured && env?.AI_SPECIALISTS_ENABLED === "true",
       proxyHostAllowlist: !!env?.PROXY_ALLOWED_HOSTS?.trim(),
