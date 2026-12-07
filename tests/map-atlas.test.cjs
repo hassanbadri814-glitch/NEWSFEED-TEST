@@ -170,6 +170,9 @@ test("public news symbols are original static SVGs and prototype keys cannot sel
   assert.equal(icon("__proto__"),icon("civiel"));
   assert.equal(icon("constructor"),icon("civiel"));
   assert.match(source,/publicNewsMarker = \["crime","politiek","protest","civiel"\]\.includes\(cat\)/);
-  assert.match(source,/iconSize: publicNewsMarker \? \[24, 24\] : \[12, 12\]/);
+  assert.match(source,/iconSize: publicNewsMarker \? \[18, 18\] : \[12, 12\]/);
+  assert.match(source,/\.wd-public-news-marker\{width:18px;height:18px;/);
+  assert.match(source,/\.wd-public-news-marker \.wd-marker-icon\{color:white;width:12px;height:12px;/);
+  assert.match(source,/iconAnchor: publicNewsMarker \? \[9, 9\] : \[6, 6\]/);
   assert.match(source,/\.wd-public-news-marker \.wd-marker-pulse\{display:none\}/);
 });
