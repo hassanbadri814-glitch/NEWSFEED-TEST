@@ -254,7 +254,7 @@ test('free AI categorizes only existing source IDs with one bounded call',async(
  let calls=0;
  const sources=[{title:'Public economic headline',link:'https://example.org/a'},{title:'Public aid headline',link:'https://example.org/b'}];
  const env={FREE_AI_ENABLED:'true',FREE_AI:{run:async(model,body)=>{
-  calls++;assert.equal(model,'@cf/meta/llama-3.1-8b-instruct-fp8');assert.equal(body.max_tokens,256);assert.equal(body.tools,undefined);assert.equal(body.stream,false);
+  calls++;assert.equal(model,'@cf/meta/llama-3.1-8b-instruct-fast');assert.equal(body.max_tokens,256);assert.equal(body.tools,undefined);assert.equal(body.stream,false);
   assert.deepEqual(JSON.parse(body.messages[1].content),[{id:1,title:sources[0].title},{id:2,title:sources[1].title}]);
   return {response:JSON.stringify({groups:[{theme:'economy',ids:[1]},{theme:'humanitarian',ids:[2]}]})};
  }}};
