@@ -126,3 +126,17 @@ test("SI event evidence retains direct source links, deduplicates and never gues
   assert.doesNotMatch(body,/slice\(0, 20\)|needle|State\.items/);
   assert.match(source,/Publicatiedatum is geen gebeurtenisdatum/);
 });
+
+test("SI channel labels are based on real host boundaries, not claims about reliability",()=>{
+  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+  const source=fs.readFileSync(path.join(__dirname,"../map-v11.10.js"),"utf8");
+  const body=source.slice(source.indexOf("  function publicationChannel("),source.indexOf("  function findArticleUrlForEvent("));
+  const channel=vm.runInNewContext(body+";publicationChannel",{URL});
+  assert.equal(channel("https://x.com/public/status/1"),"X · sociaal bericht");
+  assert.equal(channel("https://t.me/public/1"),"Telegram · sociaal bericht");
+  assert.match(channel("https://news.google.com/rss"),/oorspronkelijke herkomst controleren/);
+  assert.match(channel("https://news.un.org/en/"),/Institutionele publicatie/);
+  assert.match(channel("https://un.org.example.net/"),/uitgever niet geverifieerd/);
+  assert.match(channel("https://fake-x.com/"),/uitgever niet geverifieerd/);
+  assert.equal(channel("invalid"),"Onbekend kanaal");
+});
