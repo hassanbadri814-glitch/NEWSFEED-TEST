@@ -20,7 +20,19 @@
   }
 
   function dateValue(value) {
-    const time = Date.parse(value);
+    if (typeof value !== "string" || !value.trim()) return null;
+    const input = value.trim();
+    // Reject calendar rollover and ambiguous local timestamps. RSS dates
+    // with an explicit zone remain supported alongside ISO dates.
+    const isoDay = input.match(/^(\d{4}-\d{2}-\d{2})(?:$|T|\s)/);
+    if (isoDay) {
+      const day = Date.parse(isoDay[1] + "T00:00:00Z");
+      if (!Number.isFinite(day) || new Date(day).toISOString().slice(0,10) !== isoDay[1]) return null;
+      if (input.length > 10 && !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(input)) return null;
+    } else if (!/(?:GMT|UTC|[+-]\d{4})$/i.test(input)) {
+      return null;
+    }
+    const time = Date.parse(input);
     return Number.isFinite(time) ? time : null;
   }
 
@@ -139,7 +151,8 @@
   }
   // Publication metadata audit only: a domain or link count cannot establish truth.
   function auditPublication(article, now = Date.now()) {
-    const refs = mergeReferences(references(article || {}));
+    const direct = article ? [{ publisher: article.publisher || article.source, link: article.link, date: article.date }] : [];
+    const refs = mergeReferences(references(article || {}), direct);
     const hosts = new Set();
     let dated = 0;
     for (const ref of refs) {
