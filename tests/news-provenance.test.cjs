@@ -105,3 +105,19 @@ test('publication dates reject ambiguous local timestamps and impossible calenda
   assert.equal(audit.linkCount,1);
   assert.equal(audit.datedCount,1);
 });
+
+test('audit retains unique original source links with explicit unknown timestamps',()=>{
+  const {auditPublication}=require('../news-provenance.js');
+  const result=auditPublication({date:'2026-12-07',evidence:[
+    {publisher:'A',link:'https://example.org/a?utm_source=x',date:'2026-12-07'},
+    {publisher:'A mirror',link:'https://example.org/a',date:'2026-12-07'},
+    {publisher:'B',link:'https://example.net/b',date:'2026-12-08'},
+    {publisher:'Invalid',link:'https://user:pass@example.com/private'}
+  ]},Date.parse('2026-12-07T12:00:00Z'));
+  assert.deepEqual(result.references,[
+    {publisher:'A',link:'https://example.org/a',host:'example.org',publishedAt:'2026-12-07T00:00:00.000Z'},
+    {publisher:'B',link:'https://example.net/b',host:'example.net',publishedAt:null}
+  ]);
+  assert.equal(result.references.length,result.linkCount);
+  assert.deepEqual(auditPublication(null).references,[]);
+});
