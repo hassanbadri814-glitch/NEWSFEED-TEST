@@ -239,17 +239,17 @@ export async function searchWeb(question, env, signal, transport = fetch) {
 // Cost-free, keyless public-source discovery. No model calls, no article crawling,
 // no automatic retries, and no fabricated summaries or independent verification.
 export function freeResearchQuery(question) {
-  const clean=String(question||"").normalize("NFKC").slice(0,4000).replace(/\bafgeloo(?:en|pen)\b/gi,"afgelopen");
+  const clean=String(question||"").normalize("NFKC").slice(0,4000).replace(/\bafgeloo(?:en|pen)\b/gi,"afgelopen").replace(/\b(afgelopen|laatste|past|last)\s+(24|48|72)\b(?!\s*(?:uur|hours?|dagen|days?|weken|weeks?|maanden|months?|jaar|years?)\b)/gi,"$1 $2 uur");
   // Only public, non-operational research. Do not route requests for actionable
   // military details, targeting, weapon construction or evasion to discovery.
   if(/\b(?:doelwit(?:ten|locaties)?|co[oö]rdinaten|troepenposities|tactische|aanvalsplan|target(?:ing| coordinates)?|troop positions?|weapon construction|bypass|ontwijk|bomb(?:making| making))\b/i.test(clean))return null;
   const recent=/\b(?:afgelopen|laatste|vandaag|gisteren|actueel|recent|nieuws|heden|past|last|today|yesterday|latest|news)\b/i.test(clean)||/\b\d+\s*(?:uur|hours?|dagen|days?)\b/i.test(clean);
-  let hours=24;
+  let hours=/\b(?:nieuws|news)\b/i.test(clean)&&! /\b(?:afgelopen|laatste|past|last|vandaag|today|gisteren|yesterday)\b/i.test(clean)?168:24;
   const period=clean.match(/\b(\d{1,4})\s*(uur|hours?|dagen|days?|weken|weeks?)\b/i);
   if(period)hours=Number(period[1])*(/dag|day/i.test(period[2])?24:/week|weken/i.test(period[2])?168:1);
   else if(/\b(?:week|weken)\b/i.test(clean))hours=168;
   const unsupported=recent&&(hours<1||hours>168||/\b(?:gisteren|yesterday|vandaag|today|maand|month|jaar|year)\b/i.test(clean));
-  let topic=clean.replace(/\b(?:afgelopen|laatste|past|last)\s+\d{1,2}\s*(?:uur|hours?|dagen|days?|weken|weeks?)\b/gi," ")
+  let topic=clean.replace(/\b(?:afgelopen|laatste|past|last)\s+\d{1,4}\s*(?:uur|hours?|dagen|days?|weken|weeks?)\b/gi," ")
     .replace(/\b(?:wat|is|er|in|het|de|een|van|over|met|zijn|gebeurd|gebeurt|gebeurtenissen|afgelopen|afgelooen|laatste|nieuws|actueel|recente?|vandaag|gisteren|onderzoek|analyseer|analyse|vertel|mij|geef|bronnen|bronlinks|informatie|achtergrond|geschiedenis|hoe|waarom|wie|welke|en|te|op|the|what|happened|in|latest|news|today|yesterday|about|of|and|explain|history)\b/gi," ")
     .replace(/\bJemen\b/gi,"Yemen").replace(/\bOekraïne\b/gi,"Ukraine").replace(/\bSyrië\b/gi,"Syria")
     .replace(/[^\p{L}\p{N}\s-]/gu," ").replace(/\b\d+\s*(?:uur|hours?|dagen|days?|weken|weeks?)\b/gi," ")
@@ -281,7 +281,7 @@ async function publicJson(url, signal, transport) {
     const decoder=new TextDecoder();let raw="",bytes=0;
     try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>256000){await reader.cancel();return {status:"invalid",data:null};}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}
     finally{reader.releaseLock();}
-    return {status:"ok",data:JSON.parse(raw)};
+    try{return {status:"ok",data:JSON.parse(raw)};}catch{return {status:"invalid",data:null};}
   }catch{return {status:signal?.aborted?"timeout":"unavailable",data:null};}
 }
 
@@ -301,7 +301,7 @@ function rssField(item,tag) {
 }
 export function parsePublicNewsFeed(xml,topic,now,hours) {
   if(typeof xml!=="string"||xml.length>512000||/<!DOCTYPE|<!ENTITY/i.test(xml)||!/<rss(?:\s|>)/i.test(xml))return [];
-  const aliases={yemen:["yemen","jemen"],ukraine:["ukraine","oekraine"],syria:["syria","syrie"]};
+  const aliases={yemen:["yemen","jemen"],ukraine:["ukraine","oekraine"],syria:["syria","syrie"],economie:["economie","economy","economic"],climate:["climate","klimaat"]};
   const normalize=x=>String(x).normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
   const tokens=normalize(topic).split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>=2).slice(0,8);
   if(!tokens.length)return [];
@@ -311,7 +311,7 @@ export function parsePublicNewsFeed(xml,topic,now,hours) {
     const date=Date.parse(rssField(item,"pubDate"));
     const text=normalize(title+" "+rssField(item,"description")).split(/[^\p{L}\p{N}]+/u);
     if(!title||!link||!Number.isFinite(date)||date>now||date<now-hours*3600000||
-       !tokens.every(token=>(aliases[token]||[token]).some(term=>text.includes(term))))continue;
+       !tokens.every(token=>(aliases[token]||[token]).some(term=>text.includes(term)||(term.length>=4&&text.includes(term+"s")))))continue;
     rows.push({title,link,date,publisher:safeTitle(rssField(item,"source"))});
     if(rows.length>=12)break;
   }
@@ -391,6 +391,7 @@ export async function searchPublicSources(question,env,signal,transport=fetch) {
   wiki.search=new URLSearchParams({q:topic,limit:"4"}).toString();
   const now=Date.now();
   const feedList=env.FREE_FEEDS_ENABLED==="true"?[...PUBLIC_NEWS_FEEDS]:[];
+  if(env.FREE_EXTRA_FEEDS_ENABLED==="true")feedList.push(["The Guardian World","https://www.theguardian.com/world/rss"],["UN News","https://news.un.org/feed/subscribe/en/news/all/rss.xml"]);
   if(env.FREE_TOPIC_RSS_ENABLED==="true"){
     const localized=topic.replace(/\bYemen\b/gi,"Jemen").replace(/\bUkraine\b/gi,"Oekraïne").replace(/\bSyria\b/gi,"Syrië");
     for(const [language,country,terms] of [["en","US",topic],["nl","NL",localized]]){
