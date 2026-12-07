@@ -306,3 +306,18 @@ test('implicit hours in short Dutch and English questions are normalized without
  assert.equal(freeResearchQuery('Laatste 48 uur klimaat').hours,48);
  assert.equal(freeResearchQuery('Laatste 24 dagen klimaat').unsupported,true);
 });
+
+test('actual device query with 24vuur does not send the typo as a mandatory news term',async()=>{
+ const {freeResearchQuery,searchWeb}=await import('../worker-web-search.mjs');
+ const question='wat is er afgelopen 24vuur in yemen gebeurt';
+ assert.deepEqual(freeResearchQuery(question),{topic:'yemen',recent:true,hours:24,unsupported:false});
+ const date=new Date(Date.now()-60000).toUTCString();
+ const xml='<rss><channel><item><title>Humanitarian aid in Yemen</title><link>https://example.org/aid</link><pubDate>'+date+'</pubDate></item></channel></rss>';
+ const result=await searchWeb(question,{FREE_RESEARCH_ENABLED:'true',FREE_FEEDS_ENABLED:'true'},signal,async url=>{
+   const u=new URL(url);
+   if(u.hostname==='api.gdeltproject.org'){assert.equal(u.searchParams.get('query'),'yemen');return new Response('offline',{status:503});}
+   return u.hostname==='feeds.bbci.co.uk'?new Response(xml):new Response('<rss><channel></channel></rss>');
+ });
+ assert.equal(result.sources.length,1);
+ assert.equal(result.sources[0].link,'https://example.org/aid');
+});
