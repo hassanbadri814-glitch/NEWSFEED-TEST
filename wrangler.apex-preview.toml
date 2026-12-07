@@ -12,6 +12,7 @@ AI_BACKEND_URL = ""
 GEMINI_WEB_MODEL = "gemini-3.5-flash-lite"
 # Public search only: never invoke paid grounding or a model in this mode.
 FREE_RESEARCH_ENABLED = "true"
+FREE_FEEDS_ENABLED = "true"
 AI_REVIEW_ENABLED = "false"
 AI_SPECIALISTS_ENABLED = "false"
 
