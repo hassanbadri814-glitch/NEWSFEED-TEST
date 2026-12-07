@@ -264,7 +264,8 @@
     const map = window.MAPAPI?.state?.instance;
     if (map && window.L && visible.length) {
       const pane = map.getPane("territoryHistory") || map.createPane("territoryHistory");
-      pane.style.zIndex = "450";
+      // Keep the historical fill below atlas place labels (440), above land (225).
+      pane.style.zIndex = "430";
       pane.style.pointerEvents = "none";
       overlay = window.L.geoJSON(visible.map(change => change.feature), {
         pane: "territoryHistory",
