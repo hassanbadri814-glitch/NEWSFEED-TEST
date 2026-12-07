@@ -184,3 +184,19 @@ test('historical archive shading stays above land but below place labels',()=>{
   const overlay=Number(history.match(/pane\.style\.zIndex = "(\d+)"/)[1]);
   assert.ok(land<overlay && overlay<labels);
 });
+
+test('historical storage failure or malformed records do not block archive loading',async()=>{
+  const {boundedRead,availableSnapshots}=require('../territory-history.js');
+  const now=Date.parse('2026-12-07T00:00:00Z');
+  for(const records of [null,undefined,{},'invalid'])assert.deepEqual(availableSnapshots(records,now),[]);
+  assert.deepEqual(availableSnapshots([snapshot('2026-02-30'),snapshot('2026-10-01',[])],now),[]);
+  assert.equal(await boundedRead(()=>Promise.resolve('archive'),1000),'archive');
+  await assert.rejects(boundedRead(()=>{throw Error('storage offline');},1000),/storage offline/);
+  const results=await Promise.allSettled([
+    boundedRead(()=>Promise.resolve('archive'),1000),
+    boundedRead(()=>new Promise(()=>{}),10)
+  ]);
+  assert.equal(results[0].value,'archive');
+  assert.equal(results[1].status,'rejected');
+  assert.match(results[1].reason.message,/duurde te lang/);
+});
