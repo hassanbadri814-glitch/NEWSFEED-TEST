@@ -61,7 +61,7 @@ export function createPreviewHandler(worker = core) {
           revision: /^[a-f0-9]{40}$/.test(env?.APEX_PREVIEW_REVISION || "") ? env.APEX_PREVIEW_REVISION : null,
           aiEnabled: enabled,
           deviceApprovalConfigured: enabled && /^[a-f0-9]{64}$/.test(env?.APEX_DEVICE_SHA256 || ""),
-          model: enabled && features.webSearch===true && /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || "") ? env.GEMINI_WEB_MODEL : null,
+          model: enabled && env?.FREE_RESEARCH_ENABLED !== "true" && features.webSearch===true && /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || "") ? env.GEMINI_WEB_MODEL : null,
           features: {
             aiBackend: enabled && features.aiBackend === true,
             webSearch: enabled && features.webSearch === true,
