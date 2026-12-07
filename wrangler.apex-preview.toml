@@ -10,6 +10,8 @@ preview_urls = false
 APEX_PREVIEW_ENABLED = "false"
 AI_BACKEND_URL = ""
 GEMINI_WEB_MODEL = "gemini-3.5-flash-lite"
+# Public search only: never invoke paid grounding or a model in this mode.
+FREE_RESEARCH_ENABLED = "true"
 AI_REVIEW_ENABLED = "false"
 AI_SPECIALISTS_ENABLED = "false"
 
@@ -20,4 +22,4 @@ namespace_id = "2601201"
 simple = { limit = 3, period = 60 }
 
 # Intentionally no provider credentials, service bindings or proxy routes.
-# AI remains disabled until independent secrets and model configuration exist.
+# Preview remains disabled until independent access credentials exist.
