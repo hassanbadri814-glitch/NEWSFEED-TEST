@@ -198,8 +198,9 @@
     if(overlay) overlay.addEventListener("click", closeSheet);
     // Existing inline maintenance actions close through class changes; keep dialog state synchronized.
     if(sheet)new MutationObserver(()=>{const open=sheet.classList.contains("open");sheet.inert=!open;btnMenu?.setAttribute("aria-expanded",String(open));}).observe(sheet,{attributes:true,attributeFilter:["class"]});
-    document.querySelectorAll("[data-open-view]").forEach(button=>button.addEventListener("click",()=>{closeSheet();showView(button.dataset.openView);}));
-    $("wdOpenNewsSearch")?.addEventListener("click",()=>{closeSheet();showView("news");$("searchInput")?.focus();});
+    const activateTab=name=>tabs.find(tab=>tab.dataset.view===name)?.click();
+    document.querySelectorAll("[data-open-view]").forEach(button=>button.addEventListener("click",()=>{closeSheet();activateTab(button.dataset.openView);}));
+    $("wdOpenNewsSearch")?.addEventListener("click",()=>{closeSheet();activateTab("news");$("searchInput")?.focus();});
     for(const [id,action] of [["wdNewsRegion",value=>window.NewsAPI?.setCat(value)],["wdNewsSort",value=>window.NewsAPI?.setSort(value)],["wdNewsLayout",value=>window.NewsAPI?.setView(value)]]){
       $(id)?.addEventListener("change",e=>action(e.target.value));
     }
@@ -210,7 +211,7 @@
         e.preventDefault();
         e.stopPropagation();
         closeSheet();
-        showView("news");
+        activateTab("news");
         Array.from(document.querySelectorAll(".sheet-item[data-cat]")).forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         try{ if(window.NewsAPI) NewsAPI.setCat(btn.dataset.cat); }catch(err){}
@@ -224,7 +225,7 @@
         e.preventDefault();
         e.stopPropagation();
         closeSheet();
-        showView("news");
+        activateTab("news");
         const imp = $("sortImportance"); if(imp) imp.classList.remove("active");
         const nn = $("sortNewest"); if(nn) nn.classList.remove("active");
         btn.classList.add("active");
@@ -241,7 +242,7 @@
         e.preventDefault();
         e.stopPropagation();
         closeSheet();
-        showView("news");
+        activateTab("news");
         const c = $("viewCards"); if(c) c.classList.remove("active");
         const l = $("viewList"); if(l) l.classList.remove("active");
         btn.classList.add("active");
@@ -300,6 +301,11 @@
     }
 
     document.addEventListener("keydown", e => {
+      if(e.key==="Tab"&&sheet?.classList.contains("open")){
+        const focusable=[...sheet.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex=\"0\"]")].filter(el=>el.getClientRects().length>0);
+        if(focusable.length){const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&(document.activeElement===first||!sheet.contains(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||!sheet.contains(document.activeElement))){e.preventDefault();first.focus();}}
+        return;
+      }
       if(e.key !== "Escape") return;
       const vodModal = $("vodDetailModal");
       if(vodModal && vodModal.classList.contains("show")) return;

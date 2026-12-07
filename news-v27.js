@@ -1256,6 +1256,9 @@
     if(title) title.textContent = catLabel;
     if(count) count.textContent = `${list.length} artikelen`;
     if(!grid) return;
+    const grouped=state.currentCat==="all"&&state.currentSort!=="importance"&&!state.currentSearch&&!topics?.value;
+    const topicControl=$("newsTopicMode");
+    if(topicControl)topicControl.hidden=!grouped;
     if(!list.length){
       if(_renderChunkTimer){cancelAnimationFrame(_renderChunkTimer);_renderChunkTimer=null;}
       if(state.items.length === 0){
@@ -1267,9 +1270,6 @@
       }
       return;
     }
-    const grouped=state.currentCat==="all"&&state.currentSort!=="importance"&&!state.currentSearch&&!topics?.value;
-    const topicControl=$("newsTopicMode");
-    if(topicControl)topicControl.hidden=!grouped;
     const useGroups=grouped&&$("newsTopicToggle")?.checked!==false;
     let toShow=list.slice(0,100), headings=new Map();
     if(useGroups){

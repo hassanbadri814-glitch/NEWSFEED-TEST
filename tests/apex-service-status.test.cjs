@@ -41,3 +41,13 @@ test('workspace keeps existing navigation and menu controls while exposing direc
   assert.match(html,/<details class="sheet-section wd-settings-group"/);
   assert.match(fs.readFileSync(path.join(__dirname,'../store.js'),'utf8'),/currentSort: "newest"/);
 });
+
+test('menu disclosure sections close before the next section and shortcuts use the existing tab handlers',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const menu=html.slice(html.indexOf('<div class="sheet-content">'),html.indexOf('<div class="iptv-player"'));
+  const sections=[...menu.matchAll(/<details class="sheet-section wd-settings-group"[^>]*>[\s\S]*?<\/details>/g)];
+  assert.equal(sections.length,9);
+  assert.ok(sections.every(x=>!x[0].slice(1).includes('<details class="sheet-section')));
+  assert.equal((menu.match(/<\/details>/g)||[]).length,9);
+  assert.match(fs.readFileSync(path.join(__dirname,'../app-v12.js'),'utf8'),/activateTab\(button.dataset.openView\)/);
+});
