@@ -20,8 +20,8 @@ test('answer metadata distinguishes measured cache and network durations and esc
 test('release metadata and default APK output use the same version',()=>{
   const manifest=read('android/AndroidManifest.xml');
   const name=manifest.match(/android:versionName="([^"]+)"/)[1];
-  assert.equal(name,'1.2.1');
-  assert.match(manifest,/android:versionCode="13"/);
+  assert.equal(name,'1.2.2');
+  assert.match(manifest,/android:versionCode="14"/);
   assert.ok(read('android/build-apk.sh').includes('WAR-DESK-'+name+'-test.apk'));
   assert.ok(read('android/README.md').includes('WAR-DESK-'+name+'-test.apk'));
   assert.ok(read('android/build-apk.sh').includes('WAR-DESK-APEX-'+name+'.apk'));
@@ -83,7 +83,7 @@ exit 0
     const run=extra=>spawnSync('bash',[path.join(__dirname,'../android/check-update.sh'),apk],{env:{...env,...extra},encoding:'utf8'});
     for(const [extra,message] of [
       [{FIXTURE_PACKAGE:'example.other'},/niet nl.wardesk.app/],
-      [{FIXTURE_VERSION:'13'},/niet nieuwer/],
+      [{FIXTURE_VERSION:'14'},/niet nieuwer/],
       [{FIXTURE_VERIFY:'fail'},/niet worden geverifieerd/],
       [{FIXTURE_MULTI:'yes'},/één APK-ondertekenaar/],
       [{FIXTURE_DIGEST:'wrong'},/ongeldig/],
@@ -92,7 +92,7 @@ exit 0
       const r=run(extra);assert.notEqual(r.status,0);assert.match(r.stderr,message);
     }
     const missing=run({APK_ALLOW_NEW_TEST_KEY:'1'});
-    assert.notEqual(missing.status,0);assert.match(missing.stdout,/versieCode 11 -> 13/);
+    assert.notEqual(missing.status,0);assert.match(missing.stdout,/versieCode 11 -> 14/);
     assert.match(missing.stderr,/ondertekeningssleutel ontbreekt/);
     assert.equal(fs.existsSync(env.APK_KEYSTORE),false);
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
