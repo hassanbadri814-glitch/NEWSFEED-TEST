@@ -326,7 +326,17 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         <ul id="territoryResults" class="territory-results"></ul>
       </section>
       <section class="atlas-news" aria-labelledby="mapSourceTitle">
-        <h2 id="mapSourceTitle">Arabischtalig nieuws</h2>
+        <h2 id="mapSourceTitle">Openbaar nieuws</h2>
+        <div class="atlas-source-controls">
+          <label for="mapSourceLanguage">Taal</label>
+          <select id="mapSourceLanguage">
+            <option value="ar">Arabisch</option>
+            <option value="nl">Nederlands</option>
+            <option value="en">Engels</option>
+            <option value="all">Alle talen</option>
+          </select>
+          <span id="mapSourceStatus" role="status" aria-live="polite"></span>
+        </div>
         <ul id="mapSourceList" class="atlas-source-list">
           <li class="atlas-source-empty">Berichten worden geladen…</li>
         </ul>
