@@ -283,7 +283,7 @@ async function handleAi(request, env) {
   }
 
   if (payload.webSearch === true) {
-    if (!env.AUTH_TOKEN || !env.GEMINI_API_KEY || !env.GEMINI_WEB_MODEL) {
+    if (!env.AUTH_TOKEN || (env.FREE_RESEARCH_ENABLED !== "true" && (!env.GEMINI_API_KEY || !env.GEMINI_WEB_MODEL))) {
       return jsonResponse({ error: "Internetzoeken is nog niet ingesteld." }, 503, corsHeaders);
     }
     try {
@@ -300,7 +300,10 @@ async function handleAi(request, env) {
           INCOMPLETE:["GROUNDING_INCOMPLETE","De zoekprovider heeft het antwoord niet volledig afgerond."],
           EMPTY:["GROUNDING_EMPTY","De zoekprovider heeft geen antwoordtekst teruggestuurd."],
           OVERSIZE:["GROUNDING_OVERSIZE","Het antwoord overschrijdt de maximale lengte voor broncontrole."],
-          NO_SOURCES:["GROUNDING_NO_SOURCES","De zoekprovider leverde geen bruikbare bronlinks in de bronmetadata. Er is geen ongegrond antwoord vrijgegeven."]
+          NO_SOURCES:["GROUNDING_NO_SOURCES","De zoekprovider leverde geen bruikbare bronlinks in de bronmetadata. Er is geen ongegrond antwoord vrijgegeven."],
+          FREE_QUERY:["FREE_QUERY","Deze vraag of periode wordt niet ondersteund door gratis bronnenonderzoek. Kies een algemeen openbaar onderwerp en een periode van maximaal zeven dagen."],
+          FREE_LIMITED:["FREE_LIMITED","De gratis nieuwsindex heeft zijn tijdelijke limiet bereikt. Er wordt niet overgeschakeld op betaalde diensten."],
+          FREE_NO_SOURCES:["FREE_NO_SOURCES","Geen bruikbare gratis bronlinks beschikbaar. Er wordt geen antwoord of bron verzonnen."]
         };
         if(Object.hasOwn(messages,error.reason)){
           const [code,message]=messages[error.reason];
@@ -558,8 +561,9 @@ async function handleProxy(request, env) {
 async function handleHealth(request, env) {
   var hasKv = !!(env && env.RATE_LIMIT_KV);
   var hasBackend = !!(env && env.AI_BACKEND_URL);
-  var webConfigured = Boolean(env?.AI_RATE_LIMITER && env?.AUTH_TOKEN && env?.GEMINI_API_KEY &&
-    /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || ""));
+  var freeResearch = env?.FREE_RESEARCH_ENABLED === "true";
+  var webConfigured = Boolean(env?.AI_RATE_LIMITER && env?.AUTH_TOKEN && (freeResearch || (env?.GEMINI_API_KEY &&
+    /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_WEB_MODEL || ""))));
   var reviewModelConfigured = /^gemini-[a-z0-9.-]+$/.test(env?.GEMINI_REVIEW_MODEL || env?.GEMINI_WEB_MODEL || "");
 
   return jsonResponse({
@@ -572,8 +576,8 @@ async function handleHealth(request, env) {
       proxyRateLimiter: !!env?.PROXY_RATE_LIMITER,
       newsBackend: !!env?.NEWS_BACKEND,
       webSearch: webConfigured,
-      researchReview: webConfigured && reviewModelConfigured && env?.AI_REVIEW_ENABLED === "true",
-      researchSpecialists: webConfigured && reviewModelConfigured && env?.AI_SPECIALISTS_ENABLED === "true",
+      researchReview: !freeResearch && webConfigured && reviewModelConfigured && env?.AI_REVIEW_ENABLED === "true",
+      researchSpecialists: !freeResearch && webConfigured && reviewModelConfigured && env?.AI_SPECIALISTS_ENABLED === "true",
       proxyHostAllowlist: !!env?.PROXY_ALLOWED_HOSTS?.trim(),
       aiBackend: hasBackend,
       originWhitelist: ALLOWED_ORIGINS.length
