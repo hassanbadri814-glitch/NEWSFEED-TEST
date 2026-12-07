@@ -93,7 +93,7 @@
   var appStore = createStore({
     items: [],
     currentCat: "all",
-    currentSort: "importance",
+    currentSort: "newest",
     currentSearch: "",
     loadedSources: 0,
     totalSources: 0,

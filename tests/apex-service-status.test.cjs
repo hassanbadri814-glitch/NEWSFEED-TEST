@@ -29,3 +29,15 @@ test('CSP allows the fixed APEX host without opening arbitrary connection origin
   assert.ok(policy.includes('https://newsfeed2.hassanbadri814.workers.dev'));
   assert.ok(!policy.includes('*')&&!policy.includes('https:'));
 });
+
+test('workspace keeps existing navigation and menu controls while exposing direct news controls',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  for(const id of ['tabNews','tabMap','tabAi','tabIptv','tabVod','searchInput','sortNewest','sortImportance','viewCards','viewList','wdNewsRegion','wdNewsTopic','wdNewsSort','wdNewsLayout','apexCheckServices','iptvSetup','vodGrid']){
+    assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+  }
+  for(const view of ['news','map','ai','iptv','vod'])assert.ok(html.includes('data-open-view="'+view+'"'));
+  assert.ok(html.indexOf('id="tabAi"')<html.indexOf('id="tabIptv"'));
+  assert.match(html,/class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" inert/);
+  assert.match(html,/<details class="sheet-section wd-settings-group"/);
+  assert.match(fs.readFileSync(path.join(__dirname,'../store.js'),'utf8'),/currentSort: "newest"/);
+});

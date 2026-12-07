@@ -172,14 +172,21 @@
 
     const openSheet = () => {
       if(!sheet || !overlay) return;
+      sheet.inert=false;
+      $("btnMenu")?.setAttribute("aria-expanded","true");
       sheet.classList.add("open");
       overlay.classList.add("open");
       document.body.style.overflow = "hidden";
+      $("sheetClose")?.focus({preventScroll:true});
       haptic(8);
     };
     const closeSheet = () => {
       if(!sheet || !overlay) return;
+      if(!sheet.classList.contains("open"))return;
       sheet.classList.remove("open");
+      sheet.inert=true;
+      $("btnMenu")?.setAttribute("aria-expanded","false");
+      $("btnMenu")?.focus({preventScroll:true});
       overlay.classList.remove("open");
       document.body.style.overflow = "";
     };
@@ -189,12 +196,21 @@
     const sheetClose = $("sheetClose");
     if(sheetClose) sheetClose.addEventListener("click", closeSheet);
     if(overlay) overlay.addEventListener("click", closeSheet);
+    // Existing inline maintenance actions close through class changes; keep dialog state synchronized.
+    if(sheet)new MutationObserver(()=>{const open=sheet.classList.contains("open");sheet.inert=!open;btnMenu?.setAttribute("aria-expanded",String(open));}).observe(sheet,{attributes:true,attributeFilter:["class"]});
+    document.querySelectorAll("[data-open-view]").forEach(button=>button.addEventListener("click",()=>{closeSheet();showView(button.dataset.openView);}));
+    $("wdOpenNewsSearch")?.addEventListener("click",()=>{closeSheet();showView("news");$("searchInput")?.focus();});
+    for(const [id,action] of [["wdNewsRegion",value=>window.NewsAPI?.setCat(value)],["wdNewsSort",value=>window.NewsAPI?.setSort(value)],["wdNewsLayout",value=>window.NewsAPI?.setView(value)]]){
+      $(id)?.addEventListener("change",e=>action(e.target.value));
+    }
+    $("wdNewsTopic")?.addEventListener("change",()=>window.NewsAPI?.render());
 
     Array.from(document.querySelectorAll(".sheet-item[data-cat]")).forEach(btn => {
       btn.addEventListener("click", e => {
         e.preventDefault();
         e.stopPropagation();
         closeSheet();
+        showView("news");
         Array.from(document.querySelectorAll(".sheet-item[data-cat]")).forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         try{ if(window.NewsAPI) NewsAPI.setCat(btn.dataset.cat); }catch(err){}
@@ -208,6 +224,7 @@
         e.preventDefault();
         e.stopPropagation();
         closeSheet();
+        showView("news");
         const imp = $("sortImportance"); if(imp) imp.classList.remove("active");
         const nn = $("sortNewest"); if(nn) nn.classList.remove("active");
         btn.classList.add("active");
@@ -224,6 +241,7 @@
         e.preventDefault();
         e.stopPropagation();
         closeSheet();
+        showView("news");
         const c = $("viewCards"); if(c) c.classList.remove("active");
         const l = $("viewList"); if(l) l.classList.remove("active");
         btn.classList.add("active");
@@ -250,7 +268,7 @@
         if(e.touches.length !== 1) return;
         startY = e.touches[0].clientY;
         dragging = true;
-        canSwipeClose = (sheet.scrollTop <= 0);
+        canSwipeClose = sheet.scrollTop<=0 && !!e.target.closest(".sheet-handle,.sheet-header");
       }, {passive: true});
       sheet.addEventListener("touchmove", e => {
         if(!dragging || e.touches.length !== 1) return;

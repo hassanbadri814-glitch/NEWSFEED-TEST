@@ -43,8 +43,8 @@
     });
 
     var imp = $("sortImportance"), nn = $("sortNewest");
-    if(imp) imp.classList.toggle("active", (saved.sort || "importance") === "importance");
-    if(nn) nn.classList.toggle("active", (saved.sort || "importance") === "newest");
+    if(imp) imp.classList.toggle("active", (saved.sort || "newest") === "importance");
+    if(nn) nn.classList.toggle("active", (saved.sort || "newest") === "newest");
     var vc = $("viewCards"), vl = $("viewList");
     if(vc) vc.classList.toggle("active", (saved.view || "cards") === "cards");
     if(vl) vl.classList.toggle("active", (saved.view || "cards") === "list");
@@ -60,7 +60,7 @@
     var saved = load();
     if(!saved || !window.State) return false;
     State.currentCat = VALID_CATS.indexOf(saved.cat) >= 0 ? saved.cat : "all";
-    State.currentSort = VALID_SORTS.indexOf(saved.sort) >= 0 ? saved.sort : "importance";
+    State.currentSort = VALID_SORTS.indexOf(saved.sort) >= 0 ? saved.sort : "newest";
     State.viewMode = VALID_VIEWS.indexOf(saved.view) >= 0 ? saved.view : "cards";
     State.currentSearch = typeof saved.search === "string" ? saved.search : "";
     return true;
@@ -78,6 +78,7 @@
       if(target){ setTimeout(save, 200); }
     }, true);
 
+    document.addEventListener("change",function(e){if(["wdNewsRegion","wdNewsSort","wdNewsLayout"].includes(e.target.id))setTimeout(save,200);});
     window.addEventListener("pagehide", save);
     window.addEventListener("beforeunload", save);
     document.addEventListener("visibilitychange", function(){

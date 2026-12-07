@@ -12,7 +12,7 @@
 (function(){
   "use strict";
 
-  window.__newsVersion = "v27.27";
+  window.__newsVersion = "v27.28";
   const MYMEMORY_EMAIL = "";
   const $ = (id) => document.getElementById(id);
 
@@ -1067,6 +1067,8 @@
         list = list.filter(it => it.tags?.some(t => cats.includes(t)));
       }
     }
+    const topic=$("wdNewsTopic")?.value;
+    if(topic)list=list.filter(it=>window.WDNewsProvenance.classifyTopic(it).id===topic);
     if(state.currentSearch){
       const q = state.currentSearch;
       list = list.filter(it => (it.title + " " + it.desc + " " + it.source).toLowerCase().includes(q));
@@ -1236,6 +1238,11 @@
   };
 
   const renderNews = () => {
+    const topics=$("wdNewsTopic");
+    if(topics&&topics.options.length===1){
+      for(const [id,label] of [["conflict","Oorlog & conflict"],["diplomacy","Diplomatie & internationaal recht"],["politics","Politiek & bestuur"],["economy","Economie & energie"],["humanitarian","Humanitair & hulp"],["justice","Rechtspraak & veiligheid"],["science","Technologie & wetenschap"],["health","Gezondheid"],["climate","Klimaat & natuur"],["sport","Sport"],["culture","Cultuur & samenleving"],["other","Overig"]])topics.add(new Option(label,id));
+    }
+    for(const [id,value] of [["wdNewsRegion",state.currentCat],["wdNewsSort",state.currentSort],["wdNewsLayout",state.viewMode]]){const el=$(id);if(el&&value)el.value=value;}
     const list = filterItems();
     const grid = $("feedGrid");
     const title = $("newsTitle");
@@ -1250,6 +1257,7 @@
     if(count) count.textContent = `${list.length} artikelen`;
     if(!grid) return;
     if(!list.length){
+      if(_renderChunkTimer){cancelAnimationFrame(_renderChunkTimer);_renderChunkTimer=null;}
       if(state.items.length === 0){
         renderSkeletons(grid);
       } else if(state.currentCat === "favorites"){
@@ -1259,7 +1267,7 @@
       }
       return;
     }
-    const grouped=state.currentCat==="all"&&state.currentSort!=="importance"&&!state.currentSearch;
+    const grouped=state.currentCat==="all"&&state.currentSort!=="importance"&&!state.currentSearch&&!topics?.value;
     const topicControl=$("newsTopicMode");
     if(topicControl)topicControl.hidden=!grouped;
     const useGroups=grouped&&$("newsTopicToggle")?.checked!==false;
