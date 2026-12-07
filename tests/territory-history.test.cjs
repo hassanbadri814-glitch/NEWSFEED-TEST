@@ -125,3 +125,9 @@ test('historical comparison preserves declared provenance for inspection',()=>{
   assert.equal(change.fromEvidence[0].origin,'Archief 0');
   assert.equal(change.toEvidence[1].origin,'Archief 1');
 });
+
+test('reviewed historical map palette distinguishes gain blue, loss red and disputed amber',()=>{
+  const {archiveColors}=require('../territory-history.js');
+  assert.equal(archiveColors.gain,'#2878f0');assert.equal(archiveColors.loss,'#e33345');
+  assert.notEqual(archiveColors.disputed,archiveColors.gain);assert.notEqual(archiveColors.disputed,archiveColors.loss);
+});

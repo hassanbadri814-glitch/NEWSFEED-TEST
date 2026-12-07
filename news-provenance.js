@@ -94,7 +94,45 @@
     return groups.map(group => group.article);
   }
 
-  const api = { articleKey, mergeArticles, mergeReferences };
+  // Primary topic derives from the article text, not the country or feed name.
+  const topicRules = [
+    ["humanitarian","Humanitair & hulp",/humanitair|humanitarian|humanitaire|humanitario|vluchteling|refugee|réfugié|refugiado|famine|hongersnood|inanición|لاجئ|لاجئون|مجاعة|مساعدات إنسانية|إغاثة/u],
+    ["diplomacy","Diplomatie & internationaal recht",/diplomati|diplomac|ceasefire|staakt het vuren|staakt-het-vuren|cessez-le-feu|alto el fuego|vredesgesprek|peace talks|negociaciones de paz|وقف إطلاق النار|مفاوضات|هدنة|دبلوماسي|internationaal recht|international law/u],
+    ["economy","Economie & energie",/economie|economisch|economy|economic|économie|economía|inflati|inflación|central bank|centrale bank|banque centrale|banco central|olieprijs|oil price|energieprijs|sancti|sanction|sancion|اقتصاد|تضخم|أسعار النفط|عقوبات/u],
+    ["politics","Politiek & bestuur",/verkiezing|election|élection|elección|parlement|parliament|parlamento|kabinet|coaliti|coalición|regeringsvorming|انتخابات|برلمان|حكومة|politiek|politics|política/u],
+    ["conflict","Oorlog & conflict",/oorlog|guerre|guerra|\bwar\b|conflict|bombardement|bombardeo|gewapend|armed conflict|حرب|اشتباكات|قصف|نزاع/u],
+    ["justice","Rechtspraak & veiligheid",/rechtbank|rechtspraak|court ruling|tribunal|sentencia|arrestatie|arrested|politie|police|policía|محكمة|شرطة|اعتقال/u],
+    ["health","Gezondheid",/gezondheid|health|santé|salud|ziekenhuis|hospital|vaccin|مرض|مستشفى|صحة/u],
+    ["science","Technologie & wetenschap",/technolog|wetenschap|science|ciencia|onderzoekers|researchers|intelligence artificielle|artificial intelligence|kunstmatige intelligentie|ذكاء اصطناعي|تكنولوجيا|علماء/u],
+    ["climate","Klimaat & natuur",/klimaat|climate|climat|cambio climático|overstroming|flood|inondation|inundación|bosbrand|wildfire|مناخ|فيضانات|حرائق الغابات/u],
+    ["sport","Sport",/voetbal|football|soccer|fútbol|basketbal|champions league|tennis|olympi|كرة القدم|رياضة|بطولة/u],
+    ["culture","Cultuur & samenleving",/museum|musée|museo|filmfestival|culture|cultuur|cultura|tentoonstelling|exhibition|معرض|متحف|ثقافة/u]
+  ];
+  function classifyTopic(article){
+    const title=String(article?.title||"").normalize("NFKC").toLowerCase();
+    const desc=String(article?.desc||"").normalize("NFKC").toLowerCase();
+    const ranked=topicRules.map(([id,label,pattern])=>({id,label,score:(pattern.test(title)?4:0)+(pattern.test(desc)?1:0)})).filter(x=>x.score).sort((a,b)=>b.score-a.score);
+    // Ambiguous headlines are not forced into a single category.
+    const top=ranked[0];
+    if(!top||top.score<4||ranked[1]?.score===top.score)return {id:"other",label:"Overig · nog niet eenduidig",related:ranked.map(x=>x.label)};
+    return {id:top.id,label:top.label,related:ranked.slice(1).map(x=>x.label)};
+  }
+  function publicationTime(article, now=Date.now()){
+    const time=dateValue(article?.date);
+    return time!==null&&time<=now?time:null;
+  }
+  function groupTopics(items,now=Date.now()){
+    const groups=new Map();
+    for(const article of items){
+      const topic=classifyTopic(article);
+      if(!groups.has(topic.id))groups.set(topic.id,{id:topic.id,label:topic.label,items:[]});
+      groups.get(topic.id).items.push(article);
+    }
+    const newest=article=>publicationTime(article,now)??-Infinity;
+    for(const group of groups.values())group.items.sort((a,b)=>newest(b)-newest(a)||String(a.link||"").localeCompare(String(b.link||"")));
+    return [...groups.values()].sort((a,b)=>(a.id==="other")-(b.id==="other")||newest(b.items[0])-newest(a.items[0])||a.id.localeCompare(b.id));
+  }
+  const api = { articleKey, mergeArticles, mergeReferences, classifyTopic, publicationTime, groupTopics };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.WDNewsProvenance = api;
 })();

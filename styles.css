@@ -1455,3 +1455,11 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 
 #viewAi .apex-partial-match {border-left:2px solid var(--line-2);padding-left:.6rem;margin:.5rem 0;}
 #viewAi .apex-partial-match > p {margin:.3rem 0;}
+
+/* Latest news topic sections and historical-only red/blue comparison. */
+.news-topic-heading{grid-column:1/-1;margin:.75rem 0 0;padding:.6rem .8rem;border-inline-start:3px solid var(--amber,#e0a857);background:var(--bg-2);color:var(--ink);font-size:.92rem;font-weight:700}
+.news-topic-mode{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;padding:.45rem .2rem;color:var(--ink);font-size:.8rem}
+.news-topic-mode[hidden]{display:none}
+.news-topic-mode small{color:var(--ink-3);font-size:.68rem}
+.territory-card.reviewed-colors [data-change="gain"]{--territory-color:#2878f0}
+.territory-card.reviewed-colors [data-change="loss"]{--territory-color:#e33345}

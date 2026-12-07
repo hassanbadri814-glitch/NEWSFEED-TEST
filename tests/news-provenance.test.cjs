@@ -40,3 +40,22 @@ test('later duplicate references fill missing dates even when reference capacity
   assert.equal(output[0].date,'2026-12-05T00:00:00.000Z');
   assert.equal(output.some(ref => ref.link.endsWith('/99')),false);
 });
+
+test('classifies multilingual headline topics without relying on geographical feed labels',()=>{
+  const {classifyTopic}=require('../news-provenance.js');
+  const cases=[['Museum opent tentoonstelling','culture'],['Central bank announces policy','economy'],['مفاوضات وقف إطلاق النار','diplomacy'],['Élection du parlement','politics'],['Hospital abre nueva unidad','health'],['Famine and humanitarian aid','humanitarian'],['Football final','sport']];
+  for(const [title,expected] of cases)assert.equal(classifyTopic({title,cat:'war'}).id,expected,title);
+  assert.equal(classifyTopic({title:'Museum opent ziekenhuis',cat:'war'}).id,'other');
+  assert.equal(classifyTopic({title:'Onbekend',desc:'Museum'}).id,'other');
+});
+test('topic groups keep all items and sort verified publication times before missing or future dates',()=>{
+  const {groupTopics,publicationTime}=require('../news-provenance.js');
+  const now=Date.parse('2026-12-07T12:00:00Z');
+  const row=(link,title,date)=>({link,title,date});
+  const rows=[row('old','Museum opent zaal','2026-12-06'),row('new','Museum opent tentoonstelling','2026-12-07'),row('future','Museum opent gebouw','2026-12-08'),row('none','Museum sluit',''),row('bank','Central bank announces policy','2026-12-07T11:00:00Z'),row('other','Onbekend','2026-12-07T11:50:00Z')];
+  const groups=groupTopics(rows,now);
+  assert.deepEqual(groups.map(g=>g.id),['economy','culture','other']);
+  assert.deepEqual(groups[1].items.map(x=>x.link),['new','old','future','none']);
+  assert.equal(groups.flatMap(g=>g.items).length,rows.length);
+  assert.equal(publicationTime(rows[2],now),null);
+});

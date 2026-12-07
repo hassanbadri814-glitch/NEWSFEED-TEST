@@ -5,6 +5,7 @@
   const MIN_ARCHIVE_AGE = 180 * DAY_MS;
   const MIN_CONFIDENCE = 0.70;
   const changeColors = { gain: "#168247", loss: "#c43155", switch: "#6358cf", disputed: "#a86400" };
+  const archiveColors = Object.freeze({gain:"#2878f0",loss:"#e33345",switch:"#6358cf",disputed:"#a86400"});
 
   function availableSnapshots(records, now = Date.now()) {
     const cutoff = now - 7 * DAY_MS;
@@ -117,7 +118,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType };
+    module.exports = { availableSnapshots, reviewedSnapshots, compare, changeType, archiveColors };
     return;
   }
 
@@ -213,6 +214,7 @@
     }
 
     const reviewed = dataset.value === "reviewed";
+    panel.classList.toggle("reviewed-colors",reviewed);
     const regions = collectRegions(before, after, reviewed);
     const { changes, documented } = compare(before, after, regions);
     mapRegion.textContent = reviewed && changes.length === 1
@@ -222,6 +224,7 @@
     const actors = [...new Set(changes.flatMap(change => [change.from, change.to]))].sort((a, b) => a.localeCompare(b, "nl"));
     fill(actor, actors.length ? [["", "Alle partijen"], ...actors.map(name => [name, name])] : []);
 
+    if(reviewed && !actor.value && actors.length && !actor.dataset.explicit)actor.value=actors[0];
     const party = actor.value;
     const visible = changes.filter(change => !party || change.from === party || change.to === party);
     const types = new Map(visible.map(change => [change.feature, changeType(change, party)]));
@@ -235,8 +238,8 @@
         interactive: false,
         style(feature) {
           const type = types.get(feature);
-          const color = changeColors[type];
-          return { color, weight: 3, opacity: 0.95, fillColor: color, fillOpacity: reviewed ? 0.48 : 0.27,
+          const color = (reviewed ? archiveColors : changeColors)[type];
+          return { color, weight: 3, opacity: 0.95, fillColor: color, fillOpacity: reviewed ? 0.68 : 0.27,
             dashArray: type === "disputed" ? "5 5" : null };
         }
       }).addTo(map);
@@ -330,6 +333,7 @@
 
   function chooseSnapshots() {
     focusArchive = dataset.value === "reviewed";
+    delete actor.dataset.explicit;
     snapshots = focusArchive ? archiveSnapshots : localSnapshots;
     const dates = snapshots.map(record => [record.date, dateFormat.format(new Date(record.date))]);
     fill(from, dates);
@@ -399,7 +403,8 @@
   });
 
   dataset.addEventListener("change", chooseSnapshots);
-  for (const select of [from, to, actor]) select.addEventListener("change", render);
+  actor.addEventListener("change",()=>{actor.dataset.explicit="true";render();});
+  for (const select of [from, to]) select.addEventListener("change", render);
   for (const event of ["map:ready", "map:atlas-ready", "conflictareas:ready"]) {
     window.WarDesk?.events?.on(event, render);
   }
