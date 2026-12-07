@@ -1,0 +1,48 @@
+name: Wardesk public source network smoke
+on:
+  push:
+    branches:
+      - codex/wardesk-audit-hardening
+    paths:
+      - '.github/workflows/wardesk-free-source-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-sources:
+    if: github.ref == 'refs/heads/codex/wardesk-audit-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Real public network check (no AI or secrets)
+        run: |
+          node --input-type=module <<'JS'
+          import { searchWeb } from './worker-web-search.mjs';
+          const observed=[];
+          const transport=async(url,options)=>{
+            const host=new URL(url).hostname;
+            const start=Date.now();
+            try{
+              const response=await fetch(url,options);
+              observed.push({host,status:response.status,elapsedMs:Date.now()-start});
+              return response;
+            }catch(e){
+              observed.push({host,status:'network_error',kind:e?.name||'Error',elapsedMs:Date.now()-start});
+              throw e;
+            }
+          };
+          try{
+            const r=await searchWeb('Latest 7 days climate',{FREE_RESEARCH_ENABLED:'true',FREE_FEEDS_ENABLED:'true',FREE_TOPIC_RSS_ENABLED:'true',FREE_EXTRA_FEEDS_ENABLED:'true'},AbortSignal.timeout(30000),transport);
+            console.log(JSON.stringify({result:'public_links_found',count:r.sources.length,providers:observed}));
+            if(!r.sources.length)process.exitCode=1;
+          }catch(e){
+            console.log(JSON.stringify({result:'no_live_result',reason:e.reason||'unknown',providers:observed,sourceStatus:e.sourceStatus||[]}));
+            process.exitCode=1;
+          }
+          JS
