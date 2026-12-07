@@ -81,3 +81,15 @@ test('reserved output records completed results and retains an interruption mark
     assert.equal(JSON.parse(await fs.readFile(bad,'utf8')).status,'started');
   }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('current news benchmark freezes exactly 24 hours in UTC and requires human source review',async()=>{
+  const f=await fixture();
+  const result=await f.run({suite:'current-news',wallClock:()=>Date.parse('2026-12-07T14:00:00Z')});
+  assert.equal(result.suite,'current-news');
+  assert.equal(result.results.length,1);
+  assert.deepEqual(result.results[0].window,{start:'2026-12-06T14:00:00.000Z',end:'2026-12-07T14:00:00.000Z'});
+  const request=JSON.parse(f.calls[1].request.body);
+  assert.match(request.message,/humanitaire, diplomatieke of economische/);
+  assert.match(request.message,/gebeurtenisdatum van publicatiedatum/);
+  assert.equal(result.results[0].humanScore,null);
+});

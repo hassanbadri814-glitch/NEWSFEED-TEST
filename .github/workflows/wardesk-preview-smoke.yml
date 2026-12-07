@@ -19,4 +19,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: node scripts/check-apex-preview.mjs 332fac3c287829ae783e8b2dc85a11c9f0bd2b0f
+      - run: node scripts/check-apex-preview.mjs 96bb52a1defe59da2153b17c8e2270e09f522dcd
