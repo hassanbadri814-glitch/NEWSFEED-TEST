@@ -1604,3 +1604,9 @@ html[data-accent="titanium"] .wd-launch,html[data-accent="crimson"] .wd-launch,h
 .wd-history-note{line-height:1.5;border:1px solid var(--line-2);background:var(--bg-2);border-radius:8px;padding:.55rem}
 @media (hover:none){.news-card:hover,.vod-poster:hover,.iptv-ch:hover{transform:none;box-shadow:none}.news-card:hover .card-thumb img{transform:none}}
 @media(prefers-reduced-motion:reduce){.news-card,.card-thumb img,.accent-dot,.header,.bottom-tabs{transition:none!important}}
+
+/* Atlas country navigation: native accessible selection, compact on phones. */
+.atlas-country-picker { display:flex; align-items:center; gap:.55rem; font-size:.78rem; color:var(--ink-2); min-width:0; flex:0 1 15rem; }
+.atlas-country-picker select { min-width:0; width:100%; min-height:40px; padding:.45rem .65rem; border:1px solid currentColor; border-radius:9px; background:var(--surface, transparent); color:inherit; font:inherit; }
+.atlas-country-picker select:focus-visible { outline:2px solid #6ac2da; outline-offset:2px; }
+@media(max-width:600px){.atlas-country-picker{flex:1 1 100%;}.atlas-country-picker select{flex:1;}}
