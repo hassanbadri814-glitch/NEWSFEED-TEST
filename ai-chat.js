@@ -485,8 +485,8 @@
       container.innerHTML =
         dayHtml +
         '<div class="ai-welcome">' +
-          '<div class="apex-kicker">RESEARCH WORKSPACE</div>' +
-          '<div class="ai-welcome-title">Analyse begint met een vraag.</div>' +
+          '<div class="apex-kicker">ONDERZOEKSWERKRUIMTE</div>' +
+          '<div class="ai-welcome-title">Wat wil je onderzoeken?</div>' +
           '<div class="ai-welcome-text">Vergelijk publieke bronnen, onderzoek historische context en beoordeel onzekere berichtgeving.</div>' +
           '<div class="ai-suggestions">' +
             '<button class="ai-sugg" data-q="Wat is het belangrijkste nieuws vandaag?"><strong>01 / Actualiteit</strong><span>Belangrijkste nieuws</span></button>' +
@@ -1651,6 +1651,12 @@
     $("aiWebSearch")?.addEventListener("change",updateApexStatus);
     $("apexFollowContext")?.addEventListener("change",updateApexStatus);
     $("apexCheckServices")?.addEventListener("click",revealSupportedWebSearch);
+    $("wdCopyFingerprint")?.addEventListener("click",async function(){
+      const value=$("apexDeviceFingerprint")?.textContent||"";
+      if(!/^[a-f0-9]{64}$/.test(value))return;
+      try{await navigator.clipboard.writeText(value);window.showToast?.("Publieke vingerafdruk gekopieerd");}
+      catch{window.showToast?.("Selecteer de publieke vingerafdruk om te kopiëren.");}
+    });
 
     initVoiceInput();
     bindDayButton();
@@ -1673,6 +1679,7 @@
     serviceCheckRunning=true;
     if(button)button.disabled=true;
     if(status)status.textContent="Configuratie controleren…";
+    const compact=$("wdApexConnection");if(compact){compact.textContent="Controleren…";compact.dataset.state="unknown";}
     var controller=new AbortController();
     var timer=setTimeout(()=>controller.abort(),5000);
     var snapshot=serviceSnapshot(null),received=false,approval="unknown";
@@ -1709,6 +1716,14 @@
         if(deviceStatus)deviceStatus.textContent=({approved:"Apparaat goedgekeurd",pending:"Eenmalige goedkeuring door beheerder vereist",disabled:"AI-dienst uitgeschakeld",unknown:"Apparaattoegang niet bevestigd"})[approval];
         if(model)model.textContent=snapshot.model||"Onbekend";
       }
+      if(compact){
+        let label="Niet bevestigd",state="unknown";
+        if(received&&snapshot.web===false){label="Zoeken niet ingesteld";state="missing";}
+        else if(IS_APEX&&approval==="pending"){label="Goedkeuring vereist";state="missing";}
+        else if(IS_APEX&&approval==="disabled"){label="Dienst uitgeschakeld";state="missing";}
+        else if(received&&snapshot.web===true&&(!IS_APEX||approval==="approved")){label="Zoeken ingesteld";state="configured";}
+        compact.textContent=label;compact.dataset.state=state;
+      }
       if(status)status.textContent=received?"Configuratie gemeld om "+new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})+". Geen live modeltest.":"Dienstcontrole niet beschikbaar. Probeer opnieuw.";
       updateApexStatus();
     }
@@ -1725,7 +1740,7 @@
     if(IS_APEX){
       var device=$("apexDeviceFingerprint"), panel=$("apexDevicePanel");
       if(panel)panel.hidden=false;
-      WDAIAccess.deviceFingerprint(WDAIAccess.storage).then(value=>{if(device)device.textContent=value;})
+      WDAIAccess.deviceFingerprint(WDAIAccess.storage).then(value=>{if(device)device.textContent=value;const copy=$("wdCopyFingerprint");if(copy)copy.disabled=!/^[a-f0-9]{64}$/.test(value);})
         .catch(()=>{if(device)device.textContent="Beveiligde apparaatsleutel niet beschikbaar.";});
       var toggle=$("aiWebSearch");if(toggle){toggle.checked=true;toggle.disabled=true;}
     }
@@ -1744,7 +1759,7 @@
     abortWarmup: abortWarmup,
     dayOverview: refreshDayOverview,
     state: AI,
-    version: "v1.49",
+    version: "v1.50",
     _warmupState: warmupState,
     _dayState: dayState,
     _voiceState: voiceState,

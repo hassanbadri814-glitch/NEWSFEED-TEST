@@ -1506,3 +1506,65 @@ html.light .map-legend { background: rgba(255,255,255,.95); border-color: rgba(0
 @media(min-width:700px){.wd-news-controls{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:350px){.wd-launcher{grid-template-columns:1fr}.wd-launch[data-open-view="ai"]{grid-column:auto}.wd-launch small{font-size:.68rem}}
 @media(prefers-reduced-motion:reduce){.wd-launch,.bottom-tabs .tab,.sheet{transition:none!important}}
+
+/* APEX media and research workspace. No additional fonts, images or network dependencies. */
+.wd-module-heading{min-width:0;flex:1}
+.wd-module-heading h2{margin:.16rem 0 0;font:780 1.15rem/1.3 system-ui,sans-serif}
+#viewIptv .section-head,#viewVod .section-head{flex-wrap:wrap;gap:.45rem}
+#viewIptv .section-head .btn-mini{width:44px;height:44px;margin:0}
+#viewIptv .iptv-setup{border-color:var(--line-2);background:var(--bg-2);padding:.8rem;border-radius:14px}
+#viewIptv .iptv-setup-title{display:grid;gap:.25rem;text-transform:none;letter-spacing:normal;color:var(--ink);font:700 .95rem system-ui,sans-serif}
+#viewIptv .iptv-setup-title small{font:500 .7rem system-ui,sans-serif;color:var(--ink-2)}
+.wd-iptv-field,.wd-iptv-fields label{display:grid;gap:.3rem;flex:1;min-width:0;color:var(--ink-2);font-size:.73rem}
+.wd-iptv-field input,.wd-iptv-fields input{width:100%;min-height:44px;box-sizing:border-box}
+.wd-iptv-field .pw-wrap{width:100%;min-width:0}
+.wd-iptv-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.wd-iptv-actions .iptv-btn{min-height:44px;white-space:normal;padding:.5rem .3rem}
+.wd-iptv-actions .iptv-btn.danger{grid-column:1/-1;background:transparent;justify-self:start}
+#viewIptv .iptv-ch{border-radius:11px;box-shadow:none}
+#viewIptv .iptv-ch-logo{border:1px solid var(--line);border-radius:9px}
+#viewIptv .iptv-ch-name{font-weight:680}
+#viewIptv .iptv-pills{flex-wrap:wrap}
+#viewIptv .iptv-pill{min-height:44px}
+#viewIptv .iptv-pills-right{min-width:0;margin-left:auto}
+#viewIptv .iptv-pill-eq{min-width:0;max-width:100%;white-space:normal}
+#viewVod .vod-page{display:block;padding-left:0}
+.wd-vod-categories{margin-bottom:.75rem;border:1px solid var(--line-2);border-radius:12px;background:var(--bg-2)}
+.wd-vod-categories>summary{display:flex;align-items:center;gap:.6rem;min-height:44px;padding:.65rem .8rem;cursor:pointer;list-style:none;font-size:.8rem;color:var(--ink-2)}
+.wd-vod-categories>summary::-webkit-details-marker{display:none}
+.wd-vod-categories>summary strong{flex:1;text-align:right;color:var(--ink);font-weight:700;overflow-wrap:anywhere}
+.wd-vod-categories>summary::after{content:"+";font-size:1.15rem;color:var(--amber)}
+.wd-vod-categories[open]>summary::after{content:"−"}
+#viewVod .vod-sidebar{position:static;inset:auto;width:auto;max-height:18rem;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:.6rem;z-index:auto}
+#viewVod .vod-sidebar-group{min-width:0;margin:0}
+#viewVod .vod-sidebar-title{font-size:.68rem}
+#viewVod .vod-sidebar-item{min-height:44px;padding:.5rem;font-size:.76rem}
+#viewVod .vod-sidebar-label{white-space:normal;overflow-wrap:anywhere}
+#viewVod .vod-grid{grid-template-columns:repeat(auto-fill,minmax(min(128px,45%),1fr));gap:.65rem}
+#viewVod .vod-poster{min-width:0;border-radius:12px;box-shadow:none}
+#viewVod .vod-poster-body{min-height:3.2rem;padding:.5rem .6rem}
+#viewVod .vod-poster-name{font-size:.82rem;line-height:1.35}
+#viewVod .vod-poster-meta{font-size:.68rem}
+#viewVod .vod-poster-img img + .vod-poster-fallback{display:none}
+#viewAi .wd-apex-console{border-top:1px solid #31465c;margin-top:.4rem;padding-top:.2rem}
+#viewAi .wd-apex-console>summary{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.35rem;min-height:38px;cursor:pointer;list-style:none;font-size:.75rem;color:#d4e4f2}
+#viewAi .wd-apex-console>summary::-webkit-details-marker{display:none}
+#viewAi .wd-apex-console>summary::after{content:"+";color:#a8d7f4}
+#viewAi .wd-apex-console[open]>summary::after{content:"−"}
+#viewAi #wdApexConnection{font-size:.68rem;margin-left:auto;color:#b4c9d9}
+#viewAi #wdApexConnection[data-state="configured"]{color:#a8dfc7}
+#viewAi #wdApexConnection[data-state="missing"]{color:#e9ba73}
+#viewAi .ai-welcome{padding:.75rem .2rem}
+#viewAi .ai-welcome-text{line-height:1.5;font-size:.82rem}
+#viewAi .ai-sugg{min-height:62px;border-radius:10px;box-shadow:none}
+#viewAi .ai-msg-ai{width:100%;max-width:48rem;border-left-width:1px;border-radius:12px;padding:.8rem;background:var(--bg-2)}
+#viewAi .ai-msg-text{font-size:.9rem;line-height:1.6;overflow-wrap:anywhere}
+#viewAi .ai-input-wrap{padding:.6rem;gap:.4rem}
+#viewAi .ai-input-wrap textarea{min-width:0;min-height:44px;padding:.65rem}
+#viewAi .ai-clear-btn{width:44px;min-height:44px;flex-shrink:0;display:grid;place-items:center}
+#viewAi .ai-clear-btn svg{width:19px;height:19px}
+#viewAi .apex-control:disabled{opacity:.5;cursor:default}
+#viewAi .ai-msg-actions{opacity:1}
+@media(min-width:700px){#viewVod .vod-sidebar{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:370px){.wd-iptv-field{flex-basis:100%}#viewVod .vod-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#viewAi .ai-input-wrap{gap:.3rem}}
+@media(prefers-reduced-motion:reduce){.vod-poster,.iptv-ch,.iptv-group-item{transition:none!important}.vod-skeleton-img,.vod-skeleton-line{animation:none!important}}

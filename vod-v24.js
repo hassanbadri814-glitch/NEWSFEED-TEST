@@ -126,7 +126,7 @@
       html += '<div class="vod-sidebar-title">' + group.group + '</div>';
       group.items.forEach(function(item){
         var isActive = VOD.currentCatId === item.id;
-        html += '<button class="vod-sidebar-item ' + (isActive ? "active" : "") + '" data-cat="' + item.id + '" data-label="' + esc(item.label) + '" aria-label="Categorie: ' + esc(item.label) + '">';
+        html += '<button class="vod-sidebar-item ' + (isActive ? "active" : "") + '" data-cat="' + item.id + '" data-label="' + esc(item.label) + '" aria-pressed="' + String(isActive) + '" aria-label="Categorie: ' + esc(item.label) + '">';
         html += '<span class="vod-sidebar-dot" style="background:' + item.color + '"></span>';
         html += '<span class="vod-sidebar-label">' + item.label + '</span>';
         html += '</button>';
@@ -134,6 +134,7 @@
       html += '</div>';
     });
     wrap.innerHTML = html;
+    var current=$("wdVodCurrentCategory");if(current)current.textContent=VOD.currentLabel||"Films & series";
 
     if(!VOD._sidebarBound){
       VOD._sidebarBound = true;
@@ -143,6 +144,7 @@
         var catId = btn.dataset.cat;
         var label = btn.dataset.label || "";
         if(!catId) return;
+        var categories=$("wdVodCategories");if(categories){categories.open=false;categories.querySelector("summary")?.focus({preventScroll:true});}
         if(catId === VOD.currentCatId && !VOD._searchValue) return;
 
         VOD._searchValue = "";

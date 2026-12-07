@@ -132,7 +132,7 @@ if (androidAppVersion) {
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet/MarkerCluster.Default.css">
 
-<link rel="stylesheet" href="styles.css?v=17.5">
+<link rel="stylesheet" href="styles.css?v=17.6">
 
 <style>
 main > section.view[hidden] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -369,25 +369,25 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
 
   <section class="view" id="viewIptv" role="tabpanel" aria-labelledby="tabIptv" hidden>
     <div class="section-head">
-      <h2>IPTV</h2>
+      <div class="wd-module-heading"><span class="wd-eyebrow">WAR DESK / MEDIA</span><h2>Live televisie</h2></div>
       <span class="section-count" id="iptvCount">0 kanalen</span>
       <button class="btn-mini" id="iptvViewToggle" aria-label="Weergave" hidden>⊞</button>
       <button class="btn-mini" id="iptvToggleSetup" aria-label="Instellingen">⚙</button>
     </div>
     <div class="iptv-setup" id="iptvSetup">
-      <div class="iptv-setup-title">Xtream Codes Login</div>
-      <div class="iptv-row"><input type="url" id="iptvServer" placeholder="Server (http://provider.com:80)" autocomplete="off"></div>
+      <div class="iptv-setup-title"><strong>Verbind je televisieaccount</strong><small>Xtream Codes · eigen provider</small></div>
+      <div class="iptv-row wd-iptv-fields"><label>Server<input type="url" id="iptvServer" placeholder="Serveradres van je provider" autocomplete="off"></label></div>
       <div class="iptv-row">
-        <input type="text" id="iptvUser" placeholder="Gebruikersnaam" autocomplete="username">
-        <div class="pw-wrap">
+        <label class="wd-iptv-field">Gebruikersnaam<input type="text" id="iptvUser" placeholder="Gebruikersnaam" autocomplete="username"></label>
+        <div class="wd-iptv-field"><label for="iptvPass">Wachtwoord</label><div class="pw-wrap">
           <input type="password" id="iptvPass" placeholder="Wachtwoord" autocomplete="current-password" autocorrect="off" autocapitalize="off" spellcheck="false">
           <button type="button" class="pw-toggle" id="iptvPwToggle" aria-label="Toon wachtwoord">👁</button>
-        </div>
+        </div></div>
       </div>
-      <div class="iptv-row">
-        <button class="iptv-btn" id="iptvTestBtn">🔍 Test</button>
-        <button class="iptv-btn primary" id="iptvLoadBtn">⬇ Laad kanalen</button>
-        <button class="iptv-btn danger" id="iptvClearBtn">🗑</button>
+      <div class="iptv-row wd-iptv-actions">
+        <button class="iptv-btn" id="iptvTestBtn">Test verbinding</button>
+        <button class="iptv-btn primary" id="iptvLoadBtn">Laad kanalen</button>
+        <button class="iptv-btn danger" id="iptvClearBtn" aria-label="Wis gegevens">Wissen</button>
       </div>
       <div class="iptv-remember-row">
         <label class="iptv-remember-label">
@@ -396,11 +396,11 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         </label>
         <div class="iptv-remember-hint">Met deze optie bewaart WAR DESK de gegevens nadat de kanalen geldig zijn opgehaald.</div>
       </div>
-      <div class="iptv-status" id="iptvStatus"></div>
+      <div class="iptv-status" id="iptvStatus" role="status" aria-live="polite"></div>
     </div>
     <div class="iptv-search-wrap" id="iptvSearchWrap" hidden>
       <span class="iptv-search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-      <input type="search" id="iptvSearch" placeholder="Zoek kanaal of groep..." autocomplete="off">
+      <input type="search" id="iptvSearch" placeholder="Zoek kanaal of groep..." autocomplete="off" aria-label="Zoek kanaal of groep">
       <button class="iptv-search-clear" id="iptvSearchClear" aria-label="Wissen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <div class="iptv-pills" id="iptvPills"></div>
@@ -420,6 +420,7 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
         <span id="apexRequestStatus" role="status" aria-live="polite" data-state="idle">Geen actief onderzoek</span>
         <span id="apexModeStatus">Nieuwscontext</span>
       </div>
+      <details class="wd-apex-console" id="wdApexConsole"><summary><span>Onderzoek &amp; instellingen</span><span id="wdApexConnection" data-state="unknown" role="status">Niet gecontroleerd</span></summary>
       <details class="apex-capabilities">
         <summary>Onderzoeksmethoden</summary>
         <div class="apex-methods"><span>Bronkritiek</span><span>Diplomatie</span><span>Economie</span><span>Geschiedenis</span><span>Humanitaire context</span><span>Alternatieve verklaringen</span></div>
@@ -434,8 +435,8 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
           <dt>Specialisten</dt><dd id="apexServiceSpecialists">Onbekend</dd>
         </dl>
         <div class="apex-service-footer"><p id="apexServiceStatus" role="status" aria-live="polite">Nog niet gecontroleerd.</p><button type="button" class="apex-control" id="apexCheckServices">Controleer</button></div>
-        <p>Deze controle meldt alleen de dienstconfiguratie, niet de werking of kwaliteit van AI-antwoorden.</p><div id="apexDevicePanel" hidden><p>Automatische apparaattoegang. Deel alleen deze publieke vingerafdruk voor eenmalige goedkeuring, nooit een privésleutel.</p><p>Model: <strong id="apexServiceModel">Onbekend</strong></p><p id="apexDeviceStatus" role="status">Toegang nog niet gecontroleerd</p><p id="apexDeviceFingerprint" style="overflow-wrap:anywhere;user-select:all" role="status">Apparaat controleren…</p></div>
-      </details>
+        <p>Deze controle meldt alleen de dienstconfiguratie, niet de werking of kwaliteit van AI-antwoorden.</p><div id="apexDevicePanel" hidden><p>Automatische apparaattoegang. Deel alleen deze publieke vingerafdruk voor eenmalige goedkeuring, nooit een privésleutel.</p><p>Model: <strong id="apexServiceModel">Onbekend</strong></p><p id="apexDeviceStatus" role="status">Toegang nog niet gecontroleerd</p><p id="apexDeviceFingerprint" style="overflow-wrap:anywhere;user-select:all" role="status">Apparaat controleren…</p><button type="button" class="apex-control" id="wdCopyFingerprint" disabled>Kopieer publieke vingerafdruk</button></div>
+      </details></details>
     </header>
     <dialog class="ai-access" id="aiAccessDialog" aria-labelledby="aiAccessTitle">
       <form id="aiAccessForm">
@@ -462,27 +463,27 @@ body.wd-admin-mode .leaflet-container .ca-pane-province path { cursor: crosshair
       <div class="ai-access-actions"><button type="button" id="apexLibraryClear">Wis kennisbank</button><button type="button" id="apexLibraryClose">Sluiten</button></div>
     </dialog>
     <div class="ai-chat">
-      <div class="ai-messages" id="aiMessages"></div>
+      <div class="ai-messages" id="aiMessages" role="region" aria-label="AI-gesprek"></div>
       <label class="ai-web-search apex-mode-control" id="aiWebSearchControl" hidden><input type="checkbox" id="aiWebSearch"><span><strong>Internetonderzoek</strong><small>Actuele publieke bronnen · extra modelkosten mogelijk</small></span></label>
       <label id="apexFollowControl" class="apex-mode-control apex-follow" hidden><input type="checkbox" id="apexFollowContext"><span><strong>Vorige eigen vraag meenemen</strong><small>Alleen onderwerpcontext, geen eerder AI-antwoord</small></span></label>
       <p id="apexFollowPreview" class="apex-follow-preview" hidden></p>
       <div class="ai-input-wrap">
         <textarea id="aiInput" placeholder="Stel je onderzoeksvraag…" aria-label="Onderzoeksvraag" rows="1"></textarea>
         <button class="ai-send-btn" id="aiSendBtn" aria-label="Versturen">➤</button>
-        <button class="ai-clear-btn" id="aiClearBtn" aria-label="Gesprek wissen">🗑</button>
+        <button class="ai-clear-btn" id="aiClearBtn" aria-label="Gesprek wissen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
       </div>
     </div>
   </section>
 
   <section class="view" id="viewVod" role="tabpanel" aria-labelledby="tabVod" hidden>
-    <div class="section-head"><h2>VOD</h2><span class="section-count" id="vodCount">Films &amp; Series</span></div>
+    <div class="section-head"><div class="wd-module-heading"><span class="wd-eyebrow">WAR DESK / MEDIA</span><h2>Films &amp; series</h2></div><span class="section-count" id="vodCount">Films &amp; Series</span></div>
     <div class="vod-search-wrap">
       <svg class="vod-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       <input type="search" id="vodSearchInput" placeholder="Zoek films of series..." autocomplete="off" aria-label="Zoek in films en series">
       <button class="vod-search-clear" id="vodSearchClear" aria-label="Wissen">✕</button>
     </div>
     <div class="vod-page">
-      <aside class="vod-sidebar" id="vodSidebar"></aside>
+      <details class="wd-vod-categories" id="wdVodCategories"><summary><span>Categorieën</span><strong id="wdVodCurrentCategory">Films &amp; series</strong></summary><aside class="vod-sidebar" id="vodSidebar" aria-label="Film- en seriecategorieën"></aside></details>
       <div class="vod-content">
         <div class="vod-grid" id="vodGrid"></div>
         <div class="vod-loading" id="vodLoading" hidden>Laden...</div>
@@ -1059,14 +1060,14 @@ document.addEventListener("DOMContentLoaded", function(){
 <script src="map-v11.10.js?v=14.10" defer></script>
 <script src="map-sources.js?v=1.0" defer></script>
 <script src="territory-history.js?v=1.7" defer></script>
-<script src="vod-v24.js?v=14.32" defer></script>
+<script src="vod-v24.js?v=14.33" defer></script>
 <script src="ai-stream.js?v=1.0" defer></script>
 <script src="ai-context.js?v=1.4" defer></script>
 <script src="ai-access.js?v=1.5" defer></script>
 <script src="ai-memory.js?v=1.8" defer></script>
 <script src="ai-history.js?v=1.0" defer></script>
 <script src="ai-library-view.js?v=1.0" defer></script>
-<script src="ai-chat.js?v=1.49" defer></script>
+<script src="ai-chat.js?v=1.50" defer></script>
 
 <script src="ai-ui.js?v=2.2" defer></script>
 <script src="enhancements.js?v=1.4" defer></script>

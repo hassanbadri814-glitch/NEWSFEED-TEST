@@ -51,3 +51,19 @@ test('menu disclosure sections close before the next section and shortcuts use t
   assert.equal((menu.match(/<\/details>/g)||[]).length,9);
   assert.match(fs.readFileSync(path.join(__dirname,'../app-v12.js'),'utf8'),/activateTab\(button.dataset.openView\)/);
 });
+
+test('media and AI workspace keep all existing controls with compact accessible disclosures',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  for(const id of ['wdVodCategories','vodSidebar','wdVodCurrentCategory','vodGrid','iptvServer','iptvUser','iptvPass','iptvTestBtn','iptvLoadBtn','iptvClearBtn','wdApexConsole','wdApexConnection','wdCopyFingerprint','aiClearBtn','apexCheckServices']){
+    assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+  }
+  assert.match(html,/<details class="wd-vod-categories" id="wdVodCategories"><summary>/);
+  assert.match(html,/id="wdCopyFingerprint" disabled/);
+  const css=fs.readFileSync(path.join(__dirname,'../styles.css'),'utf8');
+  assert.match(css,/#viewVod \.vod-page\{display:block;padding-left:0\}/);
+  const vod=fs.readFileSync(path.join(__dirname,'../vod-v24.js'),'utf8');
+  assert.match(vod,/categories.open=false/);
+  const ai=fs.readFileSync(path.join(__dirname,'../ai-chat.js'),'utf8');
+  assert.match(ai,/approval==="pending"/);
+  assert.match(ai,/navigator.clipboard.writeText\(value\)/);
+});
