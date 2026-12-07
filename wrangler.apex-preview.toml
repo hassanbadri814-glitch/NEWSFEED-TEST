@@ -14,6 +14,7 @@ GEMINI_WEB_MODEL = "gemini-3.5-flash-lite"
 FREE_RESEARCH_ENABLED = "true"
 FREE_FEEDS_ENABLED = "true"
 FREE_TOPIC_RSS_ENABLED = "true"
+FREE_EXTRA_FEEDS_ENABLED = "true"
 # One bounded Workers AI call for headline grouping only. Free plan required.
 FREE_AI_ENABLED = "true"
 AI_REVIEW_ENABLED = "false"
