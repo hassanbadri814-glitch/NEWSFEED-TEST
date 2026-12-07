@@ -77,12 +77,14 @@
       const zoom = place.kind === "land" ? Math.min(7, Math.max(3, place.zoom + 1)) : 7;
       const bounds = countryBounds.get(place.code);
       highlight(place.kind === "land" ? null : place.id);
-      if (bounds?.isValid() && bounds.getEast() - bounds.getWest() < 180) {
+      if (place.kind === "land" && bounds?.isValid() && bounds.getEast() - bounds.getWest() < 180) {
         map.fitBounds(bounds, { padding: [30, 30], maxZoom: 7, animate: false });
       } else {
         map.setView([place.lat, place.lng], zoom, { animate: false });
       }
       field.value = place.name;
+      const selector = document.getElementById("atlasCountrySelect");
+      if (selector) selector.value = place.kind === "land" ? place.code : "";
       close();
       status.textContent = place.name + " op de kaart.";
     }
@@ -119,6 +121,20 @@
       status.textContent = matches.length ? (matches.length + " zoekresultaten.") : "Geen plaats gevonden.";
     }
 
+    // Country selection reuses the locally bundled atlas; no geolocation service.
+    const countrySelect = document.getElementById("atlasCountrySelect");
+    if (countrySelect) {
+      const countries = places.filter(place => place.kind === "land")
+        .sort((a,b) => compareNames.compare(a.name,b.name));
+      const byCode = new Map(countries.map(place => [place.code,place]));
+      countrySelect.replaceChildren(new Option("Kies een land…",""),
+        ...countries.map(place => new Option(place.name,place.code)));
+      countrySelect.disabled = false;
+      countrySelect.addEventListener("change", () => {
+        const place = byCode.get(countrySelect.value);
+        if (place) go(place);
+      });
+    }
     field.disabled = false;
     field.addEventListener("input", show);
     field.addEventListener("focus", show);
